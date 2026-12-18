@@ -1,0 +1,371 @@
+/* App Shell: Bottom-Pinned Dock, Slide-Up Drawer, 5-Tab Nav, Upgrade Hint & Mobile Sheet */
+
+.bottom-hud-wrap {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 25;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px max(8px, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+/* Slide-up Drawer */
+.drawer-panel {
+  width: min(760px, 96vw);
+  max-height: min(50dvh, calc(100dvh - 225px));
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+  overflow: hidden;
+  animation: slideUp 0.18s ease-out;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  font-size: 14px;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.drawer-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.drawer-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.drawer-live-wallet {
+  font-size: 12px;
+  font-weight: 700;
+  color: #e2e8f0;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  white-space: nowrap;
+}
+
+.drawer-close-btn {
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.drawer-defeat-bar {
+  display: none;
+}
+
+.drawer-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 10px 14px;
+  gap: 10px;
+}
+
+.tab-sticky-top {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tab-scroll-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+}
+
+/* Hero Strip + Skill Bar + 5-Tab Nav */
+.bottom-dock {
+  width: min(760px, 96vw);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: auto;
+  padding: 8px 10px;
+}
+
+.hero-skill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* 5-Tab Nav */
+.bottom-nav {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.nav-tab {
+  position: relative;
+  padding: 8px 6px;
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.nav-tab:hover {
+  background: rgba(51, 65, 85, 0.8);
+}
+
+.nav-tab.active {
+  background: rgba(245, 185, 66, 0.2);
+  border-color: rgba(251, 191, 36, 0.75);
+  color: #fde68a;
+}
+
+.tab-alert-dot {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f43f5e;
+  box-shadow: 0 0 8px #fb7185, 0 0 0 1.5px rgba(15, 23, 42, 0.9);
+  animation: dotPing 1.6s ease-in-out infinite;
+}
+
+.tab-alert-count {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 16px;
+  text-align: center;
+  box-shadow: 0 0 8px rgba(244, 63, 94, 0.8), 0 0 0 1.5px rgba(15, 23, 42, 0.9);
+  animation: dotPing 1.6s ease-in-out infinite;
+}
+
+@keyframes dotPing {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.18);
+  }
+}
+
+/* Upgrade reminder pill floating cleanly above BottomDock */
+.upgrade-hint-pill {
+  pointer-events: auto;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  color: #fffbeb;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  animation: hintPulse 2.1s ease-in-out infinite;
+  transition: transform 0.12s, filter 0.15s;
+}
+
+.upgrade-hint-pill:hover {
+  filter: brightness(1.12);
+}
+
+.upgrade-hint-pill:active {
+  transform: scale(0.96);
+}
+
+.upgrade-hint-pill.tone-equip {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.9), rgba(217, 119, 6, 0.9));
+  border: 1px solid #fde047;
+}
+
+.upgrade-hint-pill.tone-craft {
+  background: linear-gradient(135deg, rgba(234, 88, 12, 0.9), rgba(245, 158, 11, 0.9));
+  border: 1px solid #fed7aa;
+}
+
+.upgrade-hint-pill.tone-skill {
+  background: linear-gradient(135deg, rgba(2, 132, 199, 0.9), rgba(79, 70, 229, 0.9));
+  border: 1px solid #7dd3fc;
+}
+
+.upgrade-hint-pill.tone-stat {
+  background: linear-gradient(135deg, rgba(5, 150, 105, 0.9), rgba(217, 119, 6, 0.9));
+  border: 1px solid #6ee7b7;
+}
+
+@keyframes hintPulse {
+  0%,
+  100% {
+    transform: translateY(0);
+    box-shadow: 0 4px 16px rgba(245, 185, 66, 0.32);
+  }
+  50% {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 22px rgba(250, 204, 21, 0.58);
+  }
+}
+
+/* Mobile-Native Bottom-Pinned Dock & Full-Screen App-Style Tab Sheet (<= 640px) */
+@media (max-width: 640px) {
+  .bottom-hud-wrap {
+    padding: 0;
+    gap: 4px;
+  }
+
+  .upgrade-hint-pill {
+    font-size: 11.5px;
+    padding: 4px 12px;
+    margin-bottom: 2px;
+  }
+
+  .drawer-panel {
+    width: 100%;
+    border-radius: 14px 14px 0 0;
+    border-bottom: none;
+    border-left: none;
+    border-right: none;
+    max-height: min(48dvh, calc(100dvh - 215px));
+  }
+
+  .drawer-header-left {
+    gap: 6px;
+  }
+
+  .bottom-dock {
+    width: 100%;
+    border-radius: 14px 14px 0 0;
+    border-bottom: none;
+    border-left: none;
+    border-right: none;
+    padding: 6px 8px calc(7px + env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+
+  .hero-skill-row {
+    gap: 6px;
+  }
+
+  .bottom-nav {
+    gap: 4px;
+  }
+
+  .nav-tab {
+    padding: 7px 2px;
+    font-size: 12px;
+  }
+
+  /* Full-Screen App-Style Tab Sheet (above fixed bottom 5-tab bar) */
+  .bottom-hud-wrap.has-drawer {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 42;
+    padding: 0;
+    gap: 0;
+    background: linear-gradient(180deg, #0b101d 0%, #0f172a 100%);
+    pointer-events: auto;
+  }
+
+  .bottom-hud-wrap.has-drawer .drawer-panel {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    height: auto;
+    width: 100%;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    padding-top: env(safe-area-inset-top);
+    animation: none;
+  }
+
+  .bottom-hud-wrap.has-drawer .drawer-header {
+    padding: 10px 12px;
+    background: rgba(15, 23, 42, 0.92);
+    border-bottom: 1px solid rgba(251, 191, 36, 0.28);
+  }
+
+  .bottom-hud-wrap.has-drawer .drawer-body {
+    padding: 10px 12px 8px;
+    gap: 8px;
+  }
+
+  .bottom-hud-wrap.has-drawer .bottom-dock {
+    border-radius: 0;
+    background: rgba(11, 15, 25, 0.98);
+    border-top: 1px solid rgba(251, 191, 36, 0.28);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.45);
+  }
+
+  .bottom-hud-wrap.has-drawer .hero-skill-row {
+    display: none;
+  }
+
+  /* Embedded defeat bar inside full-screen sheet (replaces floating compact banner) */
+  .drawer-defeat-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 12px;
+    background: linear-gradient(135deg, rgba(127, 29, 29, 0.92), rgba(69, 10, 10, 0.92));
+    border-bottom: 1px solid rgba(251, 113, 133, 0.55);
+    color: #ffe4e6;
+    font-size: 12px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+}

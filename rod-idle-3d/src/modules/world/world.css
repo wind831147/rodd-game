@@ -1,0 +1,478 @@
+/* Top Floating Bar & World HUD */
+.top-hud-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.top-bar {
+  width: 100%;
+  max-width: 1120px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  pointer-events: auto;
+  position: relative;
+}
+
+.top-row-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.top-zone-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.top-row-resources {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.top-actions-mobile {
+  display: none;
+}
+
+.top-actions-desktop {
+  display: flex;
+}
+
+.top-pips-mobile {
+  display: none;
+}
+
+.stage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(245, 185, 66, 0.16);
+  border: 1px solid rgba(245, 185, 66, 0.45);
+  color: #fde68a;
+  font-weight: 700;
+}
+
+.stat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  color: var(--text);
+}
+
+/* Weather Pill */
+.weather-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.72);
+  color: #f1f5f9;
+  transition: background 0.25s, border-color 0.25s, box-shadow 0.25s;
+}
+
+.weather-pill.weather-sunny {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fef08a;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.22);
+}
+
+.weather-pill.weather-rain {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(96, 165, 250, 0.55);
+  color: #bae6fd;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.22);
+}
+
+.weather-pill.weather-blizzard {
+  background: rgba(165, 243, 252, 0.18);
+  border-color: rgba(103, 232, 249, 0.6);
+  color: #ecfeff;
+  box-shadow: 0 0 12px rgba(103, 232, 249, 0.26);
+}
+
+.weather-pill.weather-volcano {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: rgba(249, 115, 22, 0.68);
+  color: #fed7aa;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.32);
+}
+
+/* Debug Dropdown Menu */
+.debug-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 304px;
+  padding: 12px;
+  z-index: 40;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.debug-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.debug-menu-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-strong);
+  letter-spacing: 0.04em;
+}
+
+.debug-sound-row {
+  width: 100%;
+  text-align: center;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+.debug-section-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+  padding-top: 4px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.debug-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.debug-weather-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.debug-weather-grid .hud-btn {
+  padding: 5px 6px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+/* Cinematic Biome Transition & Walking Stage Banner */
+.biome-banner-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: radial-gradient(circle at center, rgba(15, 23, 42, 0.35), rgba(15, 23, 42, 0.72));
+  animation: biomeFadeIn 0.35s ease-out;
+}
+
+.biome-banner-card {
+  text-align: center;
+  padding: 22px 44px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(30, 41, 59, 0.85));
+  border: 2px solid rgba(250, 204, 21, 0.75);
+  box-shadow: 0 0 40px rgba(56, 189, 248, 0.35), 0 0 20px rgba(250, 204, 21, 0.25);
+  animation: biomePop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.biome-banner-sub {
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: #7dd3fc;
+  margin-bottom: 6px;
+}
+
+.biome-banner-title {
+  font-size: 32px;
+  font-weight: 800;
+  color: #fef08a;
+  text-shadow: 0 2px 14px rgba(250, 204, 21, 0.55);
+}
+
+.biome-banner-stage {
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #e2e8f0;
+  letter-spacing: 3px;
+}
+
+.walking-banner-pill {
+  position: fixed;
+  top: 152px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  pointer-events: none;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(125, 211, 252, 0.65);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.35), 0 4px 16px rgba(2, 6, 23, 0.55);
+  color: #e0f2fe;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+  animation: biomeFadeIn 0.2s ease-out;
+}
+
+/* Epic Boss Clear Celebration Banner */
+.boss-clear-overlay {
+  position: fixed;
+  top: 24%;
+  left: 0;
+  right: 0;
+  z-index: 46;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  padding: 0 12px;
+  animation: bossClearLifecycle 2.1s ease-out forwards;
+}
+
+.boss-clear-overlay.mega {
+  animation: bossClearLifecycle 2.6s ease-out forwards;
+}
+
+.boss-clear-ribbon {
+  width: min(560px, 94vw);
+  text-align: center;
+  padding: 16px 24px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(69, 26, 3, 0.88));
+  border: 2px solid #facc15;
+  box-shadow:
+    0 0 42px rgba(250, 204, 21, 0.55),
+    0 12px 32px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(254, 240, 138, 0.5);
+  backdrop-filter: blur(8px);
+}
+
+.boss-clear-overlay.mega .boss-clear-ribbon {
+  width: min(640px, 96vw);
+  padding: 20px 26px;
+  background: linear-gradient(135deg, rgba(127, 29, 29, 0.94), rgba(146, 64, 14, 0.92), rgba(15, 23, 42, 0.94));
+  border: 2.5px solid #fde047;
+  box-shadow:
+    0 0 60px rgba(244, 63, 94, 0.65),
+    0 0 36px rgba(250, 204, 21, 0.65),
+    0 14px 36px rgba(0, 0, 0, 0.72);
+}
+
+.boss-clear-sub {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  color: #fde68a;
+  margin-bottom: 4px;
+}
+
+.boss-clear-title {
+  font-size: clamp(22px, 5.5vw, 32px);
+  font-weight: 900;
+  color: #fef08a;
+  text-shadow: 0 2px 16px rgba(245, 158, 11, 0.85), 0 1px 3px #000;
+  letter-spacing: 0.04em;
+}
+
+.boss-clear-overlay.mega .boss-clear-title {
+  color: #ffffff;
+  text-shadow: 0 0 22px rgba(250, 204, 21, 0.95), 0 2px 14px rgba(225, 29, 72, 0.9);
+}
+
+.boss-clear-rewards {
+  margin-top: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+@keyframes biomeFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes biomePop {
+  from { opacity: 0; transform: scale(0.86); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes bossClearLifecycle {
+  0% {
+    opacity: 0;
+    transform: scale(0.76) translateY(14px);
+  }
+  14% {
+    opacity: 1;
+    transform: scale(1.04) translateY(0);
+  }
+  24% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  82% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.96) translateY(-14px);
+  }
+}
+
+@media (max-width: 720px) {
+  .walking-banner-pill {
+    top: 174px;
+  }
+}
+
+/* Mobile Frameless Native Top HUD (<= 640px) */
+@media (max-width: 640px) {
+  .top-hud-wrap.drawer-open-hide-mobile {
+    display: none;
+  }
+
+  .top-hud-wrap {
+    width: 100%;
+    padding: max(6px, env(safe-area-inset-top)) 10px 8px;
+    gap: 4px;
+    background: linear-gradient(
+      180deg,
+      rgba(9, 13, 24, 0.76) 0%,
+      rgba(9, 13, 24, 0.42) 68%,
+      rgba(9, 13, 24, 0) 100%
+    );
+  }
+
+  .top-bar {
+    flex-direction: column;
+    align-items: stretch;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    padding: 0;
+    gap: 3px;
+    border-radius: 0;
+  }
+
+  .top-actions-desktop {
+    display: none;
+  }
+
+  .top-actions-mobile {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .top-actions-mobile .hud-btn {
+    background: rgba(15, 23, 42, 0.68);
+    backdrop-filter: blur(6px);
+    padding: 3px 9px;
+    font-size: 12px;
+    border-radius: 999px;
+  }
+
+  .top-zone-group {
+    gap: 6px;
+  }
+
+  .stage-pill {
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid rgba(251, 191, 36, 0.48);
+    padding: 2px 8px;
+    font-size: 11.5px;
+    white-space: nowrap;
+    backdrop-filter: blur(6px);
+  }
+
+  .top-pips-mobile {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .top-pips-mobile .pip {
+    width: 6.5px;
+    height: 6.5px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  }
+
+  .weather-pill {
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    padding: 1px 6px;
+    font-size: 12px;
+  }
+
+  .weather-label {
+    display: none;
+  }
+
+  .top-row-resources {
+    border-top: none;
+    padding-top: 0;
+    justify-content: flex-start;
+    gap: 10px;
+    font-size: 11px;
+    color: #f8fafc;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.9);
+  }
+
+  .top-row-resources .stat-chip {
+    background: transparent;
+    border: none;
+    padding: 0 2px;
+  }
+
+  .debug-menu {
+    max-width: calc(100vw - 20px);
+    max-height: calc(100dvh - 110px);
+    overflow-y: auto;
+    background: rgba(12, 16, 28, 0.95);
+    z-index: 45;
+  }
+
+  .walking-banner-pill {
+    top: 98px;
+    font-size: 11.5px;
+    padding: 4px 12px;
+  }
+}

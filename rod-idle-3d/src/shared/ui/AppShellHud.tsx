@@ -1,0 +1,225 @@
+import type { EquipSlot, NavTab } from '../types';
+import { formatNum } from '../format';
+import { useGameStore } from '../../store/gameStore';
+import { HeroPanel, getUpgradeCost } from '../../modules/hero';
+import { EquipmentPanel } from '../../modules/equipment';
+import { SkillActionBar, SkillsPanel } from '../../modules/skills';
+import { CRAFT_RECIPES, CraftingPanel } from '../../modules/crafting';
+import { HomeSavePanel } from '../../modules/save';
+import { HeroVitalBars } from '../../modules/health';
+
+const TABS: { id: NavTab; label: string }[] = [
+  { id: 'hero', label: '角色' },
+  { id: 'items', label: '裝備欄' },
+  { id: 'home', label: '主頁' },
+  { id: 'skills', label: '技能' },
+  { id: 'craft', label: '製作' },
+];
+
+export function useUpgradeHints() {
+  const hero = useGameStore((s) => s.party[0]);
+  const gold = useGameStore((s) => s.gold);
+  const materials = useGameStore((s) => s.materials);
+  const equipped = useGameStore((s) => s.equipped);
+  const inventory = useGameStore((s) => s.inventory);
+  const availableSkillPoints = useGameStore((s) => s.getAvailableSkillPoints());
+
+  const u = hero.upgrades;
+  const minStatCost = Math.min(
+    getUpgradeCost(u.atkLevel),
+    getUpgradeCost(u.hpLevel),
+    getUpgradeCost(u.defLevel),
+    getUpgradeCost(u.critLevel),
+    getUpgradeCost(u.aspdLevel),
+  );
+  const canUpgradeStat = gold >= minStatCost;
+  const canUpgradeSkill = availableSkillPoints > 0;
+
+  const slots: EquipSlot[] = ['weapon', 'armor', 'accessory'];
+  let betterEquipCount = 0;
+  for (const slot of slots) {
+    const curPower = equipped[slot]?.powerScore ?? 0;
+    if (inventory.some((item) => item.slot === slot && item.powerScore > curPower)) {
+      betterEquipCount += 1;
+    }
+  }
+
+  const canCraft = CRAFT_RECIPES.some((r) => gold >= r.goldCost && materials >= r.materialCost);
+
+  let topHint: { tab: NavTab; text: string; tone: 'equip' | 'craft' | 'skill' | 'stat' } | null =
+    null;
+  if (betterEquipCount > 0) {
+    topHint = {
+      tab: 'items',
+      text: `✨ 裝備欄有 ${betterEquipCount} 件更強裝備！點此穿戴`,
+      tone: 'equip',
+    };
+  } else if (availableSkillPoints > 0) {
+    topHint = {
+      tab: 'skills',
+      text: `⚡ 有 ${availableSkillPoints} 點技能點可分配！`,
+      tone: 'skill',
+    };
+  } else if (canCraft) {
+    topHint = { tab: 'craft', text: '⚒️ 素材齊全！可鍛造全新裝備', tone: 'craft' };
+  } else if (canUpgradeStat) {
+    topHint = { tab: 'hero', text: '⬆️ 金幣充足！點此強化角色屬性', tone: 'stat' };
+  }
+
+  return {
+    canUpgradeStat,
+    betterEquipCount,
+    canUpgradeSkill,
+    availableSkillPoints,
+    canCraft,
+    topHint,
+  };
+}
+
+export function TabDrawer() {
+  const activeTab = useGameStore((s) => s.activeTab);
+  const setTab = useGameStore((s) => s.setTab);
+  const gold = useGameStore((s) => s.gold);
+  const materials = useGameStore((s) => s.materials);
+  const combatPhase = useGameStore((s) => s.combatPhase);
+  const stage = useGameStore((s) => s.stage);
+  const retreatToSafeFarm = useGameStore((s) => s.retreatToSafeFarm);
+  const retryCurrentStage = useGameStore((s) => s.retryCurrentStage);
+  const availableSkillPoints = useGameStore((s) => s.getAvailableSkillPoints());
+  const spentSkillPoints = useGameStore((s) => s.getTotalSpentSkillPoints());
+  const resetSkills = useGameStore((s) => s.resetSkills);
+
+  if (!activeTab) return null;
+
+  const title = TABS.find((t) => t.id === activeTab)?.label ?? '';
+
+  return (
+    <section className="drawer-panel glass-panel-gold">
+      <div className="drawer-header">
+        <div className="drawer-header-left">
+          <span className="drawer-title">{title}</span>
+          {activeTab === 'skills' ? (
+            <div className="drawer-skill-tools">
+              <span className={`drawer-sp-badge ${availableSkillPoints > 0 ? 'has-points' : ''}`}>
+                剩餘點數：{availableSkillPoints}
+              </span>
+              <button
+                type="button"
+                className="hud-btn drawer-reset-sp-btn"
+                disabled={spentSkillPoints === 0}
+                onClick={resetSkills}
+              >
+                🔄 免費重置
+              </button>
+            </div>
+          ) : (
+            <span className="drawer-live-wallet">
+              💰 {formatNum(gold)} · 💎 {formatNum(materials)}
+            </span>
+          )}
+        </div>
+        <button className="hud-btn drawer-close-btn" onClick={() => setTab(null)}>
+          ✕ 關閉
+        </button>
+      </div>
+
+      {combatPhase === 'defeated' && (
+        <div className="drawer-defeat-bar">
+          <span>☠️ 戰敗強化中</span>
+          <div className="defeat-compact-actions">
+            <button
+              className="hud-btn defeat-compact-retry"
+              onClick={() => {
+                setTab(null);
+                retryCurrentStage();
+              }}
+            >
+              ⚔️ 滿血再戰 (#{stage})
+            </button>
+            <button
+              className="hud-btn defeat-compact-retreat"
+              onClick={() => {
+                setTab(null);
+                retreatToSafeFarm();
+              }}
+            >
+              🔄 安全農怪
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="drawer-body">
+        {activeTab === 'hero' && <HeroPanel />}
+        {activeTab === 'items' && <EquipmentPanel />}
+        {activeTab === 'skills' && <SkillsPanel />}
+        {activeTab === 'craft' && <CraftingPanel />}
+        {activeTab === 'home' && <HomeSavePanel />}
+      </div>
+    </section>
+  );
+}
+
+export function BottomDock() {
+  const activeTab = useGameStore((s) => s.activeTab);
+  const combatPhase = useGameStore((s) => s.combatPhase);
+  const setTab = useGameStore((s) => s.setTab);
+  const hints = useUpgradeHints();
+
+  const getTabBadge = (tabId: NavTab): { show: boolean; count?: number } => {
+    if (tabId === 'hero') return { show: hints.canUpgradeStat };
+    if (tabId === 'items') return { show: hints.betterEquipCount > 0, count: hints.betterEquipCount };
+    if (tabId === 'skills') {
+      return { show: hints.canUpgradeSkill, count: hints.availableSkillPoints };
+    }
+    if (tabId === 'craft') return { show: hints.canCraft };
+    return { show: false };
+  };
+
+  return (
+    <>
+      {activeTab === null &&
+        combatPhase !== 'defeated' &&
+        combatPhase !== 'walking' &&
+        combatPhase !== 'biome_transition' &&
+        hints.topHint && (
+          <button
+            className={`upgrade-hint-pill tone-${hints.topHint.tone}`}
+            onClick={() => setTab(hints.topHint!.tab)}
+          >
+            {hints.topHint.text}
+          </button>
+        )}
+
+      <footer className="bottom-dock glass-panel">
+        <div className="hero-skill-row">
+          <HeroVitalBars />
+          <SkillActionBar />
+        </div>
+
+        <nav className="bottom-nav">
+          {TABS.map((tab) => {
+            const badge = getTabBadge(tab.id);
+            return (
+              <button
+                key={tab.id}
+                className={`nav-tab ${activeTab === tab.id ? 'active' : ''}`}
+                onClick={() => setTab(tab.id)}
+              >
+                <span>{tab.label}</span>
+                {badge.show && (
+                  <span
+                    className={badge.count ? 'tab-alert-count' : 'tab-alert-dot'}
+                    aria-label="可強化或裝備提示"
+                  >
+                    {badge.count ?? ''}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      </footer>
+    </>
+  );
+}

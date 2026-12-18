@@ -1,0 +1,99 @@
+import type { AudioBiome, SfxType } from './audioEngine';
+import { canPlayThrottled, getReadyBus, initAudioUnlock } from './audioEngine';
+import {
+  playCrit,
+  playEnemyDeath,
+  playEnemySkill,
+  playGenericSkill,
+  playSkillCleave,
+  playSkillWarcry,
+  playSkillWhirlwind,
+  playSlash,
+} from './combatSfx';
+import {
+  playBossRoar,
+  playBossSpawn,
+  playButton,
+  playDismantle,
+  playFootstep,
+  playLevelUp,
+  playMonsterCry,
+  playPortalWarp,
+  playUpgrade,
+} from './worldUiSfx';
+
+export { initAudioUnlock };
+export type { AudioBiome, SfxType };
+
+export function playSfx(
+  type: SfxType,
+  muted: boolean,
+  biome: AudioBiome = 'forest',
+): void {
+  if (muted) return;
+
+  const bus = getReadyBus();
+  if (!bus) return;
+
+  try {
+    if (!canPlayThrottled(type)) return;
+
+    const now = bus.ctx.currentTime;
+
+    switch (type) {
+      case 'slash':
+        playSlash(bus, now);
+        break;
+      case 'crit':
+        playCrit(bus, now);
+        break;
+      case 'footstep':
+        playFootstep(bus, now, biome);
+        break;
+      case 'monster_cry':
+        playMonsterCry(bus, now, biome);
+        break;
+      case 'boss_roar':
+        playBossRoar(bus, now, biome);
+        break;
+      case 'boss_spawn':
+        playBossSpawn(bus, now);
+        break;
+      case 'skill':
+        playGenericSkill(bus, now);
+        break;
+      case 'skill_cleave':
+        playSkillCleave(bus, now);
+        break;
+      case 'skill_whirlwind':
+        playSkillWhirlwind(bus, now);
+        break;
+      case 'skill_warcry':
+        playSkillWarcry(bus, now);
+        break;
+      case 'enemy_skill':
+        playEnemySkill(bus, now);
+        break;
+      case 'portal_warp':
+        playPortalWarp(bus, now);
+        break;
+      case 'enemy_death':
+        playEnemyDeath(bus, now);
+        break;
+      case 'level_up':
+        playLevelUp(bus, now);
+        break;
+      case 'upgrade':
+        playUpgrade(bus, now);
+        break;
+      case 'dismantle':
+        playDismantle(bus, now);
+        break;
+      case 'button':
+        playButton(bus, now);
+        break;
+    }
+  } catch {
+    // Never throw from procedural audio synthesis
+  }
+}

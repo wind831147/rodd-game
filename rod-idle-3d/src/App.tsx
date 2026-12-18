@@ -1,13 +1,9 @@
-import { BattleScene } from './scene/BattleScene';
+import { BattleScene, CompactBattleLog, DefeatOverlay } from './modules/combat';
+import { EnemyHpHud } from './modules/health';
+import { OfflineAndVictoryModals } from './modules/save';
+import { TopBar, WorldBanners } from './modules/world';
+import { BottomDock, TabDrawer } from './shared/ui/AppShellHud';
 import { useGameStore } from './store/gameStore';
-import {
-  BottomDock,
-  CompactBattleLog,
-  EnemyHud,
-  GameModals,
-  TabDrawer,
-  TopBar,
-} from './ui/Hud';
 
 export default function App() {
   const activeTab = useGameStore((s) => s.activeTab);
@@ -21,7 +17,7 @@ export default function App() {
       <div className="hud-layer">
         <div className={`top-hud-wrap ${activeTab ? 'drawer-open-hide-mobile' : ''}`}>
           <TopBar />
-          <EnemyHud />
+          <EnemyHpHud />
         </div>
 
         <CompactBattleLog />
@@ -32,7 +28,9 @@ export default function App() {
         </div>
       </div>
 
-      <GameModals />
+      <WorldBanners />
+      <DefeatOverlay />
+      <OfflineAndVictoryModals />
     </>
   );
 }

@@ -1,0 +1,180 @@
+:root {
+  --bg: #0b0f19;
+  --glass-bg: rgba(15, 20, 32, 0.72);
+  --glass-bg-strong: rgba(12, 16, 28, 0.86);
+  --glass-border: rgba(148, 163, 184, 0.24);
+  --gold-border: rgba(245, 185, 66, 0.42);
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --accent: #f5b942;
+  --accent-strong: #fbbf24;
+  --hp: #ef4444;
+  --hp-hero: #22c55e;
+  --exp: #38bdf8;
+  --boss-timer: #f97316;
+  --danger: #f43f5e;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Noto Sans TC', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Full-viewport 3D stage */
+.viewport-3d-full {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  z-index: 0;
+}
+
+/* HUD overlay root */
+.hud-layer {
+  position: fixed;
+  inset: 0;
+  height: 100vh;
+  height: 100dvh;
+  z-index: 10;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: max(10px, env(safe-area-inset-top)) 12px 0;
+}
+
+.glass-panel {
+  background: var(--glass-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.glass-panel-gold {
+  background: var(--glass-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--gold-border);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(251, 191, 36, 0.14);
+}
+
+.hud-btn {
+  background: rgba(30, 41, 59, 0.8);
+  color: var(--text);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+
+.hud-btn:hover {
+  background: rgba(51, 65, 85, 0.9);
+  border-color: rgba(245, 185, 66, 0.5);
+}
+
+.hud-btn:active {
+  transform: scale(0.97);
+}
+
+.hud-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.hud-btn-gold {
+  background: linear-gradient(135deg, rgba(245, 185, 66, 0.26), rgba(217, 119, 6, 0.28));
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fef3c7;
+}
+
+.hud-btn-gold:hover {
+  background: linear-gradient(135deg, rgba(245, 185, 66, 0.4), rgba(217, 119, 6, 0.42));
+}
+
+.hud-btn-danger {
+  background: rgba(225, 29, 72, 0.24);
+  border-color: rgba(244, 63, 94, 0.45);
+  color: #fecdd3;
+}
+
+/* Shared Modals */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  pointer-events: auto;
+}
+
+.modal-card {
+  width: min(420px, 94vw);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: center;
+}
+
+.modal-title {
+  font-size: 19px;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.modal-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  text-align: left;
+}
+
+@keyframes biomeFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes biomePop {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (max-width: 640px) {
+  .hud-layer {
+    padding: 0;
+  }
+}

@@ -1,0 +1,192 @@
+/* ==========================================================================
+   Hero Module: Stats Summary Grid & Press-and-Hold Smart Upgrade Rows
+   ========================================================================== */
+
+.stats-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+}
+
+.stat-card {
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-card-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.stat-card-value {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.upgrade-hold-tip {
+  font-size: 11px;
+  color: #94a3b8;
+  line-height: 1.3;
+}
+
+.upgrade-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 8px;
+}
+
+.upgrade-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(30, 41, 59, 0.68);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  font-size: 12.5px;
+  transition: border-color 0.16s, background 0.16s;
+}
+
+.upgrade-row.has-smart-bulk {
+  border-color: rgba(251, 191, 36, 0.45);
+  background: rgba(30, 41, 59, 0.84);
+}
+
+.upgrade-row-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.upgrade-row-title {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.upgrade-row-lv {
+  color: #fbbf24;
+  font-variant-numeric: tabular-nums;
+}
+
+.upgrade-row-desc {
+  font-size: 11px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.upgrade-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.hold-upgrade-btn {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 82px;
+  padding: 5px 9px;
+  line-height: 1.15;
+}
+
+.upgrade-btn-main {
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.upgrade-btn-cost {
+  font-size: 10.5px;
+  font-weight: 700;
+  opacity: 0.94;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@keyframes smartBulkSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(12px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.upgrade-bulk-btn,
+.upgrade-smart-btn {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.34), rgba(16, 185, 129, 0.32));
+  border-color: rgba(56, 189, 248, 0.72);
+  color: #e0f2fe;
+  animation: smartBulkSlideIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.upgrade-bulk-btn:hover:not(:disabled),
+.upgrade-smart-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.48), rgba(16, 185, 129, 0.46));
+  border-color: #7dd3fc;
+}
+
+/* Mobile Refinements (<= 640px) */
+@media (max-width: 640px) {
+  .stats-summary-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .stat-card {
+    padding: 6px 7px;
+  }
+
+  .stat-card-label {
+    font-size: 10px;
+  }
+
+  .stat-card-value {
+    font-size: 12px;
+  }
+
+  .upgrade-list {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+
+  .upgrade-row {
+    padding: 7px 9px;
+    gap: 6px;
+  }
+
+  .hold-upgrade-btn {
+    min-width: 74px;
+    padding: 5px 7px;
+  }
+
+  .upgrade-btn-main {
+    font-size: 11px;
+  }
+
+  .upgrade-btn-cost {
+    font-size: 10px;
+  }
+}

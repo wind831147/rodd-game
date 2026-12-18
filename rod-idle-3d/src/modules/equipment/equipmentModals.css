@@ -1,0 +1,210 @@
+/* Rarity Filter Batch Dismantle Modal & Equipped Item Detail Modal */
+.dismantle-modal-backdrop,
+.equip-detail-backdrop {
+  z-index: 70;
+}
+
+.dismantle-modal-card {
+  width: min(390px, 92vw);
+  text-align: left;
+  gap: 12px;
+}
+
+.dismantle-modal-card .modal-title {
+  text-align: center;
+}
+
+.dismantle-modal-desc {
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.45;
+}
+
+.dismantle-rarity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.dismantle-rarity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1.5px solid rgba(148, 163, 184, 0.22);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.dismantle-rarity-row.checked {
+  background: rgba(30, 41, 59, 0.96);
+}
+
+.dismantle-rarity-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.dismantle-rarity-left input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: #f5b942;
+  cursor: pointer;
+}
+
+.dismantle-rarity-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dismantle-rarity-name {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.dismantle-rarity-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dismantle-preview-box {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  font-size: 12.5px;
+  color: #f8fafc;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.dismantle-preview-box strong {
+  color: #fde68a;
+}
+
+.dismantle-modal-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.dismantle-modal-actions .hud-btn {
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* Equipped Item Detail Modal */
+.equip-detail-card {
+  width: min(360px, 92vw);
+  text-align: left;
+  gap: 12px;
+  padding: 16px;
+}
+
+.equip-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.equip-detail-icon {
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+}
+
+.equip-detail-title-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.equip-detail-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.equip-detail-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: #cbd5e1;
+}
+
+.equip-detail-tag.equipped-tag {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.6);
+  color: #6ee7b7;
+}
+
+.equip-detail-name {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.equip-detail-meta {
+  font-size: 11.5px;
+  color: #94a3b8;
+}
+
+.equip-detail-power-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: rgba(245, 185, 66, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.38);
+  font-size: 12.5px;
+  color: #fde68a;
+}
+
+.equip-detail-power-box strong {
+  font-size: 15px;
+  color: #fef08a;
+}
+
+.equip-detail-stats-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.equip-detail-stat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: #cbd5e1;
+}
+
+.equip-detail-stat-row strong {
+  color: #4ade80;
+  font-variant-numeric: tabular-nums;
+}
+
+.equip-detail-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}

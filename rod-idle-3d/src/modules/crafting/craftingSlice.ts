@@ -1,0 +1,31 @@
+import { playSfx } from '../audio';
+import { RARITY_META } from '../equipment';
+import { pushLog } from '../../shared/format';
+import type { GameSlice } from '../../shared/types';
+import { CRAFT_RECIPES, craftEquipment } from './craftingData';
+
+export interface CraftingSlice {
+  craftRecipe: (recipeId: string) => void;
+}
+
+export const createCraftingSlice: GameSlice<CraftingSlice> = (set, get) => ({
+  craftRecipe: (recipeId) => {
+    const s = get();
+    const recipe = CRAFT_RECIPES.find((r) => r.id === recipeId);
+    if (!recipe) return;
+    if (s.gold < recipe.goldCost || s.materials < recipe.materialCost) return;
+    playSfx('level_up', s.muted, s.biome);
+    const crafted = craftEquipment(recipe, s.maxStageReached);
+    set({
+      gold: s.gold - recipe.goldCost,
+      materials: s.materials - recipe.materialCost,
+      inventory: [crafted, ...s.inventory].slice(0, 40),
+      logs: pushLog(
+        s.logs,
+        'loot',
+        `鍛造成功！獲得【${RARITY_META[crafted.rarity].label}】${crafted.name}`,
+      ),
+      lastSavedAt: Date.now(),
+    });
+  },
+});
