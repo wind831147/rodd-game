@@ -679,6 +679,8 @@ export function EnemyModel({
   const outerRingRef = useRef<THREE.Mesh>(null);
   const innerRingRef = useRef<THREE.Mesh>(null);
   const emissiveModeRef = useRef<EmissiveMode>('none');
+  const wasRespawningRef = useRef(false);
+  const spawnAtRef = useRef(0);
 
   // Reset flash state when enemy changes
   useEffect(() => {
@@ -693,7 +695,26 @@ export function EnemyModel({
     const body = bodyRef.current;
     if (!root || !body) return;
 
+    // Cleanly hide enemy during same-stage post-kill respawning pause
+    if (combatPhase === 'respawning') {
+      wasRespawningRef.current = true;
+      root.visible = false;
+      if (emissiveModeRef.current !== 'none') {
+        applyEmissiveOverride(body, 'none');
+        emissiveModeRef.current = 'none';
+      }
+      return;
+    }
+
     const isTransition = combatPhase === 'walking' || combatPhase === 'biome_transition';
+    if (isTransition) {
+      wasRespawningRef.current = false;
+      spawnAtRef.current = 0;
+    } else if (wasRespawningRef.current && combatPhase === 'fighting') {
+      wasRespawningRef.current = false;
+      spawnAtRef.current = now;
+    }
+
     const flashPoint = combatPhase === 'biome_transition' ? 0.48 : 0.62;
     const clampedProgress = Math.max(0, Math.min(1, phaseProgress));
 
@@ -829,6 +850,26 @@ export function EnemyModel({
           bodyRotX = 0.22 * inv;
           bodyRotY = -0.4 * inv;
           bodyRotZ = 0;
+        }
+      }
+
+      // Brisk spawn arrival animation right after 'respawning' ends (320ms leap-in + landing bounce)
+      const spawnElapsed = now - spawnAtRef.current;
+      if (spawnAtRef.current > 0 && spawnElapsed >= 0 && spawnElapsed < 320) {
+        const sp = spawnElapsed / 320;
+        const easeOut = 1 - (1 - sp) * (1 - sp);
+        offsetZ -= 1.85 * (1 - easeOut);
+        offsetY += Math.sin(sp * Math.PI) * 0.46;
+        bodyRotX += 0.22 * (1 - easeOut);
+        const popScale = 0.35 + 0.65 * easeOut;
+        scaleX *= popScale;
+        scaleY *= popScale;
+        scaleZ *= popScale;
+        if (sp > 0.72) {
+          const land = Math.sin(((sp - 0.72) / 0.28) * Math.PI);
+          scaleX *= 1 + land * 0.14;
+          scaleY *= 1 - land * 0.16;
+          scaleZ *= 1 + land * 0.14;
         }
       }
 

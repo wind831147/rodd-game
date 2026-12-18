@@ -1,10 +1,10 @@
 export type BiomeId = 'forest' | 'desert' | 'icefield';
 
-export type CombatPhase = 'fighting' | 'walking' | 'biome_transition' | 'defeated';
+export type CombatPhase = 'fighting' | 'respawning' | 'walking' | 'biome_transition' | 'defeated';
 
 export type WeatherType = 'sunny' | 'rain' | 'blizzard' | 'volcano';
 
-export type DefeatReason = 'hero_died' | 'boss_timeout';
+export type DefeatReason = 'hero_died';
 
 export type EnemyTier = 'normal' | 'major_boss' | 'mega_boss';
 

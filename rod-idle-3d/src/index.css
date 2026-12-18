@@ -371,32 +371,44 @@ body,
   box-shadow: 0 0 8px rgba(251, 191, 36, 0.8);
 }
 
-.boss-timer-wrap {
+.boss-duel-subrow {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   width: 100%;
 }
 
-.boss-timer-track {
-  flex: 1;
-  height: 6px;
-  background: rgba(15, 23, 42, 0.85);
+.boss-duel-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
   border-radius: 999px;
-  overflow: hidden;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
-.boss-timer-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #f97316, #fbbf24);
-  transition: width 0.15s linear;
+.boss-duel-subrow.is-major .boss-duel-badge {
+  color: #fde68a;
+  background: rgba(217, 119, 6, 0.26);
+  border: 1px solid rgba(251, 191, 36, 0.52);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.24);
 }
 
-.boss-timer-text {
-  font-size: 12px;
-  font-weight: 700;
-  color: #fdba74;
-  font-variant-numeric: tabular-nums;
+.boss-duel-subrow.is-mega .boss-duel-badge {
+  color: #fef08a;
+  background: linear-gradient(135deg, rgba(190, 18, 60, 0.48), rgba(217, 119, 6, 0.4));
+  border: 1px solid rgba(253, 224, 71, 0.68);
+  box-shadow: 0 0 12px rgba(244, 63, 94, 0.35);
+}
+
+.boss-duel-note {
+  font-size: 11px;
+  font-weight: 600;
+  color: #cbd5e1;
+  white-space: nowrap;
 }
 
 @keyframes pulseBoss {
@@ -725,20 +737,50 @@ body,
 
 .skill-btn:disabled {
   cursor: default;
-  border-color: rgba(148, 163, 184, 0.25);
+  border-color: rgba(148, 163, 184, 0.32);
 }
 
-.skill-cd-overlay {
+.skill-btn.on-cd {
+  background: rgba(15, 23, 42, 0.86);
+  border-color: rgba(148, 163, 184, 0.38);
+}
+
+.skill-cd-sweep {
   position: absolute;
-  inset: 0;
-  background: rgba(2, 6, 23, 0.72);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(251, 191, 36, 0.24) 0%,
+    rgba(30, 41, 59, 0.46) 45%,
+    rgba(2, 6, 23, 0.64) 100%
+  );
+  border-top: 1.5px solid rgba(253, 224, 71, 0.76);
+  transition: height 0.1s linear;
+}
+
+.skill-btn-name {
+  position: relative;
+  z-index: 1;
+  opacity: 1;
+  color: #f8fafc;
+  font-weight: 700;
+  line-height: 1.15;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92);
+}
+
+.skill-btn-cd {
+  position: relative;
+  z-index: 1;
+  font-size: 11px;
   font-weight: 800;
-  color: #fbbf24;
+  color: #fde047;
   font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
 }
 
 .auto-cast-btn {
@@ -1407,21 +1449,13 @@ body,
   }
 }
 
-/* Clean non-overlapping skill button cooldown styling */
+/* Clean readable skill button level label */
 .skill-btn-lv {
+  position: relative;
+  z-index: 1;
   font-size: 10px;
   color: #94a3b8;
-}
-
-.skill-btn.on-cd .skill-btn-name,
-.skill-btn.on-cd .skill-btn-lv {
-  opacity: 0.16;
-}
-
-.skill-cd-overlay {
-  background: rgba(10, 14, 24, 0.72);
-  border-radius: 7px;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  line-height: 1.1;
 }
 
 /* ==========================================================================
@@ -1497,7 +1531,7 @@ body,
 }
 
 .drawer-panel {
-  max-height: min(46dvh, calc(100dvh - 235px));
+  max-height: min(50dvh, calc(100dvh - 225px));
 }
 
 /* Upgrade reminder pill floating cleanly above BottomDock */
@@ -1877,12 +1911,16 @@ body,
 
   .skill-btn {
     width: 100%;
-    height: 36px;
+    height: 38px;
     font-size: 11.5px;
   }
 
+  .skill-btn-cd {
+    font-size: 10.5px;
+  }
+
   .auto-cast-btn {
-    height: 36px;
+    height: 38px;
     padding: 0 8px;
     font-size: 10.5px;
   }
@@ -2198,60 +2236,6 @@ body,
     display: none;
   }
 
-  /* Compact 3-column Equipped Slots on Mobile (keeps huge scroll room for backpack!) */
-  .equip-slots-grid {
-    grid-template-columns: repeat(3, 1fr) !important;
-    gap: 6px;
-  }
-
-  .equip-slot-card {
-    padding: 6px;
-    gap: 4px;
-  }
-
-  .equip-slot-top {
-    font-size: 10px;
-  }
-
-  .equip-slot-body {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 4px;
-  }
-
-  .equip-slot-card .equip-icon-frame,
-  .equip-slot-card .equip-icon-empty {
-    width: 38px;
-    height: 38px;
-    font-size: 18px;
-  }
-
-  .equip-slot-card .equip-item-name {
-    font-size: 10.5px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
-  }
-
-  .equip-slot-card .equip-item-stats {
-    display: none;
-  }
-
-  .equip-slot-card .equip-item-power {
-    font-size: 10px;
-  }
-
-  .inv-toolbar {
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 6px 8px;
-    border-radius: 8px;
-    background: rgba(30, 41, 59, 0.72);
-    border: 1px solid rgba(148, 163, 184, 0.2);
-  }
-
   /* Compact Hero stats grid on mobile */
   .stats-summary-grid {
     grid-template-columns: repeat(3, 1fr);
@@ -2272,5 +2256,753 @@ body,
 
   .save-textarea {
     min-height: 46px;
+  }
+}
+
+/* ==========================================================================
+   V4 RPG UX Upgrades: Hold/Smart+10 Hero, Split Equip Grid + Modal, Skill Pts
+   ========================================================================== */
+
+/* 1. Hero Tab: Press-and-Hold + Smart Left-Side +10 Pop-Out */
+.upgrade-hold-tip {
+  font-size: 11px;
+  color: #94a3b8;
+  line-height: 1.3;
+}
+
+.upgrade-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 8px;
+}
+
+.upgrade-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(30, 41, 59, 0.68);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  font-size: 12.5px;
+  transition: border-color 0.16s, background 0.16s;
+}
+
+.upgrade-row.has-smart-bulk {
+  border-color: rgba(251, 191, 36, 0.45);
+  background: rgba(30, 41, 59, 0.84);
+}
+
+.upgrade-row-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.upgrade-row-title {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.upgrade-row-lv {
+  color: #fbbf24;
+  font-variant-numeric: tabular-nums;
+}
+
+.upgrade-row-desc {
+  font-size: 11px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.upgrade-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.hold-upgrade-btn {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 82px;
+  padding: 5px 9px;
+  line-height: 1.15;
+}
+
+.upgrade-btn-main {
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.upgrade-btn-cost {
+  font-size: 10.5px;
+  font-weight: 700;
+  opacity: 0.94;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@keyframes smartBulkSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(12px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.upgrade-bulk-btn {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.34), rgba(16, 185, 129, 0.32));
+  border-color: rgba(56, 189, 248, 0.72);
+  color: #e0f2fe;
+  animation: smartBulkSlideIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.upgrade-bulk-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.48), rgba(16, 185, 129, 0.46));
+  border-color: #7dd3fc;
+}
+
+/* 2. Skills Tab Header Points & Free Reset */
+.drawer-skill-tools {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.drawer-sp-badge {
+  font-size: 12px;
+  font-weight: 800;
+  color: #cbd5e1;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.drawer-sp-badge.has-points {
+  color: #fef08a;
+  background: linear-gradient(135deg, rgba(2, 132, 199, 0.45), rgba(79, 70, 229, 0.45));
+  border-color: rgba(125, 211, 252, 0.82);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.32);
+}
+
+.drawer-reset-sp-btn {
+  padding: 4px 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: rgba(51, 65, 85, 0.85);
+  border-color: rgba(125, 211, 252, 0.48);
+  color: #e0f2fe;
+}
+
+/* 3. Equipment Tab: Top Toolbar + Left 3 Slots + Right Category Tile Grid + Bottom Compare Bar */
+.equip-top-toolbar {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.equip-bag-counter {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.equip-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.equip-split-layout {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.equip-left-col {
+  flex: 0 0 40%;
+  max-width: 248px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 1px;
+}
+
+.equip-equipped-card {
+  width: 100%;
+  font-family: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  padding: 7px 8px;
+  border-radius: 9px;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1.5px solid rgba(148, 163, 184, 0.26);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex-shrink: 0;
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+}
+
+.equip-equipped-card:hover {
+  background: rgba(51, 65, 85, 0.76);
+}
+
+.equip-equipped-card.is-comparing {
+  background: rgba(51, 65, 85, 0.88);
+}
+
+.equip-equipped-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.equip-slot-label {
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.equip-rarity-chip {
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.equip-equipped-body {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.equip-equipped-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.equip-empty-text {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.equip-icon-frame.equip-icon-sm,
+.equip-icon-empty.equip-icon-sm {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+.equip-icon-frame.equip-icon-xs {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+}
+
+.equip-right-col {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.equip-cat-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.equip-cat-tab {
+  font-family: inherit;
+  padding: 5px 4px;
+  border-radius: 7px;
+  background: rgba(30, 41, 59, 0.74);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #94a3b8;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.equip-cat-tab:hover {
+  background: rgba(51, 65, 85, 0.82);
+  color: #e2e8f0;
+}
+
+.equip-cat-tab.active {
+  background: rgba(245, 185, 66, 0.24);
+  border-color: rgba(251, 191, 36, 0.75);
+  color: #fde68a;
+}
+
+.equip-inv-grid-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.46);
+  border: 1px solid rgba(148, 163, 184, 0.15);
+}
+
+.equip-inv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: 6px;
+  padding: 6px;
+  align-content: start;
+}
+
+.equip-inv-empty {
+  font-size: 12px;
+  color: #64748b;
+  text-align: center;
+  padding: 24px 12px;
+  line-height: 1.5;
+}
+
+.equip-tile {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 9px;
+  border: 2px solid rgba(148, 163, 184, 0.42);
+  background: rgba(15, 23, 42, 0.92);
+  overflow: hidden;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.1s, box-shadow 0.15s, border-color 0.15s;
+}
+
+.equip-tile:active {
+  transform: scale(0.95);
+}
+
+.equip-tile-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.equip-tile-up {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgba(22, 163, 74, 0.95);
+  border: 1px solid #bbf7d0;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 6px rgba(34, 197, 94, 0.85);
+  pointer-events: none;
+}
+
+.equip-tile-power {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  padding: 1px 3px;
+  border-radius: 5px;
+  background: rgba(2, 6, 23, 0.82);
+  color: #fde68a;
+  font-size: 9.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.equip-compare-bar {
+  flex-shrink: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.equip-compare-bar.has-selection {
+  border-color: rgba(251, 191, 36, 0.58);
+  box-shadow: 0 0 14px rgba(245, 185, 66, 0.16);
+}
+
+.equip-compare-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.equip-compare-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.equip-compare-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.equip-compare-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  min-width: 0;
+  flex: 0 1 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.equip-diff-badge {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.equip-diff-badge.up {
+  background: rgba(22, 163, 74, 0.24);
+  border: 1px solid rgba(74, 222, 128, 0.65);
+  color: #4ade80;
+}
+
+.equip-diff-badge.down {
+  background: rgba(225, 29, 72, 0.24);
+  border: 1px solid rgba(251, 113, 133, 0.65);
+  color: #fb7185;
+}
+
+.equip-diff-badge.flat {
+  background: rgba(71, 85, 105, 0.45);
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  color: #cbd5e1;
+}
+
+.equip-compare-stats {
+  font-size: 11px;
+  color: #cbd5e1;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.equip-compare-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.equip-compare-placeholder {
+  width: 100%;
+  text-align: center;
+  font-size: 11.5px;
+  color: #94a3b8;
+  padding: 2px 0;
+}
+
+/* 4. Rarity Filter Batch Dismantle Modal */
+.dismantle-modal-backdrop {
+  z-index: 70;
+}
+
+.dismantle-modal-card {
+  width: min(390px, 92vw);
+  text-align: left;
+  gap: 12px;
+}
+
+.dismantle-modal-card .modal-title {
+  text-align: center;
+}
+
+.dismantle-modal-desc {
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.45;
+}
+
+.dismantle-rarity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.dismantle-rarity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1.5px solid rgba(148, 163, 184, 0.22);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.dismantle-rarity-row.checked {
+  background: rgba(30, 41, 59, 0.96);
+}
+
+.dismantle-rarity-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.dismantle-rarity-left input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: #f5b942;
+  cursor: pointer;
+}
+
+.dismantle-rarity-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dismantle-rarity-name {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.dismantle-rarity-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dismantle-preview-box {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  font-size: 12.5px;
+  color: #f8fafc;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.dismantle-preview-box strong {
+  color: #fde68a;
+}
+
+.dismantle-modal-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.dismantle-modal-actions .hud-btn {
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* Mobile Refinements for V4 Layouts (<= 640px) */
+@media (max-width: 640px) {
+  .drawer-header-left {
+    gap: 6px;
+  }
+
+  .drawer-sp-badge {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+
+  .drawer-reset-sp-btn {
+    font-size: 11px;
+    padding: 3px 7px;
+  }
+
+  .upgrade-list {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+
+  .upgrade-row {
+    padding: 7px 9px;
+    gap: 6px;
+  }
+
+  .hold-upgrade-btn {
+    min-width: 74px;
+    padding: 5px 7px;
+  }
+
+  .upgrade-btn-main {
+    font-size: 11px;
+  }
+
+  .upgrade-btn-cost {
+    font-size: 10px;
+  }
+
+  .equip-top-toolbar {
+    padding: 5px 7px;
+    gap: 6px;
+  }
+
+  .equip-bag-counter {
+    font-size: 11.5px;
+  }
+
+  .equip-toolbar-actions .hud-btn {
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
+
+  .equip-split-layout {
+    gap: 6px;
+  }
+
+  .equip-left-col {
+    flex: 0 0 40%;
+    max-width: none;
+    gap: 5px;
+  }
+
+  .equip-equipped-card {
+    padding: 6px 6px;
+    gap: 4px;
+  }
+
+  .equip-equipped-head {
+    font-size: 10px;
+  }
+
+  .equip-rarity-chip {
+    font-size: 9.5px;
+  }
+
+  .equip-equipped-body {
+    gap: 5px;
+  }
+
+  .equip-icon-frame.equip-icon-sm,
+  .equip-icon-empty.equip-icon-sm {
+    width: 34px;
+    height: 34px;
+    font-size: 14px;
+  }
+
+  .equip-equipped-info .equip-item-name {
+    font-size: 11px;
+  }
+
+  .equip-equipped-info .equip-item-power {
+    font-size: 10px;
+  }
+
+  .equip-cat-tab {
+    font-size: 11px;
+    padding: 5px 2px;
+  }
+
+  .equip-inv-grid {
+    gap: 5px;
+    padding: 5px;
+  }
+
+  .equip-compare-bar {
+    padding: 7px 8px;
+    gap: 6px;
+  }
+
+  .equip-compare-name {
+    font-size: 11.5px;
+  }
+
+  .equip-compare-stats {
+    font-size: 10.5px;
+  }
+
+  .equip-compare-actions {
+    gap: 5px;
+  }
+
+  .equip-compare-actions .hud-btn {
+    padding: 6px 9px;
+    font-size: 11.5px;
   }
 }

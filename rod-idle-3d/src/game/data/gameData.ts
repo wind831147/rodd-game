@@ -306,24 +306,41 @@ export function createEnemyForStage(stage: number, killIndex: number): ActiveEne
   }
 
   const template = ENEMY_TEMPLATES[modelId];
-  const hpScale = Math.pow(1.135, safeStage - 1);
-  const atkScale = Math.pow(1.125, safeStage - 1);
-  const rewardScale = Math.pow(1.105, safeStage - 1);
+  const s = safeStage - 1;
 
-  const tierHpMult = tier === 'mega_boss' ? 15.0 : tier === 'major_boss' ? 6.8 : 1.0;
-  const tierAtkMult = tier === 'mega_boss' ? 2.9 : tier === 'major_boss' ? 2.0 : 1.0;
-  const tierGoldMult = tier === 'mega_boss' ? 36 : tier === 'major_boss' ? 12 : 1;
-  const tierExpMult = tier === 'mega_boss' ? 22 : tier === 'major_boss' ? 8 : 1;
+  // Progressive TTK toughness + smooth gear-adoption curve (early 4-6s -> mid 7-11s -> late 10-15s)
+  const stageToughness = 1 + s * 0.022;
+  const gearRamp = 1 + 27.5 * (1 - Math.exp(-s / 17)) * (1 - Math.exp(-s / 6.5));
 
-  const maxHp = Math.max(30, Math.round(template.baseHp * 2.15 * hpScale * tierHpMult));
-  const atk = Math.max(7, Math.round(template.baseAtk * 2.55 * atkScale * tierAtkMult));
+  const hpScale = Math.pow(1.1165, s);
+  const atkScale = Math.pow(1.1185, s);
+  const goldScale = Math.pow(1.105, s);
+  // Flatter expScale than hpScale to reinforce classic RO-style steep leveling progression
+  const expScale = Math.pow(1.084, s);
+
+  const tierHpMult = tier === 'mega_boss' ? 3.9 : tier === 'major_boss' ? 2.35 : 1.0;
+  // Gentle early ATK so No-Upgrade players fall around Stage 6-10 while Bosses stay intense HP duels
+  const earlyAtkRamp = 0.21 + 0.79 * Math.min(1, s / 16);
+  const atkPowerRamp = 1 + 1.15 * (1 - Math.exp(-s / 28));
+  const tierAtkMult = tier === 'mega_boss' ? 1.38 : tier === 'major_boss' ? 1.2 : 1.0;
+  const tierGoldMult = tier === 'mega_boss' ? 42 : tier === 'major_boss' ? 14 : 1;
+  const tierExpMult = tier === 'mega_boss' ? 24 : tier === 'major_boss' ? 9 : 1;
+
+  const maxHp = Math.max(
+    40,
+    Math.round(template.baseHp * 2.95 * gearRamp * stageToughness * hpScale * tierHpMult),
+  );
+  const atk = Math.max(
+    3,
+    Math.round(template.baseAtk * 1.4 * earlyAtkRamp * atkPowerRamp * atkScale * tierAtkMult),
+  );
   const goldReward = Math.max(
     10,
-    Math.round(22 * rewardScale * template.goldWeight * tierGoldMult),
+    Math.round(24 * goldScale * template.goldWeight * tierGoldMult),
   );
   const expReward = Math.max(
     10,
-    Math.round(16 * rewardScale * template.expWeight * tierExpMult),
+    Math.round(17 * expScale * template.expWeight * tierExpMult),
   );
 
   return {
@@ -347,7 +364,7 @@ export const SKILLS: Record<SkillId, SkillDef> = {
     description: '高舉大劍奮力劈下，造成 220% 攻擊力的金色巨型刀光傷害。',
     cooldown: 6,
     baseMultiplier: 2.2,
-    perLevelMultiplier: 0.2,
+    perLevelMultiplier: 0.16,
   },
   whirlwind: {
     id: 'whirlwind',
@@ -355,15 +372,15 @@ export const SKILLS: Record<SkillId, SkillDef> = {
     description: '高速旋轉揮舞大劍，對敵人造成 3 段 110% 攻擊力的連擊傷害。',
     cooldown: 9,
     baseMultiplier: 1.1,
-    perLevelMultiplier: 0.12,
+    perLevelMultiplier: 0.08,
   },
   war_cry: {
     id: 'war_cry',
     name: '戰吼',
-    description: '發出震撼戰場的怒吼，8 秒內攻擊力 +45%、攻速 +25%。',
+    description: '發出震撼戰場的怒吼，8 秒內攻擊力 +45%（隨等級提升）、攻速 +25%。',
     cooldown: 16,
     baseMultiplier: 0.45,
-    perLevelMultiplier: 0.05,
+    perLevelMultiplier: 0.025,
     buffDuration: 8,
   },
 };
@@ -417,14 +434,15 @@ export function computeHeroStats(
   hero: HeroState,
   equipped: Record<EquipSlot, EquipmentItem | null>,
   warCryActive: boolean,
+  warCryLevel = 1,
 ): HeroStats {
   const level = Math.max(1, hero.level);
   const { atkLevel, hpLevel, defLevel, critLevel, aspdLevel } = hero.upgrades;
 
-  const levelScale = Math.pow(1.008, level - 1);
-  const atkUpgradeBonus = Math.max(0, atkLevel - 1) * 10 * Math.pow(1.115, atkLevel - 1);
-  const hpUpgradeBonus = Math.max(0, hpLevel - 1) * 70 * Math.pow(1.115, hpLevel - 1);
-  const defUpgradeBonus = Math.max(0, defLevel - 1) * 5.0 * Math.pow(1.11, defLevel - 1);
+  const levelScale = Math.pow(1.01, level - 1);
+  const atkUpgradeBonus = Math.max(0, atkLevel - 1) * 10 * Math.pow(1.122, atkLevel - 1);
+  const hpUpgradeBonus = Math.max(0, hpLevel - 1) * 80 * Math.pow(1.122, hpLevel - 1);
+  const defUpgradeBonus = Math.max(0, defLevel - 1) * 5.8 * Math.pow(1.122, defLevel - 1);
 
   let equipAtk = 0;
   let equipHp = 0;
@@ -442,20 +460,22 @@ export function computeHeroStats(
     }
   }
 
-  let atk = Math.round((11 + (level - 1) * 0.8) * levelScale + atkUpgradeBonus + equipAtk);
-  const maxHp = Math.round((110 + (level - 1) * 6) * levelScale + hpUpgradeBonus + equipHp);
-  const def = Math.round((1 + (level - 1) * 0.25) * Math.pow(1.008, level - 1) + defUpgradeBonus + equipDef);
+  let atk = Math.round((11 + (level - 1) * 0.85) * levelScale + atkUpgradeBonus + equipAtk);
+  const maxHp = Math.round((125 + (level - 1) * 7) * levelScale + hpUpgradeBonus + equipHp);
+  const def = Math.round((1.5 + (level - 1) * 0.25) * levelScale + defUpgradeBonus + equipDef);
 
-  const critRate = Math.min(0.85, 0.08 + Math.max(0, critLevel - 1) * 0.018 + equipCrit);
-  const critDmg = 1.55 + Math.max(0, critLevel - 1) * 0.05;
-  let aspd = Math.min(3.2, 0.95 + Math.max(0, aspdLevel - 1) * 0.065);
+  const critRate = Math.min(0.75, 0.08 + Math.max(0, critLevel - 1) * 0.014 + equipCrit);
+  const critDmg = Math.min(2.6, 1.55 + Math.max(0, critLevel - 1) * 0.03);
+  let aspd = Math.min(2.45, 0.95 + Math.max(0, aspdLevel - 1) * 0.05);
 
   if (warCryActive) {
-    atk = Math.round(atk * 1.45);
-    aspd = Math.min(3.8, aspd * 1.25);
+    const warCryBonus =
+      SKILLS.war_cry.baseMultiplier + Math.max(0, warCryLevel - 1) * SKILLS.war_cry.perLevelMultiplier;
+    atk = Math.round(atk * (1 + warCryBonus));
+    aspd = Math.min(3.1, aspd * 1.25);
   }
 
-  const regen = Math.max(1, Math.round(maxHp * 0.012));
+  const regen = Math.max(2, Math.round(maxHp * 0.022));
 
   return {
     maxHp,
@@ -473,6 +493,34 @@ export function getUpgradeCost(upgradeLevel: number): number {
   return Math.round(25 * Math.pow(1.18, lv) + lv * 15);
 }
 
+export function computeBulkUpgrade(
+  currentLevel: number,
+  gold: number,
+  maxSteps = 10,
+): { count: number; totalCost: number; fullTenCost: number } {
+  const safeLevel = Math.max(0, Math.floor(currentLevel));
+  const safeGold = Math.max(0, gold);
+  const steps = Math.max(1, Math.floor(maxSteps));
+  const span = Math.max(steps, 10);
+
+  let count = 0;
+  let totalCost = 0;
+  let fullTenCost = 0;
+
+  for (let i = 0; i < span; i += 1) {
+    const stepCost = getUpgradeCost(safeLevel + i);
+    if (i < 10) {
+      fullTenCost += stepCost;
+    }
+    if (i < steps && count === i && totalCost + stepCost <= safeGold) {
+      totalCost += stepCost;
+      count += 1;
+    }
+  }
+
+  return { count, totalCost, fullTenCost };
+}
+
 export function getSkillUpgradeCost(skillLevel: number): number {
   const lv = Math.max(1, Math.floor(skillLevel));
   return Math.round(120 * Math.pow(1.45, lv - 1));
@@ -480,7 +528,23 @@ export function getSkillUpgradeCost(skillLevel: number): number {
 
 export function getExpToNextLevel(level: number): number {
   const lv = Math.max(1, Math.floor(level));
-  return Math.round(55 * Math.pow(1.14, lv - 1));
+  // Tier 1 (Lv.1-15): quick & fun novice leveling
+  if (lv <= 15) {
+    return Math.round(45 * Math.pow(1.15, lv - 1));
+  }
+  const lv15 = 45 * Math.pow(1.15, 14);
+  // Tier 2 (Lv.16-45): steady job-change climb
+  if (lv <= 45) {
+    return Math.round(lv15 * Math.pow(1.205, lv - 15));
+  }
+  const lv45 = lv15 * Math.pow(1.205, 30);
+  // Tier 3 (Lv.46-80): steep advanced leveling
+  if (lv <= 80) {
+    return Math.round(lv45 * Math.pow(1.26, lv - 45));
+  }
+  const lv80 = lv45 * Math.pow(1.26, 35);
+  // Tier 4 (Lv.81+): classic RO high-level grind
+  return Math.round(lv80 * Math.pow(1.36, lv - 80));
 }
 
 const EQUIP_PREFIXES: Record<BiomeId, string[]> = {
@@ -517,11 +581,11 @@ function createEquipmentItem(
     atkBonus = Math.max(5, Math.round(14 * scale * rarityMult));
     critBonus = rarity === 'legendary' ? 0.09 : rarity === 'epic' ? 0.05 : rarity === 'rare' ? 0.02 : 0;
   } else if (slot === 'armor') {
-    hpBonus = Math.max(35, Math.round(105 * scale * rarityMult));
-    defBonus = Math.max(3, Math.round(7.0 * Math.pow(1.118, safeStage - 1) * rarityMult));
+    hpBonus = Math.max(35, Math.round(125 * scale * rarityMult));
+    defBonus = Math.max(3, Math.round(8.2 * scale * rarityMult));
   } else {
     atkBonus = Math.max(3, Math.round(6.5 * scale * rarityMult));
-    hpBonus = Math.max(20, Math.round(50 * scale * rarityMult));
+    hpBonus = Math.max(20, Math.round(60 * scale * rarityMult));
     critBonus = rarity === 'legendary' ? 0.12 : rarity === 'epic' ? 0.08 : rarity === 'rare' ? 0.05 : 0.02;
   }
 
@@ -707,12 +771,13 @@ export function computeOfflineSummary(elapsedSeconds: number, stage: number): Of
   const clampedSeconds = Math.max(0, Math.min(MAX_OFFLINE_SECONDS, Math.floor(elapsedSeconds)));
   const safeStage = Math.max(1, Math.floor(stage));
 
-  // Estimate ~1 normal kill every 4.5 seconds while offline
-  const killsEstimated = Math.floor(clampedSeconds / 4.5);
-  const rewardScale = Math.pow(1.064, safeStage - 1);
+  // Estimate ~1 normal kill every 6.5 seconds while offline
+  const killsEstimated = Math.floor(clampedSeconds / 6.5);
+  const goldScale = Math.pow(1.095, safeStage - 1);
+  const expScale = Math.pow(1.084, safeStage - 1);
 
-  const goldPerKill = Math.max(5, Math.round(14 * rewardScale));
-  const expPerKill = Math.max(5, Math.round(12 * rewardScale));
+  const goldPerKill = Math.max(10, Math.round(18 * goldScale));
+  const expPerKill = Math.max(8, Math.round(14 * expScale));
 
   const goldEarned = Math.round(killsEstimated * goldPerKill * 0.8);
   const expEarned = Math.round(killsEstimated * expPerKill * 0.8);

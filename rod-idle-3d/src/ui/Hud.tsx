@@ -1,13 +1,23 @@
-import { useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
+import { createPortal } from 'react-dom';
 import {
   BIOMES,
   CRAFT_RECIPES,
   RARITY_META,
   SKILLS,
   WEATHER_META,
+  computeBulkUpgrade,
   getEquipmentIcon,
   getExpToNextLevel,
-  getSkillUpgradeCost,
   getUpgradeCost,
 } from '../game/data/gameData';
 import type {
@@ -16,6 +26,7 @@ import type {
   HeroUpgrades,
   LogCategory,
   NavTab,
+  Rarity,
   SkillId,
   WeatherType,
 } from '../game/types';
@@ -23,10 +34,26 @@ import { useGameStore } from '../store/gameStore';
 
 const TABS: { id: NavTab; label: string }[] = [
   { id: 'hero', label: '角色' },
-  { id: 'items', label: '物品' },
+  { id: 'items', label: '裝備欄' },
   { id: 'home', label: '主頁' },
   { id: 'skills', label: '技能' },
   { id: 'craft', label: '製作' },
+];
+
+const RARITY_ORDER: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
+
+const DEFAULT_DISMANTLE_RARITIES: Record<Rarity, boolean> = {
+  common: true,
+  rare: true,
+  epic: false,
+  legendary: false,
+};
+
+const EQUIP_CAT_TABS: { id: 'all' | EquipSlot; label: string }[] = [
+  { id: 'all', label: '全部' },
+  { id: 'weapon', label: '大劍' },
+  { id: 'armor', label: '護甲' },
+  { id: 'accessory', label: '飾品' },
 ];
 
 const LOG_FILTERS: { id: 'all' | LogCategory; label: string }[] = [
@@ -83,6 +110,107 @@ function formatNum(n: number): string {
   return Math.floor(n).toLocaleString();
 }
 
+function formatCompactNum(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return String(Math.floor(n));
+}
+
+function getItemDismantleReward(item: EquipmentItem): { gold: number; mat: number } {
+  const meta = RARITY_META[item.rarity];
+  return {
+    gold: meta.dismantleGold * Math.max(1, Math.floor(item.stageFound / 5)),
+    mat: meta.dismantleMat,
+  };
+}
+
+function useHoldRepeat(onTick: () => void, disabled: boolean) {
+  const onTickRef = useRef(onTick);
+  const disabledRef = useRef(disabled);
+  const delayRef = useRef<number | null>(null);
+  const intervalRef = useRef<number | null>(null);
+  const activeRef = useRef(false);
+
+  onTickRef.current = onTick;
+  disabledRef.current = disabled;
+
+  const stop = useCallback(() => {
+    activeRef.current = false;
+    if (delayRef.current !== null) {
+      window.clearTimeout(delayRef.current);
+      delayRef.current = null;
+    }
+    if (intervalRef.current !== null) {
+      window.clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+    window.removeEventListener('pointerup', stop);
+    window.removeEventListener('pointercancel', stop);
+    window.removeEventListener('blur', stop);
+  }, []);
+
+  useEffect(() => {
+    if (disabled) {
+      stop();
+    }
+  }, [disabled, stop]);
+
+  useEffect(() => stop, [stop]);
+
+  const onPointerDown = useCallback(
+    (e: ReactPointerEvent<HTMLButtonElement>) => {
+      if (disabledRef.current) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      stop();
+      activeRef.current = true;
+      onTickRef.current();
+
+      window.addEventListener('pointerup', stop);
+      window.addEventListener('pointercancel', stop);
+      window.addEventListener('blur', stop);
+
+      delayRef.current = window.setTimeout(() => {
+        delayRef.current = null;
+        if (!activeRef.current || disabledRef.current) {
+          stop();
+          return;
+        }
+        onTickRef.current();
+        intervalRef.current = window.setInterval(() => {
+          if (!activeRef.current || disabledRef.current) {
+            stop();
+            return;
+          }
+          onTickRef.current();
+        }, 80);
+      }, 300);
+    },
+    [stop],
+  );
+
+  const onKeyDown = useCallback((e: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (disabledRef.current) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onTickRef.current();
+    }
+  }, []);
+
+  const onContextMenu = useCallback((e: ReactMouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+  }, []);
+
+  return {
+    onPointerDown,
+    onPointerUp: stop,
+    onPointerLeave: stop,
+    onPointerCancel: stop,
+    onKeyDown,
+    onContextMenu,
+  };
+}
+
 function formatDuration(seconds: number): string {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
@@ -107,7 +235,7 @@ function useUpgradeHints() {
   const materials = useGameStore((s) => s.materials);
   const equipped = useGameStore((s) => s.equipped);
   const inventory = useGameStore((s) => s.inventory);
-  const skills = useGameStore((s) => s.skills);
+  const availableSkillPoints = useGameStore((s) => s.getAvailableSkillPoints());
 
   const u = hero.upgrades;
   const minStatCost = Math.min(
@@ -118,13 +246,7 @@ function useUpgradeHints() {
     getUpgradeCost(u.aspdLevel),
   );
   const canUpgradeStat = gold >= minStatCost;
-
-  const minSkillCost = Math.min(
-    getSkillUpgradeCost(skills.heavy_cleave.level),
-    getSkillUpgradeCost(skills.whirlwind.level),
-    getSkillUpgradeCost(skills.war_cry.level),
-  );
-  const canUpgradeSkill = gold >= minSkillCost;
+  const canUpgradeSkill = availableSkillPoints > 0;
 
   const slots: EquipSlot[] = ['weapon', 'armor', 'accessory'];
   let betterEquipCount = 0;
@@ -140,16 +262,31 @@ function useUpgradeHints() {
   let topHint: { tab: NavTab; text: string; tone: 'equip' | 'craft' | 'skill' | 'stat' } | null =
     null;
   if (betterEquipCount > 0) {
-    topHint = { tab: 'items', text: `✨ 背包有 ${betterEquipCount} 件更強裝備！點此穿戴`, tone: 'equip' };
+    topHint = {
+      tab: 'items',
+      text: `✨ 裝備欄有 ${betterEquipCount} 件更強裝備！點此穿戴`,
+      tone: 'equip',
+    };
+  } else if (availableSkillPoints > 0) {
+    topHint = {
+      tab: 'skills',
+      text: `⚡ 有 ${availableSkillPoints} 點技能點可分配！`,
+      tone: 'skill',
+    };
   } else if (canCraft) {
     topHint = { tab: 'craft', text: '⚒️ 素材齊全！可鍛造全新裝備', tone: 'craft' };
-  } else if (canUpgradeSkill) {
-    topHint = { tab: 'skills', text: '⚡ 金幣充足！可升級主動技能', tone: 'skill' };
   } else if (canUpgradeStat) {
     topHint = { tab: 'hero', text: '⬆️ 金幣充足！點此強化角色屬性', tone: 'stat' };
   }
 
-  return { canUpgradeStat, betterEquipCount, canUpgradeSkill, canCraft, topHint };
+  return {
+    canUpgradeStat,
+    betterEquipCount,
+    canUpgradeSkill,
+    availableSkillPoints,
+    canCraft,
+    topHint,
+  };
 }
 
 export function TopBar() {
@@ -285,7 +422,6 @@ export function EnemyHud() {
   const combatPhase = useGameStore((s) => s.combatPhase);
   const enemy = useGameStore((s) => s.enemy);
   const killsInStage = useGameStore((s) => s.killsInStage);
-  const bossTimer = useGameStore((s) => s.bossTimer);
   const isFarmingFallback = useGameStore((s) => s.isFarmingFallback);
   const maxStageReached = useGameStore((s) => s.maxStageReached);
   const retryBoss = useGameStore((s) => s.retryBoss);
@@ -296,7 +432,6 @@ export function EnemyHud() {
   if (combatPhase === 'defeated') return null;
 
   const hpPct = Math.max(0, Math.min(100, (enemy.hp / Math.max(1, enemy.maxHp)) * 100));
-  const timerPct = Math.max(0, Math.min(100, (bossTimer / 30) * 100));
 
   return (
     <div
@@ -333,12 +468,11 @@ export function EnemyHud() {
             </div>
           </>
         ) : (
-          <div className="boss-timer-wrap">
-            <span style={{ color: '#fdba74', fontWeight: 700 }}>⏱ 限時</span>
-            <div className="boss-timer-track">
-              <div className="boss-timer-fill" style={{ width: `${timerPct}%` }} />
-            </div>
-            <span className="boss-timer-text">{bossTimer.toFixed(1)}s</span>
+          <div className={`boss-duel-subrow ${enemy.tier === 'mega_boss' ? 'is-mega' : 'is-major'}`}>
+            <span className="boss-duel-badge">
+              {enemy.tier === 'mega_boss' ? '👑 霸主死鬥' : '⚔️ 決死對決'}
+            </span>
+            <span className="boss-duel-note">無時間限制・純血量對決</span>
           </div>
         )}
       </div>
@@ -421,13 +555,105 @@ export function CompactBattleLog() {
   );
 }
 
+interface UpgradeRowProps {
+  upgradeKey: keyof HeroUpgrades;
+  label: string;
+  desc: string;
+  level: number;
+  gold: number;
+  isSmartActive: boolean;
+  onSingleUpgrade: (key: keyof HeroUpgrades) => void;
+  onBulkUpgrade: (key: keyof HeroUpgrades) => void;
+}
+
+function UpgradeRow({
+  upgradeKey,
+  label,
+  desc,
+  level,
+  gold,
+  isSmartActive,
+  onSingleUpgrade,
+  onBulkUpgrade,
+}: UpgradeRowProps) {
+  const cost = getUpgradeCost(level);
+  const canAffordSingle = gold >= cost;
+  const bulk = isSmartActive ? computeBulkUpgrade(level, gold, 10) : null;
+  const bulkDisabled = !bulk || bulk.count === 0;
+
+  const singleHoldProps = useHoldRepeat(
+    useCallback(() => onSingleUpgrade(upgradeKey), [onSingleUpgrade, upgradeKey]),
+    !canAffordSingle,
+  );
+
+  const bulkHoldProps = useHoldRepeat(
+    useCallback(() => onBulkUpgrade(upgradeKey), [onBulkUpgrade, upgradeKey]),
+    bulkDisabled,
+  );
+
+  const bulkLabel = bulk && bulk.count >= 1 && bulk.count < 10 ? `強化${bulk.count}次` : '強化10次';
+  const bulkDisplayCost = bulk ? (bulk.count > 0 ? bulk.totalCost : bulk.fullTenCost) : 0;
+
+  return (
+    <div className={`upgrade-row ${isSmartActive ? 'has-smart-bulk' : ''}`}>
+      <div className="upgrade-row-info">
+        <div className="upgrade-row-title">
+          {label} <span className="upgrade-row-lv">Lv.{level}</span>
+        </div>
+        <div className="upgrade-row-desc">{desc}</div>
+      </div>
+
+      <div className="upgrade-row-actions">
+        {isSmartActive && bulk && (
+          <button
+            type="button"
+            className="hud-btn upgrade-bulk-btn hold-upgrade-btn"
+            disabled={bulkDisabled}
+            {...bulkHoldProps}
+          >
+            <span className="upgrade-btn-main">{bulkLabel}</span>
+            <span className="upgrade-btn-cost">💰 {formatNum(bulkDisplayCost)}</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          className="hud-btn hud-btn-gold upgrade-single-btn hold-upgrade-btn"
+          disabled={!canAffordSingle}
+          {...singleHoldProps}
+        >
+          <span className="upgrade-btn-main">強化 +1</span>
+          <span className="upgrade-btn-cost">💰 {formatNum(cost)}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function HeroTabDrawer() {
+  const [lastUpgradedKey, setLastUpgradedKey] = useState<keyof HeroUpgrades | null>(null);
   const hero = useGameStore((s) => s.party[0]);
   const gold = useGameStore((s) => s.gold);
   const getHeroStats = useGameStore((s) => s.getHeroStats);
-  const upgradeStat = useGameStore((s) => s.upgradeStat);
+  const upgradeStatBulk = useGameStore((s) => s.upgradeStatBulk);
 
   const stats = getHeroStats();
+
+  const handleSingleUpgrade = useCallback(
+    (key: keyof HeroUpgrades) => {
+      setLastUpgradedKey(key);
+      upgradeStatBulk(key, 1);
+    },
+    [upgradeStatBulk],
+  );
+
+  const handleBulkUpgrade = useCallback(
+    (key: keyof HeroUpgrades) => {
+      setLastUpgradedKey(key);
+      upgradeStatBulk(key, 10);
+    },
+    [upgradeStatBulk],
+  );
 
   return (
     <>
@@ -456,32 +682,24 @@ function HeroTabDrawer() {
             <span className="stat-card-value">{stats.aspd.toFixed(2)}/s</span>
           </div>
         </div>
+        <div className="upgrade-hold-tip">💡 點擊強化可滑出智慧多階鈕・長按按鈕即可連續強化</div>
       </div>
 
       <div className="tab-scroll-list">
         <div className="upgrade-list">
-          {UPGRADE_META.map((u) => {
-            const lv = hero.upgrades[u.key];
-            const cost = getUpgradeCost(lv);
-            const canAfford = gold >= cost;
-            return (
-              <div key={u.key} className="upgrade-row">
-                <div>
-                  <div style={{ fontWeight: 700 }}>
-                    {u.label} <span style={{ color: '#fbbf24' }}>Lv.{lv}</span>
-                  </div>
-                  <div style={{ fontSize: 11, color: '#94a3b8' }}>{u.desc}</div>
-                </div>
-                <button
-                  className="hud-btn hud-btn-gold"
-                  disabled={!canAfford}
-                  onClick={() => upgradeStat(u.key)}
-                >
-                  💰 {formatNum(cost)}
-                </button>
-              </div>
-            );
-          })}
+          {UPGRADE_META.map((u) => (
+            <UpgradeRow
+              key={u.key}
+              upgradeKey={u.key}
+              label={u.label}
+              desc={u.desc}
+              level={hero.upgrades[u.key]}
+              gold={gold}
+              isSmartActive={lastUpgradedKey === u.key}
+              onSingleUpgrade={handleSingleUpgrade}
+              onBulkUpgrade={handleBulkUpgrade}
+            />
+          ))}
         </div>
       </div>
     </>
@@ -494,41 +712,142 @@ function ItemsTabDrawer() {
   const equipItem = useGameStore((s) => s.equipItem);
   const autoEquipBest = useGameStore((s) => s.autoEquipBest);
   const dismantleItem = useGameStore((s) => s.dismantleItem);
-  const dismantleAllLower = useGameStore((s) => s.dismantleAllLower);
+  const dismantleByRarities = useGameStore((s) => s.dismantleByRarities);
+
+  const [category, setCategory] = useState<'all' | EquipSlot>('all');
+  const [selectedUid, setSelectedUid] = useState<string | null>(null);
+  const [dismantleModalOpen, setDismantleModalOpen] = useState(false);
+  const [selectedRarities, setSelectedRarities] = useState<Record<Rarity, boolean>>({
+    ...DEFAULT_DISMANTLE_RARITIES,
+  });
 
   const slots: EquipSlot[] = ['weapon', 'armor', 'accessory'];
 
+  const filteredInventory = useMemo(
+    () => (category === 'all' ? inventory : inventory.filter((item) => item.slot === category)),
+    [inventory, category],
+  );
+
+  const selectedItem = useMemo(
+    () => inventory.find((item) => item.uid === selectedUid) ?? null,
+    [inventory, selectedUid],
+  );
+
+  const dismantlePreview = useMemo(() => {
+    const byRarity: Record<Rarity, number> = {
+      common: 0,
+      rare: 0,
+      epic: 0,
+      legendary: 0,
+    };
+    let count = 0;
+    let goldGain = 0;
+    let matGain = 0;
+
+    for (const item of inventory) {
+      byRarity[item.rarity] += 1;
+      if (selectedRarities[item.rarity]) {
+        const reward = getItemDismantleReward(item);
+        count += 1;
+        goldGain += reward.gold;
+        matGain += reward.mat;
+      }
+    }
+
+    return { byRarity, count, goldGain, matGain };
+  }, [inventory, selectedRarities]);
+
+  const handleOpenDismantleModal = () => {
+    setSelectedRarities({ ...DEFAULT_DISMANTLE_RARITIES });
+    setDismantleModalOpen(true);
+  };
+
+  const handleToggleRarity = (rarity: Rarity) => {
+    setSelectedRarities((prev) => ({ ...prev, [rarity]: !prev[rarity] }));
+  };
+
+  const handleConfirmDismantle = () => {
+    const activeRarities = RARITY_ORDER.filter((r) => selectedRarities[r]);
+    if (activeRarities.length === 0 || dismantlePreview.count === 0) return;
+    dismantleByRarities(activeRarities);
+    if (selectedItem && selectedRarities[selectedItem.rarity]) {
+      setSelectedUid(null);
+    }
+    setDismantleModalOpen(false);
+  };
+
+  const handleEquipSelected = () => {
+    if (!selectedItem) return;
+    equipItem(selectedItem.uid);
+    setSelectedUid(null);
+  };
+
+  const handleDismantleSelected = () => {
+    if (!selectedItem) return;
+    dismantleItem(selectedItem.uid);
+    setSelectedUid(null);
+  };
+
+  const selectedEquipped = selectedItem ? equipped[selectedItem.slot] : null;
+  const selectedPowerDiff = selectedItem
+    ? selectedItem.powerScore - (selectedEquipped?.powerScore ?? 0)
+    : 0;
+
   return (
     <>
-      <div className="tab-sticky-top">
-        <div className="equip-slots-grid">
+      <div className="tab-sticky-top equip-top-toolbar">
+        <span className="equip-bag-counter">背包 {inventory.length}/40</span>
+        <div className="equip-toolbar-actions">
+          <button type="button" className="hud-btn hud-btn-gold" onClick={autoEquipBest}>
+            ⚡ 一鍵裝備
+          </button>
+          <button
+            type="button"
+            className="hud-btn hud-btn-danger"
+            onClick={handleOpenDismantleModal}
+          >
+            ♻️ 一鍵分解
+          </button>
+        </div>
+      </div>
+
+      <div className="equip-split-layout">
+        <div className="equip-left-col" aria-label="已穿戴裝備">
           {slots.map((slot) => {
             const item = equipped[slot];
             const color = item ? RARITY_META[item.rarity].color : 'rgba(148,163,184,0.28)';
+            const isComparing = selectedItem?.slot === slot;
             return (
-              <div
+              <button
                 key={slot}
-                className="equip-slot-card"
+                type="button"
+                className={`equip-equipped-card ${isComparing ? 'is-comparing' : ''}`}
                 style={{
-                  borderColor: color,
-                  boxShadow: item ? `0 0 12px ${color}24` : undefined,
+                  borderColor: isComparing ? '#fde047' : color,
+                  boxShadow: isComparing
+                    ? '0 0 14px rgba(253, 224, 71, 0.35)'
+                    : item
+                      ? `0 0 10px ${color}24`
+                      : undefined,
                 }}
+                onClick={() => setCategory((prev) => (prev === slot ? 'all' : slot))}
+                title={`篩選${SLOT_LABELS[slot]}`}
               >
-                <div className="equip-slot-top">
-                  <span>{SLOT_LABELS[slot]}</span>
+                <div className="equip-equipped-head">
+                  <span className="equip-slot-label">{SLOT_LABELS[slot]}</span>
                   {item && (
-                    <span style={{ color, fontWeight: 700 }}>
+                    <span className="equip-rarity-chip" style={{ color }}>
                       {RARITY_META[item.rarity].label}
                     </span>
                   )}
                 </div>
                 {item ? (
-                  <div className="equip-slot-body">
+                  <div className="equip-equipped-body">
                     <div
-                      className="equip-icon-frame"
+                      className="equip-icon-frame equip-icon-sm"
                       style={{
                         borderColor: color,
-                        boxShadow: `0 0 12px ${color}66, inset 0 0 6px ${color}33`,
+                        boxShadow: `0 0 10px ${color}66, inset 0 0 5px ${color}33`,
                       }}
                     >
                       <img
@@ -537,145 +856,284 @@ function ItemsTabDrawer() {
                         alt={item.name}
                       />
                     </div>
-                    <div className="equip-slot-info">
+                    <div className="equip-equipped-info">
                       <div className="equip-item-name" style={{ color }}>
                         {item.name}
                       </div>
-                      <div className="equip-item-stats">{formatItemStats(item)}</div>
-                      <div className="equip-item-power">戰力 {formatNum(item.powerScore)}</div>
+                      <div className="equip-item-power">戰力 {formatCompactNum(item.powerScore)}</div>
                     </div>
                   </div>
                 ) : (
-                  <div className="equip-slot-body">
-                    <div className="equip-icon-empty" aria-hidden="true">
+                  <div className="equip-equipped-body">
+                    <div className="equip-icon-empty equip-icon-sm" aria-hidden="true">
                       {SLOT_EMPTY_ICONS[slot]}
                     </div>
-                    <div style={{ color: '#64748b', fontSize: 11 }}>未裝備</div>
+                    <div className="equip-empty-text">未裝備</div>
                   </div>
                 )}
-              </div>
+              </button>
             );
           })}
         </div>
 
-        <div className="inv-toolbar">
-          <span style={{ fontSize: 12, color: '#94a3b8' }}>背包裝備（{inventory.length}/40）</span>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button className="hud-btn hud-btn-gold" onClick={autoEquipBest}>
-              ⚡ 一鍵裝備最強
-            </button>
-            <button className="hud-btn hud-btn-danger" onClick={dismantleAllLower}>
-              ♻️ 分解低戰力
-            </button>
+        <div className="equip-right-col">
+          <div className="equip-cat-tabs" role="tablist" aria-label="裝備部位篩選">
+            {EQUIP_CAT_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={category === tab.id}
+                className={`equip-cat-tab ${category === tab.id ? 'active' : ''}`}
+                onClick={() => setCategory(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="equip-inv-grid-scroll">
+            {filteredInventory.length === 0 ? (
+              <div className="equip-inv-empty">
+                {inventory.length === 0
+                  ? '尚無閒置裝備，擊敗魔物或鍛造可獲得新裝備。'
+                  : `目前沒有閒置的${category === 'all' ? '' : SLOT_LABELS[category]}裝備。`}
+              </div>
+            ) : (
+              <div className="equip-inv-grid">
+                {filteredInventory.map((item) => {
+                  const meta = RARITY_META[item.rarity];
+                  const curPower = equipped[item.slot]?.powerScore ?? 0;
+                  const isUpgrade = item.powerScore > curPower;
+                  const isSelected = selectedItem?.uid === item.uid;
+                  return (
+                    <button
+                      key={item.uid}
+                      type="button"
+                      className={`equip-tile ${isSelected ? 'selected' : ''}`}
+                      style={{
+                        borderColor: isSelected ? '#ffffff' : meta.color,
+                        boxShadow: isSelected
+                          ? `0 0 0 2px #facc15, 0 0 14px ${meta.color}99`
+                          : `0 0 10px ${meta.color}4d, inset 0 0 6px ${meta.color}33`,
+                      }}
+                      onClick={() =>
+                        setSelectedUid((prev) => (prev === item.uid ? null : item.uid))
+                      }
+                      title={`${item.name}（戰力 ${formatNum(item.powerScore)}）`}
+                    >
+                      <img
+                        className="equip-tile-img"
+                        src={item.icon || getEquipmentIcon(item.biome, item.slot)}
+                        alt={item.name}
+                      />
+                      {isUpgrade && (
+                        <span className="equip-tile-up" aria-label="戰力高於目前裝備">
+                          ▲
+                        </span>
+                      )}
+                      <span className="equip-tile-power">{formatCompactNum(item.powerScore)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      <div className="tab-scroll-list">
-        <div className="inv-list">
-          {inventory.length === 0 ? (
-            <div style={{ fontSize: 12, color: '#64748b', textAlign: 'center', padding: 18 }}>
-              尚無閒置裝備，擊敗魔物或鍛造可獲得新裝備。
+      <div className={`equip-compare-bar ${selectedItem ? 'has-selection' : ''}`}>
+        {selectedItem ? (
+          <>
+            <div className="equip-compare-main">
+              <div
+                className="equip-icon-frame equip-icon-xs"
+                style={{
+                  borderColor: RARITY_META[selectedItem.rarity].color,
+                  boxShadow: `0 0 8px ${RARITY_META[selectedItem.rarity].color}66`,
+                }}
+              >
+                <img
+                  className="equip-icon-img"
+                  src={selectedItem.icon || getEquipmentIcon(selectedItem.biome, selectedItem.slot)}
+                  alt={selectedItem.name}
+                />
+              </div>
+              <div className="equip-compare-info">
+                <div className="equip-compare-title-row">
+                  <span
+                    className="equip-compare-name"
+                    style={{ color: RARITY_META[selectedItem.rarity].color }}
+                  >
+                    [{SLOT_LABELS[selectedItem.slot]}] {selectedItem.name}
+                  </span>
+                  <span
+                    className={`equip-diff-badge ${
+                      selectedPowerDiff > 0 ? 'up' : selectedPowerDiff < 0 ? 'down' : 'flat'
+                    }`}
+                  >
+                    {selectedPowerDiff > 0
+                      ? `+${formatCompactNum(selectedPowerDiff)} ▲`
+                      : selectedPowerDiff < 0
+                        ? `-${formatCompactNum(Math.abs(selectedPowerDiff))} ▼`
+                        : '±0'}
+                  </span>
+                </div>
+                <div className="equip-compare-stats">
+                  {formatItemStats(selectedItem)} · 戰力 {formatNum(selectedItem.powerScore)}
+                </div>
+              </div>
             </div>
-          ) : (
-            inventory.map((item) => {
-              const meta = RARITY_META[item.rarity];
-              return (
-                <div
-                  key={item.uid}
-                  className="inv-item-row"
-                  style={{ borderLeftColor: meta.color }}
-                >
-                  <div className="inv-item-main">
-                    <div
-                      className="equip-icon-frame"
+
+            <div className="equip-compare-actions">
+              <button type="button" className="hud-btn hud-btn-gold" onClick={handleEquipSelected}>
+                裝備
+              </button>
+              <button
+                type="button"
+                className="hud-btn hud-btn-danger"
+                onClick={handleDismantleSelected}
+              >
+                分解
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="equip-compare-placeholder">
+            👆 點選右側背包格查看屬性、戰力差並進行裝備或分解
+          </div>
+        )}
+      </div>
+
+      {dismantleModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="modal-backdrop dismantle-modal-backdrop"
+            onClick={() => setDismantleModalOpen(false)}
+          >
+            <div
+              className="modal-card glass-panel-gold dismantle-modal-card"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="modal-title">♻️ 品質篩選一鍵分解</div>
+              <p className="dismantle-modal-desc">
+                勾選要批次分解的背包品質（身上已穿戴裝備絕不會被分解）：
+              </p>
+
+              <div className="dismantle-rarity-list">
+                {RARITY_ORDER.map((rarity) => {
+                  const meta = RARITY_META[rarity];
+                  const checked = selectedRarities[rarity];
+                  const count = dismantlePreview.byRarity[rarity];
+                  return (
+                    <label
+                      key={rarity}
+                      className={`dismantle-rarity-row ${checked ? 'checked' : ''}`}
                       style={{
-                        borderColor: meta.color,
-                        boxShadow: `0 0 10px ${meta.color}55, inset 0 0 5px ${meta.color}2a`,
+                        borderColor: checked ? meta.color : 'rgba(148, 163, 184, 0.22)',
                       }}
                     >
-                      <img
-                        className="equip-icon-img"
-                        src={item.icon || getEquipmentIcon(item.biome, item.slot)}
-                        alt={item.name}
-                      />
-                    </div>
-                    <div className="inv-item-info">
-                      <div className="inv-item-title" style={{ color: meta.color }}>
-                        <span>
-                          [{SLOT_LABELS[item.slot]}] {item.name}
+                      <span className="dismantle-rarity-left">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => handleToggleRarity(rarity)}
+                        />
+                        <span
+                          className="dismantle-rarity-dot"
+                          style={{ background: meta.color, boxShadow: `0 0 8px ${meta.color}` }}
+                        />
+                        <span className="dismantle-rarity-name" style={{ color: meta.color }}>
+                          {meta.label}
                         </span>
-                        <span className="equip-item-power">(戰力 {formatNum(item.powerScore)})</span>
-                      </div>
-                      <div className="equip-item-stats">{formatItemStats(item)}</div>
-                    </div>
-                  </div>
-                  <div className="inv-item-actions">
-                    <button className="hud-btn hud-btn-gold" onClick={() => equipItem(item.uid)}>
-                      裝備
-                    </button>
-                    <button
-                      className="hud-btn hud-btn-danger"
-                      onClick={() => dismantleItem(item.uid)}
-                    >
-                      分解
-                    </button>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </div>
+                      </span>
+                      <span className="dismantle-rarity-count">{count} 件</span>
+                    </label>
+                  );
+                })}
+              </div>
+
+              <div className="dismantle-preview-box">
+                預計分解 <strong>{dismantlePreview.count}</strong> 件裝備 → 💰{' '}
+                <strong>{formatNum(dismantlePreview.goldGain)}</strong> 金幣 / 💎{' '}
+                <strong>{formatNum(dismantlePreview.matGain)}</strong> 素材
+              </div>
+
+              <div className="dismantle-modal-actions">
+                <button
+                  type="button"
+                  className="hud-btn"
+                  onClick={() => setDismantleModalOpen(false)}
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  className="hud-btn hud-btn-danger"
+                  disabled={dismantlePreview.count === 0}
+                  onClick={handleConfirmDismantle}
+                >
+                  確認分解
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
 
 function SkillsTabDrawer() {
   const skills = useGameStore((s) => s.skills);
-  const gold = useGameStore((s) => s.gold);
+  const availableSkillPoints = useGameStore((s) => s.getAvailableSkillPoints());
   const upgradeSkill = useGameStore((s) => s.upgradeSkill);
 
   return (
     <div className="tab-scroll-list">
       <div className="skill-cards-grid">
-      {SKILL_ORDER.map((id) => {
-        const def = SKILLS[id];
-        const rt = skills[id];
-        const cost = getSkillUpgradeCost(rt.level);
-        const canAfford = gold >= cost;
-        const multPct = Math.round((def.baseMultiplier + (rt.level - 1) * def.perLevelMultiplier) * 100);
-        const scaledSummary =
-          id === 'war_cry'
-            ? `8 秒內攻擊力 +45%、攻速 +25%（強化等級 Lv.${rt.level}）`
-            : `目前倍率：${multPct}% 攻擊力`;
-        return (
-          <div key={id} className="skill-card">
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                <strong style={{ color: '#fde68a' }}>{def.name}</strong>
-                <span style={{ color: '#38bdf8', fontWeight: 700 }}>Lv.{rt.level}</span>
+        {SKILL_ORDER.map((id) => {
+          const def = SKILLS[id];
+          const rt = skills[id];
+          const canAllocate = availableSkillPoints > 0;
+          const multPct = Math.round(
+            (def.baseMultiplier + (rt.level - 1) * def.perLevelMultiplier) * 100,
+          );
+          const scaledSummary =
+            id === 'war_cry'
+              ? `8 秒內攻擊力 +${multPct}%、攻速 +25%`
+              : id === 'whirlwind'
+                ? `目前倍率：3 段 × ${multPct}% 攻擊力`
+                : `目前倍率：${multPct}% 攻擊力`;
+          return (
+            <div key={id} className="skill-card">
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                  <strong style={{ color: '#fde68a' }}>{def.name}</strong>
+                  <span style={{ color: '#38bdf8', fontWeight: 700 }}>Lv.{rt.level}</span>
+                </div>
+                <p style={{ fontSize: 11.5, color: '#cbd5e1', lineHeight: 1.45 }}>
+                  {def.description}
+                </p>
+                <div style={{ fontSize: 11, color: '#7dd3fc', marginTop: 4, fontWeight: 600 }}>
+                  {scaledSummary}
+                </div>
+                <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 4 }}>
+                  冷卻時間：{def.cooldown} 秒
+                </div>
               </div>
-              <p style={{ fontSize: 11.5, color: '#cbd5e1', lineHeight: 1.45 }}>
-                {def.description}
-              </p>
-              <div style={{ fontSize: 11, color: '#7dd3fc', marginTop: 4, fontWeight: 600 }}>
-                {scaledSummary}
-              </div>
-              <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 4 }}>
-                冷卻時間：{def.cooldown} 秒
-              </div>
+              <button
+                type="button"
+                className="hud-btn hud-btn-gold"
+                disabled={!canAllocate}
+                onClick={() => upgradeSkill(id)}
+              >
+                分配 1 點（剩餘 {availableSkillPoints}）
+              </button>
             </div>
-            <button
-              className="hud-btn hud-btn-gold"
-              disabled={!canAfford}
-              onClick={() => upgradeSkill(id)}
-            >
-              升級技能（💰 {formatNum(cost)}）
-            </button>
-          </div>
-        );
-      })}
+          );
+        })}
       </div>
     </div>
   );
@@ -822,6 +1280,9 @@ export function TabDrawer() {
   const stage = useGameStore((s) => s.stage);
   const retreatToSafeFarm = useGameStore((s) => s.retreatToSafeFarm);
   const retryCurrentStage = useGameStore((s) => s.retryCurrentStage);
+  const availableSkillPoints = useGameStore((s) => s.getAvailableSkillPoints());
+  const spentSkillPoints = useGameStore((s) => s.getTotalSpentSkillPoints());
+  const resetSkills = useGameStore((s) => s.resetSkills);
 
   if (!activeTab) return null;
 
@@ -831,10 +1292,26 @@ export function TabDrawer() {
     <section className="drawer-panel glass-panel-gold">
       <div className="drawer-header">
         <div className="drawer-header-left">
-          <span className="drawer-title">{title}面板</span>
-          <span className="drawer-live-wallet">
-            💰 {formatNum(gold)} · 💎 {formatNum(materials)}
-          </span>
+          <span className="drawer-title">{title}</span>
+          {activeTab === 'skills' ? (
+            <div className="drawer-skill-tools">
+              <span className={`drawer-sp-badge ${availableSkillPoints > 0 ? 'has-points' : ''}`}>
+                剩餘點數：{availableSkillPoints}
+              </span>
+              <button
+                type="button"
+                className="hud-btn drawer-reset-sp-btn"
+                disabled={spentSkillPoints === 0}
+                onClick={resetSkills}
+              >
+                🔄 免費重置
+              </button>
+            </div>
+          ) : (
+            <span className="drawer-live-wallet">
+              💰 {formatNum(gold)} · 💎 {formatNum(materials)}
+            </span>
+          )}
         </div>
         <button className="hud-btn drawer-close-btn" onClick={() => setTab(null)}>
           ✕ 關閉
@@ -899,14 +1376,20 @@ export function BottomDock() {
   const getTabBadge = (tabId: NavTab): { show: boolean; count?: number } => {
     if (tabId === 'hero') return { show: hints.canUpgradeStat };
     if (tabId === 'items') return { show: hints.betterEquipCount > 0, count: hints.betterEquipCount };
-    if (tabId === 'skills') return { show: hints.canUpgradeSkill };
+    if (tabId === 'skills') {
+      return { show: hints.canUpgradeSkill, count: hints.availableSkillPoints };
+    }
     if (tabId === 'craft') return { show: hints.canCraft };
     return { show: false };
   };
 
   return (
     <>
-      {activeTab === null && combatPhase === 'fighting' && hints.topHint && (
+      {activeTab === null &&
+        combatPhase !== 'defeated' &&
+        combatPhase !== 'walking' &&
+        combatPhase !== 'biome_transition' &&
+        hints.topHint && (
         <button
           className={`upgrade-hint-pill tone-${hints.topHint.tone}`}
           onClick={() => setTab(hints.topHint!.tab)}
@@ -947,6 +1430,9 @@ export function BottomDock() {
             const def = SKILLS[id];
             const rt = skills[id];
             const onCd = rt.cooldownRemaining > 0;
+            const cdPct = onCd
+              ? Math.max(0, Math.min(100, (rt.cooldownRemaining / Math.max(0.1, def.cooldown)) * 100))
+              : 0;
             return (
               <button
                 key={id}
@@ -955,10 +1441,18 @@ export function BottomDock() {
                 onClick={() => castSkill(id, true)}
                 title={def.description}
               >
-                <span className="skill-btn-name">{def.name}</span>
-                <span className="skill-btn-lv">Lv.{rt.level}</span>
                 {onCd && (
-                  <span className="skill-cd-overlay">{rt.cooldownRemaining.toFixed(1)}s</span>
+                  <span
+                    className="skill-cd-sweep"
+                    style={{ height: `${cdPct}%` }}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="skill-btn-name">{def.name}</span>
+                {onCd ? (
+                  <span className="skill-btn-cd">{rt.cooldownRemaining.toFixed(1)}s</span>
+                ) : (
+                  <span className="skill-btn-lv">Lv.{rt.level}</span>
                 )}
               </button>
             );
@@ -1013,7 +1507,6 @@ export function GameModals() {
   const stage = useGameStore((s) => s.stage);
   const zoneName = useGameStore((s) => s.zoneName);
   const enemyName = useGameStore((s) => s.enemy.name);
-  const defeatReason = useGameStore((s) => s.defeatReason);
   const defeatEnemyName = useGameStore((s) => s.defeatEnemyName);
   const activeTab = useGameStore((s) => s.activeTab);
   const setTab = useGameStore((s) => s.setTab);
@@ -1022,7 +1515,6 @@ export function GameModals() {
 
   const safeFarmStage = Math.max(1, stage - 1);
   const targetStage = pendingStage ?? stage;
-  const isBossTimeout = defeatReason === 'boss_timeout';
   const killerName = defeatEnemyName ?? enemyName;
 
   return (
@@ -1070,15 +1562,11 @@ export function GameModals() {
       {combatPhase === 'defeated' && activeTab === null && (
         <div className="defeat-overlay">
           <div className="defeat-card">
-            <div className="defeat-badge">
-              {isBossTimeout ? 'BOSS CHALLENGE FAILED' : 'DEFEATED'}
-            </div>
-            <h2 className="defeat-title">
-              {isBossTimeout ? '⏱ Boss 挑戰逾時' : '☠️ 羅德力竭倒下'}
-            </h2>
+            <div className="defeat-badge">DEFEATED</div>
+            <h2 className="defeat-title">☠️ 羅德力竭倒下</h2>
             <div className="defeat-enemy-pill">敗於：{killerName}</div>
             <p className="defeat-hint">
-              怪物戰力大幅提升！建議先強化屬性、升級技能或穿戴更強裝備。
+              怪物戰力大幅提升！建議先強化屬性、分配技能點或穿戴更強裝備。
             </p>
 
             <div className="defeat-primary-actions">
@@ -1095,7 +1583,7 @@ export function GameModals() {
                 🛡️ 前往強化角色
               </button>
               <button className="hud-btn defeat-quick-btn" onClick={() => setTab('items')}>
-                🎒 整理裝備背包
+                🎒 整理裝備欄
               </button>
             </div>
           </div>
@@ -1106,9 +1594,7 @@ export function GameModals() {
         <>
           <div className="defeat-vignette-passive" aria-hidden="true" />
           <div className="defeat-compact-banner">
-            <span className="defeat-compact-text">
-              {isBossTimeout ? '⏱ Boss 逾時（強化中）' : '☠️ 羅德戰敗（強化中）'}
-            </span>
+            <span className="defeat-compact-text">☠️ 羅德戰敗（強化中）</span>
             <div className="defeat-compact-actions">
               <button className="hud-btn defeat-compact-retry" onClick={retryCurrentStage}>
                 ⚔️ 滿血再戰
