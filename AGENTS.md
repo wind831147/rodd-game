@@ -1,0 +1,65 @@
+# 《羅德放置 3D》AI 協作與開發參考守則（AGENTS.md）
+
+> 本文件為本專案最高層級的 AI 開發與交接守則。任何新開對話或接手開發的 AI，在修改程式碼前**必須先閱讀本文件與 `rod-idle-3d/docs/HANDOFF.md`**。
+
+---
+
+## 1. 必讀文件清單（接手第一步）
+
+1. **[rod-idle-3d/docs/HANDOFF.md](rod-idle-3d/docs/HANDOFF.md)** — 目前最新版本架構地圖、核心玩法規則、驗證與部署方式。
+2. **[rod-idle-3d/docs/CHANGELOG.md](rod-idle-3d/docs/CHANGELOG.md)** — 歷次改版紀錄（V1 → V5+），避免重複踩坑或推翻既有決策。
+3. **[rod-idle-3d/docs/ART_BIBLE.md](rod-idle-3d/docs/ART_BIBLE.md)** — Low-Poly 3D 美術聖經（座標系、尺寸比例、三區色票與效能紅線）。
+4. **[rod-idle-3d/docs/GAME_SPEC.md](rod-idle-3d/docs/GAME_SPEC.md)** — 企劃與系統規格。
+5. **[.agents/skills/procedural-game-audio/SKILL.md](.agents/skills/procedural-game-audio/SKILL.md)** — 本專案專屬的 Web Audio 零素材音效合成 Skill（修改音效前必讀）。
+
+---
+
+## 2. 架構鐵律（「一功能一模組」）
+
+本專案位於 `rod-idle-3d/`（Vite + React 19 + TypeScript + Three.js / R3F / Drei + Zustand），採用 **10 大領域模組 + 共用核心** 結構：
+
+- **共用核心**：`src/shared/{types.ts, format.ts, styles/{base,shell}.css, ui/AppShellHud.tsx}`
+- **10 大領域模組（各附 `index.ts` 對外入口）**：
+  - `src/modules/health/`（血量計算、主角／怪物血條、3D 飄浮傷害與擊倒飛字）
+  - `src/modules/hero/`（RO 升級曲線、人物 Slice、長按／智慧 `+10` 面板、3D 大劍戰士）
+  - `src/modules/equipment/`（掉寶公式、裝備 Slice、左右分欄裝備欄、詳情與品質分解彈窗）
+  - `src/modules/skills/`（等級技能點與免費重置 Slice、配點面板、清晰冷卻列、主角刀光 VFX）
+  - `src/modules/crafting/`（生態區配方與關卡上限、鍛造 Slice、製作面板）
+  - `src/modules/enemies/`（15 種三階怪物與技能、一般／Boss 3D 模型、6 種敵方技能 VFX）
+  - `src/modules/world/`（生態區與天氣規則、浮空島、傳送門、4 大 3D 天氣、無框頂部列與通關橫幅）
+  - `src/modules/combat/`（核心模擬迴圈 Slice、`BattleScene`、戰鬥紀錄、戰敗畫面）
+  - `src/modules/save/`（離線收益、Base64 存檔 Slice、主頁與結算彈窗）
+  - `src/modules/audio/`（手機觸控解鎖壓縮器引擎、17 種分層音效配方）
+- **總組裝入口**：`src/store/gameStore.ts`（合併 Slices + `persist`）、`src/App.tsx`、`src/main.tsx`。
+
+### 模組化紅線
+1. **單檔行數上限**：任何 `.ts` / `.tsx` / `.css` 檔案目標維持在 **100～450 行**，嚴禁再次寫出超過 **500 行**的肥大單檔；功能擴充時應在所屬模組內合理拆檔。
+2. **禁止循環依賴**：
+   - 共用純型別一律放 `src/shared/types.ts`（僅使用 `import type`）。
+   - 純資料檔（`*Data.ts`、`healthMath.ts`）跨模組引用時，請直接引用對方的 `*Data` 純資料檔（如 `../world/worldData`），避免把 React / Three.js 捲入純邏輯層。
+3. **不留死碼**：重構或更名後必須徹底刪除舊檔，不留無用 shim。
+
+---
+
+## 3. 歷史踩坑紅線（絕對不可再犯）
+
+1. **統一時間基準 `performance.now()`**：所有戰鬥動畫與 VFX 時間戳（`lastAttackAt`、`lastHitAt` 等）一律使用 `performance.now()`，**嚴禁混用 `Date.now()`**（混用會導致動畫完全凍結）。
+2. **Three.js `<color attach="background">` 與 `<fog>` 必須掛在 `<Canvas>` 根層級**：不可包在 `<group>` 裡面，否則背景會變全黑。
+3. **`useFrame` 效能紅線**：禁止在 `useFrame` 中每幀 `new THREE.Vector3()` 或呼叫 React `setState`，高頻動畫一律直接操作 `ref`。
+4. **GitHub Pages 相對路徑**：`vite.config.ts` 必須維持 `base: './'`，所有靜態圖檔（如裝備 `.jpg`）必須使用相對路徑 `./icons/...`，**禁止使用根路徑 `/icons/...`**。
+5. **存檔向下相容**：Zustand `persist` 鍵名必須維持 `rod-idle-3d-save-v2`，新增欄位須在 `rehydrateGameState` 與 `importSaveCode` 中提供安全預設值，確保既有玩家存檔與 Base64 存檔碼不會損壞。
+6. **手機瀏覽器相容**：全螢幕容器使用 `100dvh` 搭配 `env(safe-area-inset-bottom)`；長按連點按鈕須加 `touch-action: none` 防手機捲動或跳出右鍵選單。
+
+---
+
+## 4. 每次改版／設計完成後的強制交接流程
+
+**每次完成功能設計、重大改版或架構重構後，必須完成以下 4 步才算交付結束：**
+
+1. **建置驗證**：執行 `npm --prefix rod-idle-3d run build` 確認 `tsc -b && vite build` 零錯誤通過。
+2. **更新交接文件（必做）**：
+   - 更新 **`rod-idle-3d/docs/HANDOFF.md`**（同步最新的模組清單、核心規則或新增系統）。
+   - 在 **`rod-idle-3d/docs/CHANGELOG.md`** 最上方追加本次改版紀錄（包含：版本／日期、改動重點、涉及檔案、驗證結果與給下一位 AI 的注意事項）。
+   - 若改動涉及美術規範或核心企劃，同步更新 `ART_BIBLE.md` / `GAME_SPEC.md`。
+3. **數值回歸檢查**：若修改了怪物、英雄、裝備或經驗公式，必須執行無強化 vs 積極玩家的 150 關雙重模擬，確保無卡關斷層。
+4. **提交並推送**：推上 `main` 分支後，GitHub Actions（`.github/workflows/deploy-pages.yml`）會自動打包並部署至 GitHub Pages。
