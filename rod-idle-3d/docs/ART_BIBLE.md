@@ -72,6 +72,13 @@
 
 ## 5. 效能與品質紅線
 
-- 單一角色或怪物模型的 Mesh 數量控制在 `6 ~ 18` 個幾何體以內，確保 60 FPS 流暢度。
+- **分級幾何體上限（單隻模型，不含地面光環）**：
+  - 主角與一般小怪：`8 ~ 18` 個幾何體。
+  - 每 10 關大 Boss（Major Boss）：`14 ~ 22` 個幾何體。
+  - 每 50 關終極大 Boss（Mega Boss）：`18 ~ 26` 個幾何體（場上同時間僅渲染 1 隻敵人，確保手機端 60 FPS）。
+- **R3F 零污染與關節連接鐵律**（詳見 `.agents/skills/lowpoly-monster-forge/SKILL.md`）：
+  - 動態切換怪物模型**必須**加上 `key={enemyId}` 強制乾淨重掛，杜絕材質發光／透明／旋轉屬性跨怪殘留。
+  - 嚴禁懸空武器或脫節肢體；多段雙翼與雙臂一律以父子 `<group>` 巢狀連接，並以 `rig_*` 語意關節驅動可動動畫。
+  - Mega Boss 頭部與雙眼高度須低於 `y = 2.85`（或向前傾探出），避免在預設鏡頭下被上方 Mega Boss 血條遮擋。
 - 所有幾何體與材質需善用低面數基本形（`BoxGeometry`、`ConeGeometry`、`CylinderGeometry`、`DodecahedronGeometry`、`IcosahedronGeometry`）並開啟 `flatShading: true`。
 - 禁止在 `useFrame` 中每幀 `new THREE.Vector3()` 或觸發 React `setState`（高頻動畫直接操作 `ref`）。

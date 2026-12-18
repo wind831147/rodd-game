@@ -1,9 +1,17 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type * as THREE from 'three';
 import type { CombatPhase, EnemyModelId, EnemyTier } from '../../shared/types';
-import { NormalEnemySilhouette } from './NormalEnemyMeshes';
-import { BossEnemySilhouette } from './BossEnemyMeshes';
+import { ENEMY_TEMPLATES } from './enemyData';
+import {
+  ENEMY_RIG_PROFILES,
+  animateEnemyRig,
+  captureEnemyRig,
+  type CapturedRig,
+} from './enemyRig';
+import { ForestEnemyMeshes } from './ForestEnemyMeshes';
+import { DesertEnemyMeshes } from './DesertEnemyMeshes';
+import { IcefieldEnemyMeshes } from './IcefieldEnemyMeshes';
 
 export interface EnemyModelProps {
   enemyId: EnemyModelId;
@@ -19,8 +27,11 @@ export interface EnemyModelProps {
 
 type EmissiveMode = 'none' | 'hit' | 'telegraph' | 'skill_telegraph' | 'skill_cast';
 
-function isBossEnemyId(enemyId: EnemyModelId): boolean {
-  return enemyId.startsWith('boss_') || enemyId.startsWith('mega_');
+function EnemySilhouette({ enemyId }: { enemyId: EnemyModelId }) {
+  const biome = ENEMY_TEMPLATES[enemyId].biome;
+  if (biome === 'forest') return <ForestEnemyMeshes enemyId={enemyId} />;
+  if (biome === 'desert') return <DesertEnemyMeshes enemyId={enemyId} />;
+  return <IcefieldEnemyMeshes enemyId={enemyId} />;
 }
 
 function applyEmissiveOverride(
@@ -77,13 +88,19 @@ export function EnemyModel({
   const bodyRef = useRef<THREE.Group>(null);
   const outerRingRef = useRef<THREE.Mesh>(null);
   const innerRingRef = useRef<THREE.Mesh>(null);
+  const rigRef = useRef<CapturedRig>({});
   const emissiveModeRef = useRef<EmissiveMode>('none');
   const wasRespawningRef = useRef(false);
   const spawnAtRef = useRef(0);
 
-  // Reset flash state when enemy changes
-  useEffect(() => {
+  // Freshly capture articulated rig joints & reset emissive cache whenever enemyId remounts
+  useLayoutEffect(() => {
     emissiveModeRef.current = 'none';
+    if (bodyRef.current) {
+      rigRef.current = captureEnemyRig(bodyRef.current);
+    } else {
+      rigRef.current = {};
+    }
   }, [enemyId]);
 
   useFrame((state, delta) => {
@@ -93,6 +110,8 @@ export function EnemyModel({
     const root = rootRef.current;
     const body = bodyRef.current;
     if (!root || !body) return;
+
+    const profile = ENEMY_RIG_PROFILES[enemyId];
 
     // Cleanly hide enemy during same-stage post-kill respawning pause
     if (combatPhase === 'respawning') {
@@ -129,11 +148,12 @@ export function EnemyModel({
 
     root.visible = true;
 
-    // Idle bobbing
-    const bobSpeed = tier === 'mega_boss' ? 1.8 : tier === 'major_boss' ? 2.2 : 3.0;
-    const bobAmp = enemyId === 'ice_wisp' ? 0.14 : 0.05;
     let offsetX = 0;
-    let offsetY = Math.sin(t * bobSpeed) * bobAmp;
+    // Floating wisps hover cleanly; grounded creatures stay planted (minimal breathing y >= 0)
+    let offsetY =
+      profile.archetype === 'floating'
+        ? Math.sin(t * profile.bobSpeed) * profile.bobAmp
+        : Math.max(0, Math.sin(t * profile.bobSpeed)) * profile.bobAmp;
     let offsetZ = 0;
     let bodyRotX = 0;
     let bodyRotY = 0;
@@ -142,8 +162,16 @@ export function EnemyModel({
     let scaleY = 1;
     let scaleZ = 1;
 
+    let isMoving = false;
+    let isSkillCast = false;
+    let skillProgress = 0;
+    let isMeleeAttack = false;
+    let meleeProgress = 0;
+    let isHit = false;
+    let hitStrength = 0;
+
     if (isTransition) {
-      // Dramatic stage entry after portal flash: z = -5.4 -> -2.2 (Bosses slam down from y = 3.2 -> 0)
+      isMoving = true;
       const arrive = (clampedProgress - flashPoint) / (1 - flashPoint);
       const easeOut = 1 - (1 - arrive) * (1 - arrive);
       offsetZ = -3.2 * (1 - easeOut);
@@ -158,8 +186,8 @@ export function EnemyModel({
           scaleZ = 1 + impact * 0.16;
         }
       } else {
-        offsetY += Math.abs(Math.sin(t * 13)) * 0.22 * (1 - easeOut);
-        bodyRotX = 0.18 * (1 - easeOut);
+        offsetY += Math.abs(Math.sin(t * 13)) * 0.2 * (1 - easeOut);
+        bodyRotX = 0.16 * (1 - easeOut);
       }
 
       if (emissiveModeRef.current !== 'none') {
@@ -168,98 +196,100 @@ export function EnemyModel({
       }
     } else {
       const skillElapsed = now - lastSkillAt;
-      const isSkillCast = lastSkillAt > 0 && skillElapsed >= 0 && skillElapsed < 580;
+      isSkillCast = lastSkillAt > 0 && skillElapsed >= 0 && skillElapsed < 580;
       const atkElapsed = now - lastAttackAt;
-      const isMeleeAttack = !isSkillCast && lastAttackAt > 0 && atkElapsed >= 0 && atkElapsed < 440;
+      isMeleeAttack = !isSkillCast && lastAttackAt > 0 && atkElapsed >= 0 && atkElapsed < 440;
 
       // Telegraph before attack/skill
       if (isTelegraphing && combatPhase === 'fighting' && !isSkillCast && !isMeleeAttack) {
         if (enemyNextIsSkill) {
-          // Skill telegraph: intense shake + crouched charge
-          bodyRotX = -0.34;
-          offsetX = Math.sin(t * 58) * 0.11;
-          bodyRotZ = Math.cos(t * 52) * 0.1;
-          const throb = Math.sin(t * 32) * 0.04;
-          scaleX = 1.12 + throb;
-          scaleY = 0.88 - throb;
-          scaleZ = 1.12 + throb;
+          bodyRotX = -0.28;
+          offsetX = Math.sin(t * 58) * 0.1;
+          bodyRotZ = Math.cos(t * 52) * 0.08;
+          const throb = Math.sin(t * 32) * 0.035;
+          scaleX = 1.1 + throb;
+          scaleY = 0.9 - throb;
+          scaleZ = 1.1 + throb;
         } else {
-          // Normal telegraph: lean back & coil
-          bodyRotX = -0.26;
-          scaleX = 1.08;
-          scaleY = 0.9;
-          scaleZ = 1.08;
+          bodyRotX = -0.2;
+          scaleX = 1.06;
+          scaleY = 0.92;
+          scaleZ = 1.06;
         }
       }
 
-      // Monster Active Skill Cast (580ms): rear up (y + 0.6, scale 1.25), glow crimson/gold, slam forward (+1.8 Z)
+      // Monster Active Skill Cast (580ms): rear up, glow crimson/gold, slam forward with tier-safe clearance
       if (isSkillCast) {
-        const p = skillElapsed / 580;
+        skillProgress = skillElapsed / 580;
+        const p = skillProgress;
+        const slamDist = profile.skillLunge;
         if (p < 0.42) {
           const up = p / 0.42;
           const ease = 1 - (1 - up) * (1 - up);
-          offsetY += 0.6 * ease;
-          offsetZ -= 0.35 * ease;
-          bodyRotX = -0.34 * ease;
-          bodyRotZ = Math.sin(up * Math.PI * 5) * 0.08;
-          const s = 1 + 0.25 * ease;
+          offsetY += (tier === 'mega_boss' ? 0.36 : 0.55) * ease;
+          offsetZ -= 0.32 * ease;
+          bodyRotX = -0.26 * ease;
+          bodyRotZ = Math.sin(up * Math.PI * 5) * 0.06;
+          const s = 1 + 0.18 * ease;
           scaleX = s;
           scaleY = s;
           scaleZ = s;
         } else if (p < 0.70) {
           const slam = (p - 0.42) / 0.28;
           const slamEase = 1 - (1 - slam) * (1 - slam);
-          offsetZ = -0.35 + 2.15 * slamEase; // slams forward to offsetZ = +1.8
-          offsetY += (1 - slam * slam) * 0.6;
-          bodyRotX = -0.34 + slamEase * 0.74;
-          bodyRotY = Math.sin(slam * Math.PI) * 0.35;
-          scaleX = 1.25 - slam * 0.08;
-          scaleY = 1.25 - slam * 0.25;
-          scaleZ = 1.25 + slam * 0.1;
+          offsetZ = -0.32 + (slamDist + 0.32) * slamEase;
+          offsetY += (1 - slam * slam) * (tier === 'mega_boss' ? 0.36 : 0.55);
+          bodyRotX = -0.26 + slamEase * 0.58;
+          bodyRotY = Math.sin(slam * Math.PI) * 0.26;
+          scaleX = 1.18 - slam * 0.06;
+          scaleY = 1.18 - slam * 0.22;
+          scaleZ = 1.18 + slam * 0.08;
         } else {
           const ret = (p - 0.70) / 0.30;
           const inv = 1 - ret;
-          offsetZ = 1.8 * inv * inv;
-          bodyRotX = 0.4 * inv;
-          scaleX = 1 + 0.17 * inv;
+          offsetZ = slamDist * inv * inv;
+          bodyRotX = 0.32 * inv;
+          scaleX = 1 + 0.12 * inv;
           scaleY = 1;
-          scaleZ = 1 + 0.35 * inv;
+          scaleZ = 1 + 0.26 * inv;
         }
       } else if (isMeleeAttack) {
-        // Monster Melee Charge & Swipe (440ms): charge +2.7 Z into hero (z = -2.2 -> +0.5) with ferocious body twist
+        meleeProgress = atkElapsed / 440;
+        const lungeDist = profile.meleeLunge;
         if (atkElapsed < 150) {
           const p = atkElapsed / 150;
           const lunge = 1 - (1 - p) * (1 - p);
-          offsetZ += 2.7 * lunge;
-          offsetY += Math.sin(p * Math.PI) * 0.24;
-          bodyRotX = 0.32 * lunge;
-          bodyRotY = -0.35 * (1 - lunge) + 0.65 * lunge;
-          bodyRotZ = -0.26 * Math.sin(p * Math.PI);
+          offsetZ += lungeDist * lunge;
+          offsetY += Math.sin(p * Math.PI) * (tier === 'mega_boss' ? 0.14 : 0.22);
+          bodyRotX = 0.24 * lunge;
+          bodyRotY = -0.28 * (1 - lunge) + 0.48 * lunge;
+          bodyRotZ = -0.18 * Math.sin(p * Math.PI);
         } else if (atkElapsed < 230) {
           const s = (atkElapsed - 150) / 80;
-          offsetZ += 2.7 * (1 - s * 0.15);
-          bodyRotX = 0.32 - s * 0.1;
-          bodyRotY = 0.65 - s * 1.05;
-          bodyRotZ = 0.24 * Math.sin(s * Math.PI);
+          offsetZ += lungeDist * (1 - s * 0.14);
+          bodyRotX = 0.24 - s * 0.08;
+          bodyRotY = 0.48 - s * 0.82;
+          bodyRotZ = 0.18 * Math.sin(s * Math.PI);
         } else {
           const r = (atkElapsed - 230) / 210;
           const inv = 1 - r;
-          offsetZ += 2.7 * 0.85 * inv * inv;
-          offsetY += Math.sin(r * Math.PI) * 0.2;
-          bodyRotX = 0.22 * inv;
-          bodyRotY = -0.4 * inv;
+          offsetZ += lungeDist * 0.86 * inv * inv;
+          offsetY += Math.sin(r * Math.PI) * 0.16;
+          bodyRotX = 0.16 * inv;
+          bodyRotY = -0.34 * inv;
           bodyRotZ = 0;
         }
       }
 
-      // Brisk spawn arrival animation right after 'respawning' ends (320ms leap-in + landing bounce)
+      // Brisk spawn arrival leap-in after respawning pause (320ms)
       const spawnElapsed = now - spawnAtRef.current;
       if (spawnAtRef.current > 0 && spawnElapsed >= 0 && spawnElapsed < 320) {
+        isMoving = true;
         const sp = spawnElapsed / 320;
         const easeOut = 1 - (1 - sp) * (1 - sp);
         offsetZ -= 1.85 * (1 - easeOut);
-        offsetY += Math.sin(sp * Math.PI) * 0.46;
-        bodyRotX += 0.22 * (1 - easeOut);
+        offsetY += Math.sin(sp * Math.PI) * 0.42;
+        bodyRotX += 0.2 * (1 - easeOut);
         const popScale = 0.35 + 0.65 * easeOut;
         scaleX *= popScale;
         scaleY *= popScale;
@@ -272,27 +302,24 @@ export function EnemyModel({
         }
       }
 
-      // Heavy Hit Reaction (240ms): bright white flash, violent -0.55 Z knockback, squash & backward tilt
+      // Heavy Hit Reaction (240ms)
       const hitElapsed = now - lastHitAt;
-      const isHit = lastHitAt > 0 && hitElapsed >= 0 && hitElapsed < 240;
+      isHit = lastHitAt > 0 && hitElapsed >= 0 && hitElapsed < 240;
       if (isHit) {
-        const hp = 1 - hitElapsed / 240;
-        offsetZ -= hp * 0.55;
-        bodyRotX -= hp * 0.38;
-        scaleX *= 1 + hp * 0.22;
-        scaleY *= 1 - hp * 0.22;
-        scaleZ *= 1 + hp * 0.14;
-        applyEmissiveOverride(body, 'hit', 1.3 * (0.45 + 0.55 * hp));
+        hitStrength = 1 - hitElapsed / 240;
+        offsetZ -= hitStrength * (tier === 'mega_boss' ? 0.32 : 0.52);
+        bodyRotX -= hitStrength * (tier === 'mega_boss' ? 0.22 : 0.34);
+        scaleX *= 1 + hitStrength * 0.18;
+        scaleY *= 1 - hitStrength * 0.18;
+        scaleZ *= 1 + hitStrength * 0.12;
+        applyEmissiveOverride(body, 'hit', 1.3 * (0.45 + 0.55 * hitStrength));
         emissiveModeRef.current = 'hit';
       } else if (isSkillCast) {
-        const p = skillElapsed / 580;
-        if (p < 0.42) {
-          // Vivid crimson charge glow
-          const intensity = 0.9 + 0.6 * (p / 0.42);
+        if (skillProgress < 0.42) {
+          const intensity = 0.9 + 0.6 * (skillProgress / 0.42);
           applyEmissiveOverride(body, 'skill_cast', intensity, 0xf43f5e);
         } else {
-          // Blazing gold slam flash
-          const fade = 1 - ((p - 0.42) / 0.58) * 0.65;
+          const fade = 1 - ((skillProgress - 0.42) / 0.58) * 0.65;
           applyEmissiveOverride(body, 'skill_cast', 1.4 * fade, 0xfacc15);
         }
         emissiveModeRef.current = 'skill_cast';
@@ -312,12 +339,25 @@ export function EnemyModel({
       }
     }
 
+    // Drive articulated joints (legs, arms, wings, jaw, tail, core, orbits)
+    animateEnemyRig(rigRef.current, profile, {
+      t,
+      isMoving,
+      isTelegraphing: isTelegraphing && combatPhase === 'fighting',
+      enemyNextIsSkill,
+      isMelee: isMeleeAttack,
+      meleeProgress,
+      isSkill: isSkillCast,
+      skillProgress,
+      isHit,
+      hitStrength,
+    });
+
     root.position.set(offsetX, 0, -2.2 + offsetZ);
     body.position.y = offsetY;
     body.rotation.set(bodyRotX, bodyRotY, bodyRotZ);
     body.scale.set(scaleX, scaleY, scaleZ);
 
-    // Boss aura rings
     if (outerRingRef.current) {
       outerRingRef.current.rotation.z += delta * (tier === 'mega_boss' ? 1.2 : 0.9);
     }
@@ -331,7 +371,6 @@ export function EnemyModel({
 
   return (
     <group ref={rootRef} position={[0, 0, -2.2]}>
-      {/* Major Boss: Single Rotating Aura Ring */}
       {isMajor && (
         <mesh ref={outerRingRef} position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[1.18, 1.46, 20]} />
@@ -347,7 +386,6 @@ export function EnemyModel({
         </mesh>
       )}
 
-      {/* Mega Boss: Dual Counter-Rotating Aura Rings */}
       {isMega && (
         <>
           <mesh ref={outerRingRef} position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -377,12 +415,9 @@ export function EnemyModel({
         </>
       )}
 
+      {/* CRITICAL: key={enemyId} forces a clean Three.js remount so materials & transforms NEVER leak across swaps */}
       <group ref={bodyRef}>
-        {isBossEnemyId(enemyId) ? (
-          <BossEnemySilhouette enemyId={enemyId} />
-        ) : (
-          <NormalEnemySilhouette enemyId={enemyId} />
-        )}
+        <EnemySilhouette key={enemyId} enemyId={enemyId} />
       </group>
     </group>
   );

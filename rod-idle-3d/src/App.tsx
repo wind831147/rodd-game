@@ -1,4 +1,5 @@
 import { BattleScene, CompactBattleLog, DefeatOverlay } from './modules/combat';
+import { DevMonsterInspector } from './modules/enemies';
 import { EnemyHpHud } from './modules/health';
 import { OfflineAndVictoryModals, TitleScreenOverlay } from './modules/save';
 import { TopBar, WorldBanners } from './modules/world';
@@ -38,6 +39,8 @@ export default function App() {
           <OfflineAndVictoryModals />
         </>
       )}
+
+      {import.meta.env.DEV && <DevMonsterInspector />}
     </>
   );
 }

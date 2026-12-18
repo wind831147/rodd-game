@@ -429,6 +429,20 @@ try {
     activeRes.stage150MitDmg > 10,
     `Stage 150 Mega Boss deals meaningful mitigated damage (${activeRes.stage150MitDmg})`,
   );
+  // Enemy 3D Rig & R3F Zero-Leakage Guardrails
+  const enemyModelSrc = fs.readFileSync(path.join(root, 'modules/enemies/EnemyModel.tsx'), 'utf8');
+  assert(
+    enemyModelSrc.includes('key={enemyId}'),
+    'EnemyModel enforces key={enemyId} to prevent R3F material/transform leakage across swaps',
+  );
+  const { ENEMY_TEMPLATES } = await server.ssrLoadModule('/src/modules/enemies/enemyData.ts');
+  const { ENEMY_RIG_PROFILES } = await server.ssrLoadModule('/src/modules/enemies/enemyRig.ts');
+  const allEnemyIds = Object.keys(ENEMY_TEMPLATES);
+  const missingRigProfiles = allEnemyIds.filter((id) => !ENEMY_RIG_PROFILES[id]);
+  assert(
+    allEnemyIds.length === 15 && missingRigProfiles.length === 0,
+    `All ${allEnemyIds.length} enemies have articulated rig profiles (missing: ${missingRigProfiles.length})`,
+  );
 } finally {
   await server.close();
 }

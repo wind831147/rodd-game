@@ -12,6 +12,19 @@
 
 ---
 
+## [v7.1] 2026-12-18 — 全面重製 15 隻可動關節 Low-Poly 怪物、修復 R3F 換怪殘留 Bug、新增 `?inspect=1` 檢視列與怪物建模 Skill
+- **改動重點**：
+  - **根治 R3F 換怪殘留污染（缺腳／綠腳／歪斜 Bug）**：於 `EnemyModel.tsx` 為 `<EnemySilhouette key={enemyId} />` 加上強制 `key` 隔離，徹底杜絕換怪時 React 復用 `<mesh>` 導致史萊姆核心發綠光殘留到哥布林／蒼狼右腳、透明縮放殘留左腳、尖耳旋轉污染蒼狼身體等跨怪屬性污染；並將此防線寫入 `scripts/verify.mjs` 自動檢查。
+  - **六大體型零分配可動骨架（`enemyRig.ts`）**：建立 `slime / biped / quadruped / crawler / floating / winged_colossus` 六種骨架驅動與 `rig_*` 語意關節掃描，於 `useLayoutEffect` 單次綁定、在 `useFrame` 零分配驅動四肢步態、揮臂揮武、雙翼拍動、長尾擺動、下顎咬合／咆哮與核心脈動；並依體型分級校準突進距離，避免大型 Boss 普攻穿模主角。
+  - **全面重製 15 隻怪物並依生態區拆檔**：移除舊 `NormalEnemyMeshes.tsx` 與 `BossEnemyMeshes.tsx`，重製拆為 `ForestEnemyMeshes.tsx`、`DesertEnemyMeshes.tsx`、`IcefieldEnemyMeshes.tsx`（單檔皆 `< 500 行`）。補齊沙蠍 6 隻腳、斯芬克斯與冰晶巨龍四足爪子、哥布林／凍骨騎士／法老／冰霜巨人雙臂與手持武器、全體貼齊 `y = 0`、生態區地板高對比腳部配色、雙眼五官與 Mega Boss 防上方血條遮擋框線優化。
+  - **開發模式 `?inspect=1` 怪物檢視列**：新增 `DevMonsterInspector.tsx`（僅於 `import.meta.env.DEV` 載入，正式打包零殘留、不影響持久化存檔），支援一鍵切換 15 隻怪物、4 種天氣與觸發待機／蓄力／普攻／技能／受擊。
+  - **建立純怪物專用 Agent Skill**：新增 `.agents/skills/lowpoly-monster-forge/SKILL.md` 並登錄至 `AGENTS.md` 與 `HANDOFF.md`，同步更新 `ART_BIBLE.md` 分級幾何體上限（小怪 `8–18`／Major Boss `14–22`／Mega Boss `18–26`）。
+- **影響模組**：`.agents/skills/lowpoly-monster-forge/SKILL.md`、`AGENTS.md`、`src/modules/enemies/*`、`src/modules/combat/BattleScene.tsx`、`src/App.tsx`、`src/vite-env.d.ts`、`scripts/verify.mjs`、`docs/{ART_BIBLE,HANDOFF,CHANGELOG}.md`
+- **驗證結果**：實機瀏覽器開荒試玩（翠綠森林 #1–#3 連續自然換怪零殘留、零 Console 錯誤）＋ `?inspect=1` 全 15 隻怪物逐隻截圖複檢全數 PASS（實測抓出並修補太古樹王雙臂、斯芬克斯與冰晶巨龍雙翼巢狀連接、巨龍姿態框線與雙眼位置、雪地幼獸肩縫、寒霜精靈眼眶對比、火山天氣辨識度）；`npm run build` 與 `npm run verify` 全數 PASS。
+- **交接備註**：未來新增或調整任何怪物／Boss 3D 模型前，請必讀 `.agents/skills/lowpoly-monster-forge/SKILL.md`，並使用 `http://localhost:5173/?inspect=1` 完成瀏覽器截圖驗收。
+
+---
+
 ## [v7.0] 2026-12-18 — V7 乘區協同數值重構、角色等級雙重牽制、相對抗衡減傷與動態無盡製作
 - **改動重點**：
   - **乘區協同體質架構**：將角色等級（`1.052^(Lv-1)`）與金幣強化（`1.056^(Lv-1)`）構成基礎體質，搭配裝備「固定值（`1.041^(Stage-1)`）＋百分比詞條（`atkPct` / `hpPct` / `defPct`）」互相放大，徹底根治後期裝備佔 99%、等級與強化貶值到 0% 的單核化失衡（第 150 關基礎＋強化佔比提升至 `58%`）。

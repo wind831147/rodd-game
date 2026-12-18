@@ -20,7 +20,9 @@ function SimulationDriver() {
   const lastFov = useRef(44);
 
   useFrame((_, delta) => {
-    stepSimulation(delta);
+    if (!import.meta.env.DEV || !(window as { __ROD_INSPECT_PAUSED__?: boolean }).__ROD_INSPECT_PAUSED__) {
+      stepSimulation(delta);
+    }
 
     // Responsive FOV for portrait phones so Hero & Boss stay framed cleanly between top/bottom HUD
     const aspect = size.width / Math.max(1, size.height);

@@ -1,6 +1,6 @@
 # 《羅德放置 3D》AI 交接現況總覽（HANDOFF）
 
-> **最後更新**：2026-12-18（V7 乘區協同數值重構、能力 1:1 與技能等級牽制、相對抗衡減傷、裝備雙詞條與動態無盡製作）
+> **最後更新**：2026-12-18（V7.1 全面重製 15 隻可動關節怪物模型、修復 R3F 換怪污染 Bug、新增 `?inspect=1` 開發檢視列與怪物建模專用 Skill）
 > **線上正式網址**：https://wind831147.github.io/rodd-game/
 > **GitHub 倉庫**：https://github.com/wind831147/rodd-game
 
@@ -48,7 +48,7 @@
 | `modules/equipment/` | 掉寶與分解公式、裝備 Slice、左右分欄裝備欄、詳情與品質分解彈窗 |
 | `modules/skills/` | 技能定義、技能點與免費重置 Slice、配點面板、清晰冷卻列、主角刀光 VFX |
 | `modules/crafting/` | 9 種配方與生態區上限、鍛造 Slice、製作面板 |
-| `modules/enemies/` | 15 種怪物與技能資料、一般／Boss 3D 模型、6 種敵方技能 3D 特效 |
+| `modules/enemies/` | 15 種怪物資料、六大體型可動骨架（`enemyRig.ts`）、分區 Low-Poly 模型（`Forest/Desert/IcefieldEnemyMeshes`）、R3F 隔離容器（`EnemyModel`）、開發檢視列（`DevMonsterInspector`）與 6 種敵方技能特效 |
 | `modules/world/` | 生態區與天氣規則、浮空島與傳送門、4 大 3D 天氣、無框頂部列與通關橫幅 |
 | `modules/combat/` | 核心模擬迴圈 Slice、`BattleScene` 總成、戰鬥紀錄與戰敗畫面 |
 | `modules/save/` | 離線收益、Base64 存檔 Slice、主頁與離線／破關彈窗 |
@@ -84,6 +84,8 @@ git push origin main
 - **接手必讀補充**：
   - [GLOSSARY.md](./GLOSSARY.md) — 專案專屬術語表與不可推翻的玩家體驗紅線（紅優綠劣、即時一鍵分解、普通暴擊免晃動、技能配置欄等）。
   - [BALANCE.md](./BALANCE.md) — 核心數值公式、RO 節奏目標、150 關雙重模擬基準與新技能比例原則。
+  - [.agents/skills/lowpoly-monster-forge/SKILL.md](../../.agents/skills/lowpoly-monster-forge/SKILL.md) — 怪物與 Boss 3D 建模專屬 Skill（含 R3F `key` 防殘留、六大骨架關節與 `?inspect=1` 瀏覽器視覺驗收流程）。
+- 開發模式下可開啟 `http://localhost:5173/?inspect=1` 使用輕量 **DEV 怪物檢視列**（正式打包自動 Tree-shake 移除、不污染存檔），快速切換 15 隻怪物、4 種天氣與觸發待機／蓄力／普攻／技能／受擊進行視覺驗收。
 - 修改任何功能前，先定位所屬 `src/modules/<domain>/`，只動該模組檔案，並保持單檔 `< 500 行`。
 - 若要新增第 2 位夥伴（雙人小隊），`party: HeroState[]` 已預留陣列結構，可從 `modules/hero/` 與 `modules/combat/combatSimulation.ts` 擴充。
 - 完成改版後，**務必執行 `npm run build` 與 `npm run verify`，並同步更新本檔與 `rod-idle-3d/docs/CHANGELOG.md`**！

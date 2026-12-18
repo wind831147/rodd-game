@@ -13,6 +13,7 @@
 5. **[rod-idle-3d/docs/ART_BIBLE.md](rod-idle-3d/docs/ART_BIBLE.md)** — Low-Poly 3D 美術聖經（座標系、尺寸比例、三區色票、天氣地板與效能紅線）。
 6. **[rod-idle-3d/docs/GAME_SPEC.md](rod-idle-3d/docs/GAME_SPEC.md)** — 企劃與系統規格。
 7. **[.agents/skills/procedural-game-audio/SKILL.md](.agents/skills/procedural-game-audio/SKILL.md)** — 本專案專屬的 Web Audio 零素材音效合成 Skill（修改音效前必讀）。
+8. **[.agents/skills/lowpoly-monster-forge/SKILL.md](.agents/skills/lowpoly-monster-forge/SKILL.md)** — 本專案專屬的 Low-Poly 怪物與 Boss 3D 建模 Skill（新增或修改怪物模型與動畫前必讀）。
 
 ---
 
