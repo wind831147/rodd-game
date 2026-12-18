@@ -10,7 +10,13 @@ import {
 import { formatNum } from '../../shared/format';
 import type { HeroUpgrades } from '../../shared/types';
 import { useGameStore } from '../../store/gameStore';
-import { UPGRADE_META, computeBulkUpgrade, getUpgradeCost, getUpgradeMaxLevel } from './heroData';
+import {
+  UPGRADE_META,
+  computeBulkUpgrade,
+  getUpgradeCost,
+  getUpgradeHardCap,
+  getUpgradeMaxLevel,
+} from './heroData';
 
 export function useHoldRepeat(onTick: () => void, disabled: boolean) {
   const onTickRef = useRef(onTick);
@@ -104,6 +110,7 @@ interface UpgradeRowProps {
   label: string;
   desc: string;
   level: number;
+  heroLevel: number;
   gold: number;
   isSmartActive: boolean;
   onSingleUpgrade: (key: keyof HeroUpgrades) => void;
@@ -115,18 +122,23 @@ export function UpgradeRow({
   label,
   desc,
   level,
+  heroLevel,
   gold,
   isSmartActive,
   onSingleUpgrade,
   onBulkUpgrade,
 }: UpgradeRowProps) {
-  const maxLv = getUpgradeMaxLevel(upgradeKey);
-  const isMaxed = level >= maxLv;
-  const remainingCap = Number.isFinite(maxLv) ? Math.max(0, maxLv - level) : 10;
+  const hardCap = getUpgradeHardCap(upgradeKey);
+  const maxLv = getUpgradeMaxLevel(upgradeKey, heroLevel);
+  const isHardMaxed = level >= hardCap;
+  const isLevelCapped = !isHardMaxed && level >= maxLv;
+  const isCapped = isHardMaxed || isLevelCapped;
+  const remainingCap = Math.max(0, maxLv - level);
   const cost = getUpgradeCost(level);
-  const canAffordSingle = !isMaxed && gold >= cost;
-  const bulk = isSmartActive && !isMaxed ? computeBulkUpgrade(level, gold, Math.min(10, remainingCap)) : null;
-  const bulkDisabled = isMaxed || !bulk || bulk.count === 0;
+  const canAffordSingle = !isCapped && gold >= cost;
+  const bulk =
+    isSmartActive && !isCapped ? computeBulkUpgrade(level, gold, Math.min(10, remainingCap)) : null;
+  const bulkDisabled = isCapped || !bulk || bulk.count === 0;
 
   const singleHoldProps = useHoldRepeat(
     useCallback(() => onSingleUpgrade(upgradeKey), [onSingleUpgrade, upgradeKey]),
@@ -148,7 +160,7 @@ export function UpgradeRow({
           {label}{' '}
           <span className="upgrade-row-lv">
             Lv.{level}
-            {isMaxed ? ' (MAX)' : ''}
+            {isHardMaxed ? ' (MAX)' : ` / ${maxLv}`}
           </span>
         </div>
         <div className="upgrade-row-desc">{desc}</div>
@@ -173,8 +185,12 @@ export function UpgradeRow({
           disabled={!canAffordSingle}
           {...singleHoldProps}
         >
-          <span className="upgrade-btn-main">{isMaxed ? '已達上限' : '強化 +1'}</span>
-          <span className="upgrade-btn-cost">{isMaxed ? 'MAX' : `💰 ${formatNum(cost)}`}</span>
+          <span className="upgrade-btn-main">
+            {isHardMaxed ? '已達上限' : isLevelCapped ? '需升級解鎖' : '強化 +1'}
+          </span>
+          <span className="upgrade-btn-cost">
+            {isHardMaxed ? 'MAX' : isLevelCapped ? `需角色 Lv.${level + 1}` : `💰 ${formatNum(cost)}`}
+          </span>
         </button>
       </div>
     </div>
@@ -233,7 +249,9 @@ export function HeroPanel() {
             <span className="stat-card-value">{stats.aspd.toFixed(2)}/s</span>
           </div>
         </div>
-        <div className="upgrade-hold-tip">💡 點擊強化可滑出智慧多階鈕・長按按鈕即可連續強化</div>
+        <div className="upgrade-hold-tip">
+          💡 能力強化上限隨角色等級 1:1 開放（目前上限 Lv.{hero.level}）・長按可連續強化
+        </div>
       </div>
 
       <div className="tab-scroll-list">
@@ -245,6 +263,7 @@ export function HeroPanel() {
               label={u.label}
               desc={u.desc}
               level={hero.upgrades[u.key]}
+              heroLevel={hero.level}
               gold={gold}
               isSmartActive={lastUpgradedKey === u.key}
               onSingleUpgrade={handleSingleUpgrade}

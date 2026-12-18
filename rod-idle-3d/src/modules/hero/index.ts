@@ -5,6 +5,7 @@ export {
   computeHeroStats,
   getExpToNextLevel,
   getUpgradeCost,
+  getUpgradeHardCap,
   getUpgradeMaxLevel,
 } from './heroData';
 export { createHeroSlice, type HeroSlice } from './heroSlice';

@@ -38,8 +38,11 @@ export function formatDuration(seconds: number): string {
 export function formatItemStats(item: EquipmentItem): string {
   const parts: string[] = [];
   if (item.atkBonus > 0) parts.push(`ATK +${formatNum(item.atkBonus)}`);
+  if ((item.atkPct ?? 0) > 0) parts.push(`ATK +${Math.round(item.atkPct * 100)}%`);
   if (item.hpBonus > 0) parts.push(`HP +${formatNum(item.hpBonus)}`);
+  if ((item.hpPct ?? 0) > 0) parts.push(`HP +${Math.round(item.hpPct * 100)}%`);
   if (item.defBonus > 0) parts.push(`DEF +${formatNum(item.defBonus)}`);
+  if ((item.defPct ?? 0) > 0) parts.push(`DEF +${Math.round(item.defPct * 100)}%`);
   if (item.critBonus > 0) parts.push(`CRIT +${Math.round(item.critBonus * 100)}%`);
   return parts.join(' / ');
 }

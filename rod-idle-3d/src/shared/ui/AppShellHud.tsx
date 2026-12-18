@@ -3,8 +3,19 @@ import { formatNum } from '../format';
 import { useGameStore } from '../../store/gameStore';
 import { HeroPanel, getUpgradeCost, getUpgradeMaxLevel } from '../../modules/hero';
 import { EquipmentPanel } from '../../modules/equipment';
-import { SkillActionBar, SkillsPanel } from '../../modules/skills';
-import { CRAFT_RECIPES, CraftingPanel, getRecipePreviewPower } from '../../modules/crafting';
+import {
+  SKILL_ORDER,
+  SkillActionBar,
+  SkillsPanel,
+  getSkillMaxLevel,
+  isSkillUnlocked,
+} from '../../modules/skills';
+import {
+  CRAFT_RECIPES,
+  CraftingPanel,
+  getRecipeDynamicCost,
+  getRecipePreviewPower,
+} from '../../modules/crafting';
 import { HomeSavePanel } from '../../modules/save';
 import { HeroVitalBars } from '../../modules/health';
 
@@ -17,8 +28,9 @@ const TABS: { id: NavTab; label: string }[] = [
 ];
 
 export function useUpgradeHints() {
-  const stage = useGameStore((s) => s.stage);
+  const maxStageReached = useGameStore((s) => s.maxStageReached);
   const hero = useGameStore((s) => s.party[0]);
+  const skills = useGameStore((s) => s.skills);
   const gold = useGameStore((s) => s.gold);
   const materials = useGameStore((s) => s.materials);
   const equipped = useGameStore((s) => s.equipped);
@@ -29,11 +41,15 @@ export function useUpgradeHints() {
   const upgradeKeys: (keyof typeof u)[] = ['atkLevel', 'hpLevel', 'defLevel', 'critLevel', 'aspdLevel'];
   const minStatCost = Math.min(
     ...upgradeKeys
-      .filter((k) => u[k] < getUpgradeMaxLevel(k))
+      .filter((k) => u[k] < getUpgradeMaxLevel(k, hero.level))
       .map((k) => getUpgradeCost(u[k])),
   );
   const canUpgradeStat = Number.isFinite(minStatCost) && gold >= minStatCost;
-  const canUpgradeSkill = availableSkillPoints > 0;
+  const maxSkillLv = getSkillMaxLevel(hero.level);
+  const hasAllocatableSkill = SKILL_ORDER.some(
+    (id) => isSkillUnlocked(id, hero.level) && skills[id].level < maxSkillLv,
+  );
+  const canUpgradeSkill = availableSkillPoints > 0 && hasAllocatableSkill;
 
   const slots: EquipSlot[] = ['weapon', 'armor', 'accessory'];
   let betterEquipCount = 0;
@@ -44,12 +60,14 @@ export function useUpgradeHints() {
     }
   }
 
-  const canCraft = CRAFT_RECIPES.some(
-    (r) =>
-      gold >= r.goldCost &&
-      materials >= r.materialCost &&
-      getRecipePreviewPower(r, stage) > (equipped[r.slot]?.powerScore ?? 0),
-  );
+  const canCraft = CRAFT_RECIPES.some((r) => {
+    const { goldCost, materialCost } = getRecipeDynamicCost(r, maxStageReached);
+    return (
+      gold >= goldCost &&
+      materials >= materialCost &&
+      getRecipePreviewPower(r, maxStageReached) > (equipped[r.slot]?.powerScore ?? 0)
+    );
+  });
 
   let topHint: { tab: NavTab; text: string; tone: 'equip' | 'craft' | 'skill' | 'stat' } | null =
     null;
@@ -59,7 +77,7 @@ export function useUpgradeHints() {
       text: `✨ 裝備有 ${betterEquipCount} 件更強裝備！點此穿戴`,
       tone: 'equip',
     };
-  } else if (availableSkillPoints > 0) {
+  } else if (canUpgradeSkill) {
     topHint = {
       tab: 'skills',
       text: `⚡ 有 ${availableSkillPoints} 點技能點可分配！`,

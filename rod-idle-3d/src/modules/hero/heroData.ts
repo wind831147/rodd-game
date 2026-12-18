@@ -33,10 +33,15 @@ export const UPGRADE_META: { key: keyof HeroUpgrades; label: string; desc: strin
 const WAR_CRY_BASE_BONUS = 0.45;
 const WAR_CRY_PER_LEVEL_BONUS = 0.045;
 
-export function getUpgradeMaxLevel(key: keyof HeroUpgrades): number {
+export function getUpgradeHardCap(key: keyof HeroUpgrades): number {
   if (key === 'critLevel') return 49;
   if (key === 'aspdLevel') return 30;
   return Number.POSITIVE_INFINITY;
+}
+
+export function getUpgradeMaxLevel(key: keyof HeroUpgrades, heroLevel = 1): number {
+  const levelCap = Math.max(1, Math.floor(heroLevel));
+  return Math.min(getUpgradeHardCap(key), levelCap);
 }
 
 export function computeHeroStats(
@@ -48,30 +53,40 @@ export function computeHeroStats(
   const level = Math.max(1, hero.level);
   const { atkLevel, hpLevel, defLevel, critLevel, aspdLevel } = hero.upgrades;
 
-  const levelScale = Math.pow(1.018, level - 1);
-  const atkUpgradeBonus = Math.max(0, atkLevel - 1) * 10 * Math.pow(1.122, atkLevel - 1);
-  const hpUpgradeBonus = Math.max(0, hpLevel - 1) * 80 * Math.pow(1.122, hpLevel - 1);
-  const defUpgradeBonus = Math.max(0, defLevel - 1) * 5.8 * Math.pow(1.122, defLevel - 1);
+  const levelScale = Math.pow(1.052, level - 1);
+  const baseAtk = (11 + (level - 1) * 1.4) * levelScale;
+  const baseHp = (125 + (level - 1) * 14) * levelScale;
+  const baseDef = (2.5 + (level - 1) * 0.55) * levelScale;
+
+  const atkUpgradeBonus = Math.max(0, atkLevel - 1) * 7.2 * Math.pow(1.056, atkLevel - 1);
+  const hpUpgradeBonus = Math.max(0, hpLevel - 1) * 62 * Math.pow(1.056, hpLevel - 1);
+  const defUpgradeBonus = Math.max(0, defLevel - 1) * 2.6 * Math.pow(1.056, defLevel - 1);
 
   let equipAtk = 0;
   let equipHp = 0;
   let equipDef = 0;
+  let equipAtkPct = 0;
+  let equipHpPct = 0;
+  let equipDefPct = 0;
   let equipCrit = 0;
 
   const slots: EquipSlot[] = ['weapon', 'armor', 'accessory'];
   for (const slot of slots) {
     const item = equipped[slot];
     if (item) {
-      equipAtk += item.atkBonus * 1.65;
-      equipHp += item.hpBonus * 1.75;
-      equipDef += item.defBonus * 1.7;
+      equipAtk += item.atkBonus;
+      equipHp += item.hpBonus;
+      equipDef += item.defBonus;
+      equipAtkPct += item.atkPct ?? 0;
+      equipHpPct += item.hpPct ?? 0;
+      equipDefPct += item.defPct ?? 0;
       equipCrit += item.critBonus;
     }
   }
 
-  let atk = Math.round((11 + (level - 1) * 0.85) * levelScale + atkUpgradeBonus + equipAtk);
-  const maxHp = Math.round((125 + (level - 1) * 7) * levelScale + hpUpgradeBonus + equipHp);
-  const def = Math.round((1.5 + (level - 1) * 0.25) * levelScale + defUpgradeBonus + equipDef);
+  let atk = Math.round((baseAtk + atkUpgradeBonus + equipAtk) * (1 + equipAtkPct));
+  const maxHp = Math.round((baseHp + hpUpgradeBonus + equipHp) * (1 + equipHpPct));
+  const def = Math.round((baseDef + defUpgradeBonus + equipDef) * (1 + equipDefPct));
 
   const critRate = Math.min(0.75, 0.08 + Math.max(0, critLevel - 1) * 0.014 + equipCrit);
   const critDmg = Math.min(2.6, 1.55 + Math.max(0, critLevel - 1) * 0.03);
@@ -100,7 +115,7 @@ export function computeHeroStats(
 
 export function getUpgradeCost(upgradeLevel: number): number {
   const lv = Math.max(0, Math.floor(upgradeLevel));
-  return Math.round(25 * Math.pow(1.18, lv) + lv * 15);
+  return Math.round(18 * Math.pow(1.108, lv) + lv * 10);
 }
 
 export function computeBulkUpgrade(

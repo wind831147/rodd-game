@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import type { SkillId } from '../../shared/types';
 import { useGameStore } from '../../store/gameStore';
-import { SKILLS, SKILL_ORDER, SKILL_SLOT_COUNT, isSkillUnlocked } from './skillsData';
+import {
+  SKILLS,
+  SKILL_ORDER,
+  SKILL_SLOT_COUNT,
+  getSkillMaxLevel,
+  isSkillUnlocked,
+} from './skillsData';
 
 export function SkillsPanel() {
   const heroLevel = useGameStore((s) => s.party[0].level);
@@ -111,8 +117,10 @@ export function SkillsPanel() {
           const def = SKILLS[id];
           const rt = skills[id];
           const unlocked = isSkillUnlocked(id, heroLevel);
+          const maxSkillLv = getSkillMaxLevel(heroLevel);
+          const isLevelCapped = rt.level >= maxSkillLv;
           const equippedIdx = equippedSkillSlots.indexOf(id);
-          const canAllocate = unlocked && availableSkillPoints > 0;
+          const canAllocate = unlocked && !isLevelCapped && availableSkillPoints > 0;
           const multPct = Math.round(
             (def.baseMultiplier + (rt.level - 1) * def.perLevelMultiplier) * 100,
           );
@@ -143,7 +151,9 @@ export function SkillsPanel() {
                   <div className="skill-card-name-group">
                     <strong className="skill-card-name">{def.name}</strong>
                     {unlocked ? (
-                      <span className="skill-card-lv-inline">Lv.{rt.level}</span>
+                      <span className="skill-card-lv-inline">
+                        Lv.{rt.level}/{maxSkillLv}
+                      </span>
                     ) : (
                       <span className="skill-card-lock-chip">🔒 Lv.{def.unlockLevel} 解鎖</span>
                     )}
@@ -170,7 +180,9 @@ export function SkillsPanel() {
               >
                 {!unlocked
                   ? `Lv.${def.unlockLevel} 解鎖`
-                  : `分配 1 點（剩餘 ${availableSkillPoints}）`}
+                  : isLevelCapped
+                    ? `已達上限（需角色 Lv.${rt.level * 2}）`
+                    : `分配 1 點（剩餘 ${availableSkillPoints}）`}
               </button>
             </div>
           );

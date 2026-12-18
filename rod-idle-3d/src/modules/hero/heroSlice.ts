@@ -30,8 +30,8 @@ export const createHeroSlice: GameSlice<HeroSlice> = (set, get) => ({
     const s = get();
     const hero = s.party[0];
     const curLv = hero.upgrades[key];
-    const maxLv = getUpgradeMaxLevel(key);
-    const remainingCap = Number.isFinite(maxLv) ? Math.max(0, maxLv - curLv) : maxSteps;
+    const maxLv = getUpgradeMaxLevel(key, hero.level);
+    const remainingCap = Math.max(0, maxLv - curLv);
     const effectiveSteps = Math.min(maxSteps, remainingCap);
     if (effectiveSteps <= 0) return 0;
 

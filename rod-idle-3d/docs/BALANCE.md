@@ -9,18 +9,27 @@
 
 ### 1.1 主角屬性與攻速（`modules/hero/heroData.ts`）
 - **基礎攻速**：**`1.04 次/秒`**（參考 RO 剛轉職單手劍士手感），每級攻速強化 `+0.05`，硬上限 **`2.45 次/秒`**（戰吼期間 `×1.25`，上限 `3.10`）。
-- **等級基礎倍率**：`levelScale = 1.018 ^ (level - 1)`。
-- **金幣屬性強化成長**：
-  - 攻擊強化：`+(atkLevel - 1) × 10 × 1.122^(atkLevel - 1)`
-  - 生命強化：`+(hpLevel - 1) × 80 × 1.122^(hpLevel - 1)`
-  - 防禦強化：`+(defLevel - 1) × 5.8 × 1.122^(defLevel - 1)`
-  - 暴擊強化：暴率 `min(75%, 8% + (critLevel - 1) × 1.4% + equipCrit)`；暴傷 `min(260%, 155% + (critLevel - 1) × 3%)`
-- **強化上限鎖定（`getUpgradeMaxLevel`）**：
-  - `critLevel` 上限 **`49`**、`aspdLevel` 上限 **`30`**；達上限顯示 `MAX` 並禁止扣金幣。
-  - `atkLevel`、`hpLevel`、`defLevel` 無上限。
-- **強化金幣花費**：`cost(lv) = round(25 × 1.18^lv + lv × 15)`。
+- **乘區協同公式（V7 核心架構）**：
+  - 角色等級基礎倍率：`levelScale = 1.052 ^ (level - 1)`，構成穩定基礎體質：
+    - `baseAtk = (11 + (level - 1) × 1.4) × levelScale`
+    - `baseHp = (125 + (level - 1) × 14) × levelScale`
+    - `baseDef = (2.5 + (level - 1) × 0.55) × levelScale`
+  - 金幣屬性強化成長：
+    - 攻擊強化：`+(atkLevel - 1) × 7.2 × 1.056^(atkLevel - 1)`
+    - 生命強化：`+(hpLevel - 1) × 62 × 1.056^(hpLevel - 1)`
+    - 防禦強化：`+(defLevel - 1) × 2.6 × 1.056^(defLevel - 1)`
+    - 暴擊強化：暴率 `min(75%, 8% + (critLevel - 1) × 1.4% + equipCrit)`；暴傷 `min(260%, 155% + (critLevel - 1) × 3%)`
+  - 合併裝備固定值後乘以裝備百分比乘區：
+    - `atk = round((baseAtk + atkUpg + equipAtk) × (1 + equipAtkPct))`（戰吼啟動時再乘 `1 + warCryBonus`）
+    - `maxHp = round((baseHp + hpUpg + equipHp) × (1 + equipHpPct))`
+    - `def = round((baseDef + defUpg + equipDef) × (1 + equipDefPct))`
+- **強化上限 1:1 角色等級牽制（`getUpgradeMaxLevel(key, heroLevel)`）**：
+  - 5 項能力強化皆受 **`hero.level`** 1:1 牽制（例：Lv.25 最多點到 Lv.25）；`critLevel` 額外硬上限 **`49`**、`aspdLevel` 硬上限 **`30`**；達硬上限顯示 `MAX`、達角色等級上限顯示 `需升級解鎖`。
+- **強化金幣花費**：`cost(lv) = round(18 × 1.108^lv + lv × 10)`（與怪物金幣掉落 `1.052^stage` 對齊）。
 - **自然回血**：`regen = max(2, round(maxHp × 0.022))` / 秒。
-- **減傷公式（`modules/health/healthMath.ts`）**：`mitigated = max(1, round(rawAtk × (100 / (100 + def × 1.45))))`。
+- **相對抗衡百分比減傷（`modules/health/healthMath.ts`）**：
+  - `mitigated = max(1, round(rawAtk × (rawAtk / (rawAtk + def × 1.15))))`
+  - 跨任意數量級恆定有效（當 `def × 1.15 == rawAtk` 時穩減 `50%`），杜絕線性減法的「1 滴血不死身 vs 秒殺」二元化。
 
 ### 1.2 RO 四段陡峭經驗曲線（`getExpToNextLevel`）
 | 等級區間 | 階段定位 | 單級成長公比 |
@@ -30,12 +39,16 @@
 | `Lv.46 – 80` | 二轉陡峭進階期 | `1.26` |
 | `Lv.81+` | 高等經典 RO 練功長尾 | `1.36` |
 
-### 1.3 裝備數值、掉寶與製作生態區上限（`modules/equipment/`、`modules/crafting/`）
-- **裝備關卡縮放**：`scale = 1.125 ^ (stage - 1)`。
+### 1.3 裝備雙詞條、掉寶與動態製作（`modules/equipment/`、`modules/crafting/`）
+- **裝備固定值關卡縮放**：`scale = 1.041 ^ (stage - 1)`（與角色體質同步，杜絕後期 99% 裝備單核化）。
 - **品質倍率（`RARITY_META`）**：普通 `1.0` ／ 精良 `1.45` ／ 史詩 `2.15` ／ 傳說 `3.20`。
-- **裝備轉化主角屬性係數**：`equipAtk × 1.65`、`equipHp × 1.75`、`equipDef × 1.70`、`equipCrit × 1.0`。
-- **戰力評分**：`powerScore = round(atk × 4 + hp × 0.5 + def × 5 + crit × 500)`。
-- **製作關卡鎖定（防跨區低價做神裝）**：`effectiveStage = min(BIOMES[recipe.biome].endStage, max(currentStage, recipe.minStage))`。
+- **裝備百分比詞條（`computeEquipmentPercentBonuses`）**：依品質基數（`6% / 12% / 20% / 32%`）× `0.25 + ln(1 + stage/18) × 0.55` 計算：
+  - 大劍：`atkBonus` + `atkPct` + `critBonus`
+  - 護甲：`hpBonus`、`defBonus` + `hpPct`、`defPct`
+  - 飾品：`atkBonus`、`hpBonus` + `atkPct` / `hpPct`（55% 係數）+ `critBonus`
+  - 舊存檔裝備於 `normalizeItem` 自動依 `(stageFound, slot, rarity)` 補齊百分比並重算 `powerScore`。
+- **動態製作費用與無盡延伸（`getRecipeEffectiveStage`、`getRecipeDynamicCost`）**：
+  - 森林（50）／沙漠（100）維持生態區關卡上限；永凍冰原（`icefield`）於 `151+` 無盡輪迴自動隨 `maxStageReached` 延伸，金幣與素材費用隨有效關卡動態計算。
 
 ---
 
@@ -46,20 +59,22 @@
 - **每 10 關大 Boss**：`18–30s`（無時間倒數，純血量與坦度對決）。
 - **每 50 關終極大 Boss**：`28–45s`。
 
-### 2.2 150 關雙重自動化模擬紅線（由 `npm run verify` 強制檢查）
+### 2.2 150 關雙重自動化模擬與防失衡紅線（由 `npm run verify` 強制檢查）
 1. **無強化純掛機玩家（Idle No-Upgrade）**：
-   - 必須在 **第 `5 ~ 10` 關之間陣亡**（現行基準：第 7 關陣亡，Lv.9）。
+   - 必須在 **第 `5 ~ 10` 關之間陣亡**（現行基準：第 10 關陣亡，Lv.12）。
    - 目的：確保強化、換裝與技能投資具備真實意義，不能靠純掛機白嫖通關。
 2. **積極強化玩家（Active Player）**：
-   - 隨關卡穿戴對應生態區裝備、平均投資金幣屬性與技能點，必須能**零斷層順暢通關全 150 關**（現行基準：約 Lv.74 通關）。
+   - 隨關卡穿戴對應裝備、於 1:1 角色等級上限內投資金幣屬性、於 `1 + floor(Lv/2)` 上限內分配技能點，必須能**零斷層順暢通關全 150 關**（現行基準：Lv.74 通關，第 150 關終極大王 TTK `40.1s`、減傷後承傷 `55,206`、基礎＋強化佔比 `58%`）。
+3. **151+ 無盡輪迴漸增壓力**：
+   - 怪物自第 151 關起附加 `1.016^(stage - 150)` 血量與攻擊無盡遞增因子，略快於純裝備成長，須靠練等解鎖上限＋鍛造推進。
 
 ---
 
 ## 3. 新技能與新內容設計比例原則
 
-### 3.1 技能解鎖與配置欄原則
+### 3.1 技能解鎖、等級牽制與配置欄原則
 - **每 +10 級解鎖一招**：`Lv.1` 純普攻 → `Lv.2`（首次升級）第 1 招 → `Lv.11` 第 2 招 → `Lv.21` 第 3 招 → 未來擴充為 `Lv.31`、`Lv.41`…。
-- **技能點供給**：`Lv.2` 起每升 1 級給 `1` 點技能點，提供無限次免費重置。
+- **技能點供給與等級上限牽制**：`Lv.2` 起每升 1 級給 `1` 點技能點（無限次免費重置）；單一技能強化上限為 **`1 + floor(角色等級 / 2)`**（`getSkillMaxLevel`），防止全點灌單一乘區技能（如戰吼），同時保留主修 1–2 招或預留點數給新技能的彈性。
 - **主動技能配置欄固定 3 格**：未來新增第 4 招以上時，形成「流派取捨搭配」的策略深度。
 
 ### 3.2 現行三招技能倍率與單點效益對齊表（`modules/skills/skillsData.ts`）

@@ -75,16 +75,34 @@ export function EquippedDetailModal({ item, onClose, onFilterSlot }: EquippedDet
               <strong>+{formatNum(item.atkBonus)}</strong>
             </div>
           )}
+          {(item.atkPct ?? 0) > 0 && (
+            <div className="equip-detail-stat-row">
+              <span>攻擊加成 ATK%</span>
+              <strong>+{Math.round(item.atkPct * 100)}%</strong>
+            </div>
+          )}
           {item.hpBonus > 0 && (
             <div className="equip-detail-stat-row">
               <span>最大生命 HP</span>
               <strong>+{formatNum(item.hpBonus)}</strong>
             </div>
           )}
+          {(item.hpPct ?? 0) > 0 && (
+            <div className="equip-detail-stat-row">
+              <span>生命加成 HP%</span>
+              <strong>+{Math.round(item.hpPct * 100)}%</strong>
+            </div>
+          )}
           {item.defBonus > 0 && (
             <div className="equip-detail-stat-row">
               <span>防禦力 DEF</span>
               <strong>+{formatNum(item.defBonus)}</strong>
+            </div>
+          )}
+          {(item.defPct ?? 0) > 0 && (
+            <div className="equip-detail-stat-row">
+              <span>防禦加成 DEF%</span>
+              <strong>+{Math.round(item.defPct * 100)}%</strong>
             </div>
           )}
           {item.critBonus > 0 && (

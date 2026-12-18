@@ -111,6 +111,9 @@ export interface EquipmentItem {
   atkBonus: number;
   hpBonus: number;
   defBonus: number;
+  atkPct: number;
+  hpPct: number;
+  defPct: number;
   critBonus: number;
   powerScore: number;
 }

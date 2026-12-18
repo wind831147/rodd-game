@@ -215,31 +215,38 @@ export function createEnemyForStage(stage: number, killIndex: number): ActiveEne
   const template = ENEMY_TEMPLATES[modelId];
   const s = safeStage - 1;
 
-  // Progressive TTK toughness + smooth gear-adoption curve (early 4-6s -> mid 7-11s -> late 10-15s)
-  const stageToughness = 1 + s * 0.022;
-  const gearRamp = 1 + 27.5 * (1 - Math.exp(-s / 17)) * (1 - Math.exp(-s / 6.5));
+  // Progressive TTK toughness + smooth gear/skill-maturity curve (early 4-6s -> mid 7-11s -> late 10-15s)
+  const stageToughness = 1 + s * 0.036;
+  const gearRamp = 1 + 28 * (1 - Math.exp(-s / 18)) * (1 - Math.exp(-s / 6.5));
+  // Smooth hump matching War Cry (Lv.21) + ASPD/Crit maturity (Stages 45-135)
+  const midMaturityHump = 1 + 2.35 * Math.exp(-Math.pow((s - 88) / 48, 2));
+  const endlessStage = Math.max(0, safeStage - 150);
+  const endlessHpMult = Math.pow(1.016, endlessStage);
+  const endlessAtkMult = Math.pow(1.016, endlessStage);
 
-  const hpScale = Math.pow(1.1165, s);
-  const atkScale = Math.pow(1.1185, s);
-  const goldScale = Math.pow(1.105, s);
+  const hpScale = Math.pow(1.045, s) * endlessHpMult;
+  const atkScale = Math.pow(1.0415, s) * endlessAtkMult;
+  const goldScale = Math.pow(1.052, s);
   // Flatter expScale than hpScale to reinforce classic RO-style steep leveling progression
   const expScale = Math.pow(1.084, s);
 
-  const tierHpMult = tier === 'mega_boss' ? 3.9 : tier === 'major_boss' ? 2.35 : 1.0;
+  const tierHpMult = tier === 'mega_boss' ? 2.95 : tier === 'major_boss' ? 2.15 : 1.0;
   // Gentle early ATK so No-Upgrade players fall around Stage 6-10 while Bosses stay intense HP duels
-  const earlyAtkRamp = 0.21 + 0.79 * Math.min(1, s / 16);
-  const atkPowerRamp = 1 + 1.15 * (1 - Math.exp(-s / 28));
-  const tierAtkMult = tier === 'mega_boss' ? 1.38 : tier === 'major_boss' ? 1.2 : 1.0;
+  const earlyAtkRamp = 0.48 + 0.52 * Math.min(1, s / 8);
+  const atkPowerRamp = 1 + 2.4 * (1 - Math.exp(-s / 24));
+  const tierAtkMult = tier === 'mega_boss' ? 1.38 : tier === 'major_boss' ? 1.24 : 1.0;
   const tierGoldMult = tier === 'mega_boss' ? 42 : tier === 'major_boss' ? 14 : 1;
   const tierExpMult = tier === 'mega_boss' ? 24 : tier === 'major_boss' ? 9 : 1;
 
   const maxHp = Math.max(
     40,
-    Math.round(template.baseHp * 2.95 * gearRamp * stageToughness * hpScale * tierHpMult),
+    Math.round(
+      template.baseHp * 2.55 * gearRamp * midMaturityHump * stageToughness * hpScale * tierHpMult,
+    ),
   );
   const atk = Math.max(
     3,
-    Math.round(template.baseAtk * 1.4 * earlyAtkRamp * atkPowerRamp * atkScale * tierAtkMult),
+    Math.round(template.baseAtk * 2.02 * earlyAtkRamp * atkPowerRamp * atkScale * tierAtkMult),
   );
   const goldReward = Math.max(
     10,

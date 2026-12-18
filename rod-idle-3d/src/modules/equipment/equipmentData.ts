@@ -91,6 +91,49 @@ export function getEquipmentIcon(biome: BiomeId, slot: EquipSlot): string {
   return `./icons/${biome}_${slot}.jpg`;
 }
 
+const RARITY_PCT_BASE: Record<Rarity, number> = {
+  common: 0.06,
+  rare: 0.12,
+  epic: 0.2,
+  legendary: 0.32,
+};
+
+export function computeEquipmentPercentBonuses(
+  stage: number,
+  slot: EquipSlot,
+  rarity: Rarity,
+): { atkPct: number; hpPct: number; defPct: number } {
+  const safeStage = Math.max(1, Math.floor(stage));
+  const stageFactor = 0.25 + Math.log1p(safeStage / 18) * 0.55;
+  const basePct = RARITY_PCT_BASE[rarity] * stageFactor;
+  const roundPct = (v: number) => Math.max(0.01, Math.round(v * 100) / 100);
+
+  if (slot === 'weapon') {
+    return { atkPct: roundPct(basePct), hpPct: 0, defPct: 0 };
+  }
+  if (slot === 'armor') {
+    return { atkPct: 0, hpPct: roundPct(basePct), defPct: roundPct(basePct) };
+  }
+  const halfPct = roundPct(basePct * 0.55);
+  return { atkPct: halfPct, hpPct: halfPct, defPct: 0 };
+}
+
+export function computeEquipmentPowerScore(
+  stage: number,
+  atkBonus: number,
+  hpBonus: number,
+  defBonus: number,
+  atkPct: number,
+  hpPct: number,
+  defPct: number,
+  critBonus: number,
+): number {
+  const refScale = Math.pow(1.041, Math.max(0, Math.floor(stage) - 1));
+  const flatScore = atkBonus * 4 + hpBonus * 0.5 + defBonus * 5;
+  const pctScore = (atkPct * 95 + hpPct * 60 + defPct * 75 + critBonus * 140) * refScale;
+  return Math.max(1, Math.round(flatScore + pctScore));
+}
+
 export function createEquipmentItem(
   stage: number,
   biome: BiomeId,
@@ -99,7 +142,7 @@ export function createEquipmentItem(
   customName?: string,
 ): EquipmentItem {
   const safeStage = Math.max(1, Math.floor(stage));
-  const scale = Math.pow(1.125, safeStage - 1);
+  const scale = Math.pow(1.041, safeStage - 1);
   const rarityMult = RARITY_META[rarity].mult;
 
   let atkBonus = 0;
@@ -108,20 +151,30 @@ export function createEquipmentItem(
   let critBonus = 0;
 
   if (slot === 'weapon') {
-    atkBonus = Math.max(5, Math.round(14 * scale * rarityMult));
+    atkBonus = Math.max(5, Math.round(11 * scale * rarityMult));
     critBonus =
       rarity === 'legendary' ? 0.09 : rarity === 'epic' ? 0.05 : rarity === 'rare' ? 0.02 : 0;
   } else if (slot === 'armor') {
-    hpBonus = Math.max(35, Math.round(125 * scale * rarityMult));
-    defBonus = Math.max(3, Math.round(8.2 * scale * rarityMult));
+    hpBonus = Math.max(35, Math.round(105 * scale * rarityMult));
+    defBonus = Math.max(3, Math.round(4.6 * scale * rarityMult));
   } else {
-    atkBonus = Math.max(3, Math.round(6.5 * scale * rarityMult));
-    hpBonus = Math.max(20, Math.round(60 * scale * rarityMult));
+    atkBonus = Math.max(3, Math.round(5.5 * scale * rarityMult));
+    hpBonus = Math.max(20, Math.round(55 * scale * rarityMult));
     critBonus =
       rarity === 'legendary' ? 0.12 : rarity === 'epic' ? 0.08 : rarity === 'rare' ? 0.05 : 0.02;
   }
 
-  const powerScore = Math.round(atkBonus * 4 + hpBonus * 0.5 + defBonus * 5 + critBonus * 500);
+  const { atkPct, hpPct, defPct } = computeEquipmentPercentBonuses(safeStage, slot, rarity);
+  const powerScore = computeEquipmentPowerScore(
+    safeStage,
+    atkBonus,
+    hpBonus,
+    defBonus,
+    atkPct,
+    hpPct,
+    defPct,
+    critBonus,
+  );
 
   const prefixes = EQUIP_PREFIXES[biome];
   const slotNames = SLOT_NAMES[slot];
@@ -142,6 +195,9 @@ export function createEquipmentItem(
     atkBonus,
     hpBonus,
     defBonus,
+    atkPct,
+    hpPct,
+    defPct,
     critBonus,
     powerScore,
   };
@@ -181,17 +237,46 @@ export function rollEquipmentDrop(stage: number, tier: EnemyTier): EquipmentItem
 
 export function getItemDismantleReward(item: EquipmentItem): { gold: number; mat: number } {
   const meta = RARITY_META[item.rarity];
+  const stageScale = Math.pow(1.046, Math.max(0, item.stageFound - 1));
   return {
-    gold: meta.dismantleGold * Math.max(1, Math.floor(item.stageFound / 5)),
+    gold: Math.max(meta.dismantleGold, Math.round(meta.dismantleGold * stageScale)),
     mat: meta.dismantleMat,
   };
 }
 
 export function normalizeItem(item: EquipmentItem | null): EquipmentItem | null {
   if (!item) return null;
-  if (!item.icon) return { ...item, icon: getEquipmentIcon(item.biome, item.slot) };
-  if (item.icon.startsWith('/icons/')) {
-    return { ...item, icon: `.${item.icon}` };
+  let next = item;
+  if (!next.icon) {
+    next = { ...next, icon: getEquipmentIcon(next.biome, next.slot) };
+  } else if (next.icon.startsWith('/icons/')) {
+    next = { ...next, icon: `.${next.icon}` };
   }
-  return item;
+  if (
+    typeof next.atkPct !== 'number' ||
+    typeof next.hpPct !== 'number' ||
+    typeof next.defPct !== 'number'
+  ) {
+    const pcts = computeEquipmentPercentBonuses(next.stageFound, next.slot, next.rarity);
+    const atkPct = typeof next.atkPct === 'number' ? next.atkPct : pcts.atkPct;
+    const hpPct = typeof next.hpPct === 'number' ? next.hpPct : pcts.hpPct;
+    const defPct = typeof next.defPct === 'number' ? next.defPct : pcts.defPct;
+    next = {
+      ...next,
+      atkPct,
+      hpPct,
+      defPct,
+      powerScore: computeEquipmentPowerScore(
+        next.stageFound,
+        next.atkBonus,
+        next.hpBonus,
+        next.defBonus,
+        atkPct,
+        hpPct,
+        defPct,
+        next.critBonus,
+      ),
+    };
+  }
+  return next;
 }

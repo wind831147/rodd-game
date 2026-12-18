@@ -110,8 +110,28 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
 ];
 
 export function getRecipeEffectiveStage(recipe: CraftRecipe, currentStage: number): number {
+  const safeStage = Math.max(1, Math.floor(currentStage));
   const biomeCap = BIOMES[recipe.biome].endStage;
-  return Math.min(biomeCap, Math.max(currentStage, recipe.minStage));
+  if (recipe.biome === 'icefield' && safeStage > biomeCap) {
+    return Math.max(safeStage, recipe.minStage);
+  }
+  return Math.min(biomeCap, Math.max(safeStage, recipe.minStage));
+}
+
+export function getRecipeDynamicCost(
+  recipe: CraftRecipe,
+  currentStage: number,
+): { goldCost: number; materialCost: number; effectiveStage: number } {
+  const effectiveStage = getRecipeEffectiveStage(recipe, currentStage);
+  const rarityMult =
+    recipe.rarity === 'legendary' ? 2.35 : recipe.rarity === 'epic' ? 1.55 : 1.0;
+  const goldCost = Math.max(
+    180,
+    Math.round(220 * Math.pow(1.052, Math.max(0, effectiveStage - 1)) * rarityMult),
+  );
+  const endlessExtraMat = Math.floor(Math.max(0, effectiveStage - 150) / 10) * 2;
+  const materialCost = recipe.materialCost + endlessExtraMat;
+  return { goldCost, materialCost, effectiveStage };
 }
 
 export function getRecipePreviewPower(recipe: CraftRecipe, currentStage: number): number {

@@ -78,6 +78,10 @@ export function normalizeEquippedSkillSlots(
   return normalized;
 }
 
+export function getSkillMaxLevel(heroLevel: number): number {
+  return 1 + Math.floor(Math.max(1, Math.floor(heroLevel)) / 2);
+}
+
 export function getSkillUpgradeCost(skillLevel: number): number {
   const lv = Math.max(1, Math.floor(skillLevel));
   return Math.round(120 * Math.pow(1.45, lv - 1));

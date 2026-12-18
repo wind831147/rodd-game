@@ -60,14 +60,32 @@ export function EquipmentCompareBar({
       selVal: selectedItem.atkBonus,
     },
     {
+      label: '攻擊加成 ATK%',
+      curVal: equippedItem?.atkPct ?? 0,
+      selVal: selectedItem.atkPct ?? 0,
+      isPercent: true,
+    },
+    {
       label: '生命 HP',
       curVal: equippedItem?.hpBonus ?? 0,
       selVal: selectedItem.hpBonus,
     },
     {
+      label: '生命加成 HP%',
+      curVal: equippedItem?.hpPct ?? 0,
+      selVal: selectedItem.hpPct ?? 0,
+      isPercent: true,
+    },
+    {
       label: '防禦 DEF',
       curVal: equippedItem?.defBonus ?? 0,
       selVal: selectedItem.defBonus,
+    },
+    {
+      label: '防禦加成 DEF%',
+      curVal: equippedItem?.defPct ?? 0,
+      selVal: selectedItem.defPct ?? 0,
+      isPercent: true,
     },
     {
       label: '暴擊 CRIT',

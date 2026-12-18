@@ -6,6 +6,7 @@ import {
   INITIAL_SKILLS,
   SKILLS,
   SKILL_SLOT_COUNT,
+  getSkillMaxLevel,
   isSkillUnlocked,
 } from './skillsData';
 
@@ -240,10 +241,12 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
 
   upgradeSkill: (skillId) => {
     const s = get();
-    if (!isSkillUnlocked(skillId, s.party[0].level)) return;
+    const heroLevel = s.party[0].level;
+    if (!isSkillUnlocked(skillId, heroLevel)) return;
     if (get().getAvailableSkillPoints() < 1) return;
     const rt = s.skills[skillId];
     if (!rt) return;
+    if (rt.level >= getSkillMaxLevel(heroLevel)) return;
 
     playSfx('upgrade', s.muted, s.biome);
     set({

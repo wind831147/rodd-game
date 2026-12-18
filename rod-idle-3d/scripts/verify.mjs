@@ -125,9 +125,12 @@ try {
   const { computeHeroRegen, computeMitigatedDamage } = await server.ssrLoadModule(
     '/src/modules/health/healthMath.ts',
   );
-  const { SKILLS } = await server.ssrLoadModule('/src/modules/skills/skillsData.ts');
-  const { createEquipmentItem } = await server.ssrLoadModule(
+  const { SKILLS, getSkillMaxLevel } = await server.ssrLoadModule('/src/modules/skills/skillsData.ts');
+  const { createEquipmentItem, normalizeItem } = await server.ssrLoadModule(
     '/src/modules/equipment/equipmentData.ts',
+  );
+  const { CRAFT_RECIPES, getRecipeDynamicCost, getRecipeEffectiveStage } = await server.ssrLoadModule(
+    '/src/modules/crafting/craftingData.ts',
   );
 
   // Store & V6 invariant checks
@@ -177,6 +180,60 @@ try {
     'Whirlwind queues 2 delayed follow-up hits',
   );
 
+  // V7 Level Cap Coupling, Relative Defense, Legacy Equipment Compat & Dynamic Crafting checks
+  useGameStore.setState((s) => ({
+    gold: 999_999_999,
+    party: [{ ...s.party[0], level: 10, upgrades: { atkLevel: 1, hpLevel: 1, defLevel: 1, critLevel: 1, aspdLevel: 1 } }],
+    skills: {
+      heavy_cleave: { id: 'heavy_cleave', level: 1, cooldownRemaining: 0 },
+      whirlwind: { id: 'whirlwind', level: 1, cooldownRemaining: 0 },
+      war_cry: { id: 'war_cry', level: 1, cooldownRemaining: 0 },
+    },
+  }));
+  useGameStore.getState().upgradeStatBulk('atkLevel', 50);
+  assert(
+    useGameStore.getState().party[0].upgrades.atkLevel === 10,
+    'Stat upgrade is strictly 1:1 capped by hero level (Lv.10 -> max atkLevel 10)',
+  );
+  for (let i = 0; i < 20; i++) useGameStore.getState().upgradeSkill('heavy_cleave');
+  assert(
+    useGameStore.getState().skills.heavy_cleave.level === getSkillMaxLevel(10),
+    `Skill upgrade is strictly capped by 1+floor(Lv/2) (Lv.10 -> max ${getSkillMaxLevel(10)})`,
+  );
+
+  const legacyItem = normalizeItem({
+    uid: 'legacy_1',
+    name: '舊版大劍',
+    slot: 'weapon',
+    rarity: 'epic',
+    biome: 'desert',
+    icon: '/icons/desert_weapon.jpg',
+    stageFound: 60,
+    atkBonus: 500,
+    hpBonus: 0,
+    defBonus: 0,
+    critBonus: 0.05,
+    powerScore: 2025,
+  });
+  assert(
+    legacyItem && legacyItem.atkPct > 0 && legacyItem.icon === './icons/desert_weapon.jpg',
+    `Legacy equipment auto-migrates percent affixes and relative icon path (atkPct=${legacyItem?.atkPct})`,
+  );
+
+  const highMit = computeMitigatedDamage(1_000_000, 1_000_000);
+  assert(
+    highMit > 350_000 && highMit < 600_000,
+    `Relative defense mitigation stays proportional at 1M scale (got ${highMit})`,
+  );
+
+  const iceWeapon = CRAFT_RECIPES.find((r) => r.id === 'craft_ice_weapon');
+  const endlessEff = getRecipeEffectiveStage(iceWeapon, 180);
+  const endlessCost = getRecipeDynamicCost(iceWeapon, 180);
+  assert(
+    endlessEff === 180 && endlessCost.goldCost > getRecipeDynamicCost(iceWeapon, 150).goldCost,
+    `Icefield crafting scales dynamically in endless mode (#180 cost=${endlessCost.goldCost})`,
+  );
+
   // 150-stage dual balance simulation
   function runSim(activePlayer) {
     let stage = 1;
@@ -192,6 +249,10 @@ try {
     };
 
     let diedAt = null;
+    let stage150Ttk = 0;
+    let stage150MitDmg = 0;
+    let stage150BodyShare = 0;
+
     while (stage <= 150) {
       if (activePlayer) {
         const biome = stage <= 50 ? 'forest' : stage <= 100 ? 'desert' : 'icefield';
@@ -210,7 +271,7 @@ try {
             (a, b) => upgrades[a] - upgrades[b],
           );
           for (const k of keys) {
-            if (upgrades[k] >= getUpgradeMaxLevel(k)) continue;
+            if (upgrades[k] >= getUpgradeMaxLevel(k, level)) continue;
             const c = getUpgradeCost(upgrades[k]);
             if (gold >= c) {
               gold -= c;
@@ -224,9 +285,10 @@ try {
         const spent =
           skills.heavy_cleave.level - 1 + (skills.whirlwind.level - 1) + (skills.war_cry.level - 1);
         let avail = totalSp - spent;
+        const maxSkillLv = getSkillMaxLevel(level);
         while (avail > 0) {
           const unlocked = ['heavy_cleave', 'whirlwind', 'war_cry'].filter(
-            (id) => level >= SKILLS[id].unlockLevel,
+            (id) => level >= SKILLS[id].unlockLevel && skills[id].level < maxSkillLv,
           );
           if (unlocked.length === 0) break;
           unlocked.sort((a, b) => skills[a].level - skills[b].level);
@@ -306,13 +368,23 @@ try {
             eCnt += 1;
             const cadence = enemy.tier === 'normal' ? 3 : 2;
             const mult = eCnt % cadence === 0 ? 1.55 : 1.0;
-            heroHp -= computeMitigatedDamage(enemy.atk * mult, st.def);
+            const dmgTaken = computeMitigatedDamage(enemy.atk * mult, st.def);
+            if (stage === 150) stage150MitDmg = Math.max(stage150MitDmg, dmgTaken);
+            heroHp -= dmgTaken;
           }
         }
 
         if (heroHp <= 0 || enemy.hp > 0) {
           diedAt = stage;
           break;
+        }
+        if (stage === 150) {
+          stage150Ttk = t;
+          const lvScale = Math.pow(1.052, level - 1);
+          const bAtk = (11 + (level - 1) * 1.4) * lvScale;
+          const uAtk = (upgrades.atkLevel - 1) * 7.2 * Math.pow(1.056, upgrades.atkLevel - 1);
+          const eAtk = (equipped.weapon?.atkBonus || 0) + (equipped.accessory?.atkBonus || 0);
+          stage150BodyShare = (bAtk + uAtk) / Math.max(1, bAtk + uAtk + eAtk);
         }
         gold += enemy.goldReward;
         exp += enemy.expReward;
@@ -324,7 +396,15 @@ try {
       if (diedAt !== null) break;
       stage += 1;
     }
-    return { cleared: diedAt === null, diedAt, finalStage: stage - 1, finalLevel: level };
+    return {
+      cleared: diedAt === null,
+      diedAt,
+      finalStage: stage - 1,
+      finalLevel: level,
+      stage150Ttk,
+      stage150MitDmg,
+      stage150BodyShare,
+    };
   }
 
   const idleRes = runSim(false);
@@ -336,6 +416,18 @@ try {
   assert(
     activeRes.cleared && activeRes.finalStage === 150,
     `Active player clears all 150 stages smoothly (final Lv.${activeRes.finalLevel})`,
+  );
+  assert(
+    activeRes.stage150BodyShare >= 0.35,
+    `Stage 150 hero+upgrade share stays balanced (${Math.round(activeRes.stage150BodyShare * 100)}% >= 35%)`,
+  );
+  assert(
+    activeRes.stage150Ttk >= 20 && activeRes.stage150Ttk <= 55,
+    `Stage 150 Mega Boss TTK fits RO rhythm (${activeRes.stage150Ttk.toFixed(1)}s)`,
+  );
+  assert(
+    activeRes.stage150MitDmg > 10,
+    `Stage 150 Mega Boss deals meaningful mitigated damage (${activeRes.stage150MitDmg})`,
   );
 } finally {
   await server.close();

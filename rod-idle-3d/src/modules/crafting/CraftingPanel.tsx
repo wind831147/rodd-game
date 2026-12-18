@@ -2,11 +2,11 @@ import { RARITY_META, SLOT_LABELS, getEquipmentIcon } from '../equipment';
 import { BIOMES } from '../world';
 import { formatCompactNum, formatNum } from '../../shared/format';
 import { useGameStore } from '../../store/gameStore';
-import { CRAFT_RECIPES, getRecipePreviewPower } from './craftingData';
+import { CRAFT_RECIPES, getRecipeDynamicCost, getRecipePreviewPower } from './craftingData';
 import './crafting.css';
 
 export function CraftingPanel() {
-  const stage = useGameStore((s) => s.stage);
+  const maxStageReached = useGameStore((s) => s.maxStageReached);
   const equipped = useGameStore((s) => s.equipped);
   const gold = useGameStore((s) => s.gold);
   const materials = useGameStore((s) => s.materials);
@@ -17,8 +17,12 @@ export function CraftingPanel() {
       <div className="recipe-grid">
         {CRAFT_RECIPES.map((recipe) => {
           const meta = RARITY_META[recipe.rarity];
-          const canAfford = gold >= recipe.goldCost && materials >= recipe.materialCost;
-          const previewPower = getRecipePreviewPower(recipe, stage);
+          const { goldCost, materialCost, effectiveStage } = getRecipeDynamicCost(
+            recipe,
+            maxStageReached,
+          );
+          const canAfford = gold >= goldCost && materials >= materialCost;
+          const previewPower = getRecipePreviewPower(recipe, maxStageReached);
           const currentPower = equipped[recipe.slot]?.powerScore ?? 0;
           const isUpgrade = previewPower > currentPower;
 
@@ -62,14 +66,14 @@ export function CraftingPanel() {
                     </span>
                   </div>
                   <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                    {BIOMES[recipe.biome].name}・{SLOT_LABELS[recipe.slot]}（#{recipe.minStage}+）
+                    {BIOMES[recipe.biome].name}・{SLOT_LABELS[recipe.slot]}（鑄造階級 #{effectiveStage}）
                   </div>
                   <div className="recipe-power-line">
                     <span>預期戰力 {formatCompactNum(previewPower)}</span>
                     {!isUpgrade && <span className="recipe-weaker-tag">低於現有裝備</span>}
                   </div>
                   <div style={{ fontSize: 11.5, color: '#e2e8f0' }}>
-                    💰 {formatNum(recipe.goldCost)} ／ 💎 {recipe.materialCost}
+                    💰 {formatNum(goldCost)} ／ 💎 {materialCost}
                   </div>
                 </div>
               </div>

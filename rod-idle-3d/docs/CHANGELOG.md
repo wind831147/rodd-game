@@ -12,6 +12,20 @@
 
 ---
 
+## [v7.0] 2026-12-18 — V7 乘區協同數值重構、角色等級雙重牽制、相對抗衡減傷與動態無盡製作
+- **改動重點**：
+  - **乘區協同體質架構**：將角色等級（`1.052^(Lv-1)`）與金幣強化（`1.056^(Lv-1)`）構成基礎體質，搭配裝備「固定值（`1.041^(Stage-1)`）＋百分比詞條（`atkPct` / `hpPct` / `defPct`）」互相放大，徹底根治後期裝備佔 99%、等級與強化貶值到 0% 的單核化失衡（第 150 關基礎＋強化佔比提升至 `58%`）。
+  - **金幣能力值 1:1 角色等級牽制**：`getUpgradeMaxLevel(key, heroLevel)` 鎖定 5 項能力強化上限等於角色等級（攻速 30／暴擊 49 硬上限維持）；同步校準金幣花費（`18 × 1.108^lv + 10×lv`）並於 `HeroPanel` 顯示 `Lv.X / 上限` 與 `需升級解鎖`，杜絕離線金幣跳級秒王。
+  - **技能等級 `1 + floor(角色等級 / 2)` 牽制**：`getSkillMaxLevel(heroLevel)` 限制單一技能最高等級，杜絕全點灌《戰吼》輾壓所有配點；`SkillsPanel` 顯示 `Lv.X / 上限`，`AppShellHud` 同步修正紅點邏輯（達上限時不誤亮）。
+  - **相對抗衡百分比減傷**：`healthMath.ts` 由線性減法改為 `rawAtk × rawAtk / (rawAtk + def × 1.15)`，根治後期「扣 1 滴血不死身 vs 一刀秒殺」二元化。
+  - **裝備雙詞條與舊存檔無痛相容**：`EquipmentItem` 新增 `atkPct / hpPct / defPct`，`normalizeItem()` 對舊存檔自動補算百分比並重算 `powerScore`；`EquipmentCompareBar`（紅優綠劣）與 `EquippedDetailModal` 同步顯示 `%` 詞條。
+  - **RO 漸進節奏、動態製作與 151+ 無盡壓力**：重校怪物血攻曲線，1–150 關全段精準貼合 RO TTK（第 10 關 `18.4s`、第 50 關 `25.6s`、第 75 關 `9.9s`、第 100 關 `37.5s`、第 125 關 `13.0s`、第 150 關 `40.1s`）；151+ 無盡輪迴加入漸增壓力，`craftingData` 改為依有效關卡動態計價並讓永凍冰原配方於無盡模式持續延伸。
+- **影響模組**：`shared/{types,format,ui/AppShellHud}`、`modules/{health,hero,skills,equipment,enemies,crafting}`、`scripts/verify.mjs`、`docs/{BALANCE,HANDOFF,CHANGELOG}`
+- **驗證結果**：`npm run build` 零錯誤 PASS；`npm run verify` 全數 21 項檢查 PASS（含 0 循環依賴、單檔 `< 500 行`、等級與技能上限鎖定、舊裝備相容、1M 規模減傷比例、無盡製作動態定價、無強化第 10 關陣亡、積極玩家 Lv.74 通關 150 關且終極王 `40.1s` / 承傷 `55,206` / 體質佔比 `58%`）。
+- **交接備註**：`rod-idle-3d-save-v2` 維持完全向下相容；舊存檔中已超過新上限的強化或技能等級不會被沒收，僅鎖定不可繼續強化直到角色等級追上。
+
+---
+
 ## [v6.0.1] 2026-12-18 — 建立 AI 協作術語表（GLOSSARY）、數值平衡基準（BALANCE）與 `npm run verify` 自動化驗證
 - **改動重點**：
   - 新增 `docs/GLOSSARY.md`：明文化專案專屬術語（UI 區塊、戰鬥狀態）與 7 項不可推翻的玩家體驗紅線（紅優綠劣、即時一鍵分解、普通暴擊免晃動、技能等級靠名稱右側、冷卻灰階留清晰字、右下角返回鈕、裝備頁更名）。
