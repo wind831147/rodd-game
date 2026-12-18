@@ -12,6 +12,18 @@
 
 ---
 
+## [v7.2] 2026-12-18 — 離線與背景放置體驗大升級（純前端 24h 累計、切背景補算、自動分解掉寶與掛機效率卡）
+- **改動重點**：
+  - **全情境離線／背景補算（上限 24 小時）**：新增 `useOfflineLifecycle.ts` 掛載於 `App.tsx`，監聽 `visibilitychange` 與 `pagehide`；不論關閉瀏覽器重開、切換分頁或手機鎖屏返回，只要離開 ≥ 60 秒即觸發結算，最高累計 **24 小時（86,400 秒）**。
+  - **對齊現行數值＋依角色戰力動態估算**：重寫 `saveData.ts` 離線公式，廢除舊版脫鉤的 `1.095` 金幣指數，改直接以 `createEnemyForStage(farmStage, 0)` 與 `computeHeroStats()` 估算真實擊殺節奏（約線上 **75%** 效率）；若停留在每 10 關 Boss 戰自動退回 `stage - 1` 安全農怪，不自動打王跳關。
+  - **離線掉寶＋連動一鍵分解與背包保護**：依估算擊殺數執行小怪 18% 掉寶骰子，命中玩家 `dismantleRarities` 者直接自動分解為額外金幣與素材；剩餘候選裝備依 `powerScore` 排序，最多保留 `min(12, 40 - inventory.length)` 件進背包，溢出者同樣全數自動分解不浪費。
+  - **修正領取流程＋標題頁與主頁 UI 升級**：`rehydrateGameState` 與 `checkOfflineProgress` 不再提前偷跑入帳，改為點擊「✨ 領取全部獎勵」（`claimOfflineSummary`）才正式發放金幣／經驗／升級／素材／裝備並播放音效與寫入日誌（未領取前重整不遺失）；標題頁新增待領取離線提示條，主頁分頁頂部新增「🌙 離線與背景掛機效率」卡片。
+- **影響模組**：`src/shared/types.ts`、`src/modules/save/{saveData.ts,saveSlice.ts,useOfflineLifecycle.ts,SaveAndModals.tsx,TitleScreenOverlay.tsx,save.css,index.ts}`、`src/App.tsx`、`scripts/verify.mjs`、`docs/{HANDOFF,CHANGELOG}.md`
+- **驗證結果**：`npm --prefix rod-idle-3d run build`（PASS，零 TS 錯誤）、`npm --prefix rod-idle-3d run verify`（PASS，含 0 循環依賴、單檔 `< 500` 行、5 項 V7.2 離線系統自動化斷言與 150 關雙重數值回歸全數通過）。
+- **交接備註**：`offlineSummary` 不寫入 `localStorage` 持久化，且在未點擊領取前保留原 `lastSavedAt`，確保重整安全；任何新增掛機加成（如裝備或夥伴）只需在 `saveData.ts` 的 `estimateSecondsPerKill` 同步反映即可同時影響主頁效率卡片與離線結算。
+
+---
+
 ## [v7.1] 2026-12-18 — 全面重製 15 隻可動關節 Low-Poly 怪物、修復 R3F 換怪殘留 Bug、新增 `?inspect=1` 檢視列與怪物建模 Skill
 - **改動重點**：
   - **根治 R3F 換怪殘留污染（缺腳／綠腳／歪斜 Bug）**：於 `EnemyModel.tsx` 為 `<EnemySilhouette key={enemyId} />` 加上強制 `key` 隔離，徹底杜絕換怪時 React 復用 `<mesh>` 導致史萊姆核心發綠光殘留到哥布林／蒼狼右腳、透明縮放殘留左腳、尖耳旋轉污染蒼狼身體等跨怪屬性污染；並將此防線寫入 `scripts/verify.mjs` 自動檢查。

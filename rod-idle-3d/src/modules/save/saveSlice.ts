@@ -1,10 +1,10 @@
 import { DEFAULT_DISMANTLE_RARITIES, INITIAL_EQUIPPED, normalizeItem } from '../equipment/equipmentData';
-import { INITIAL_HERO, getExpToNextLevel } from '../hero/heroData';
+import { INITIAL_HERO, computeHeroStats, getExpToNextLevel } from '../hero/heroData';
 import { createEnemyForStage } from '../enemies/enemyData';
 import { getBiomeForStage, getWeatherForStage } from '../world/worldData';
 import { INITIAL_SKILLS, normalizeEquippedSkillSlots } from '../skills/skillsData';
 import { playSfx } from '../audio';
-import { pushLog } from '../../shared/format';
+import { formatDuration, formatNum, pushLog } from '../../shared/format';
 import type {
   EquipmentItem,
   GameSlice,
@@ -13,7 +13,13 @@ import type {
   SkillId,
   SkillRuntime,
 } from '../../shared/types';
-import { computeOfflineSummary, decodeSavePayload, encodeSavePayload } from './saveData';
+import {
+  INVENTORY_CAPACITY,
+  MIN_OFFLINE_SECONDS,
+  computeOfflineSummary,
+  decodeSavePayload,
+  encodeSavePayload,
+} from './saveData';
 
 const FALLBACK_SKILLS: Record<SkillId, SkillRuntime> = {
   heavy_cleave: { ...INITIAL_SKILLS.heavy_cleave },
@@ -30,7 +36,9 @@ export interface SaveSlice {
   showVictoryModal: boolean;
   startGameFromTitle: () => void;
   resetNewGame: () => void;
-  dismissOfflineSummary: () => void;
+  claimOfflineSummary: () => void;
+  checkOfflineProgress: () => void;
+  touchLastSavedAt: () => void;
   dismissVictoryModal: () => void;
   exportSaveCode: () => string;
   importSaveCode: (code: string) => boolean;
@@ -47,7 +55,10 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
   startGameFromTitle: () => {
     const s = get();
     playSfx('button', s.muted, s.biome);
-    set({ showTitleScreen: false });
+    set({
+      showTitleScreen: false,
+      lastSavedAt: s.offlineSummary ? s.lastSavedAt : Date.now(),
+    });
   },
 
   resetNewGame: () => {
@@ -140,7 +151,82 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
     });
   },
 
-  dismissOfflineSummary: () => set({ offlineSummary: null }),
+  claimOfflineSummary: () => {
+    const s = get();
+    const summary = s.offlineSummary;
+    if (!summary) return;
+
+    const hero = s.party[0];
+    let nextLevel = hero.level;
+    let nextExp = hero.exp + summary.expEarned;
+    while (nextExp >= getExpToNextLevel(nextLevel)) {
+      nextExp -= getExpToNextLevel(nextLevel);
+      nextLevel += 1;
+    }
+
+    const leveledUp = nextLevel > hero.level;
+    const updatedHeroBase = { ...hero, level: nextLevel, exp: nextExp };
+    const updatedStats = computeHeroStats(updatedHeroBase, s.equipped, s.warCryRemaining > 0, s.skills.war_cry.level);
+    const updatedHero = {
+      ...updatedHeroBase,
+      hp: leveledUp ? updatedStats.maxHp : Math.min(updatedStats.maxHp, hero.hp),
+    };
+
+    const totalGold = summary.goldEarned + summary.dismantleGold;
+    const totalMat = summary.materialsEarned + summary.dismantleMaterials;
+    const nextInventory = [...summary.keptItems, ...s.inventory].slice(0, INVENTORY_CAPACITY);
+    const nextSlots = normalizeEquippedSkillSlots(s.equippedSkillSlots, nextLevel);
+
+    playSfx(leveledUp ? 'level_up' : 'upgrade', s.muted, s.biome);
+
+    const lootNote =
+      summary.keptItems.length > 0
+        ? `、裝備 ${summary.keptItems.length} 件`
+        : '';
+    const dismantleNote =
+      summary.dismantledCount > 0 ? `（自動分解 ${summary.dismantledCount} 件）` : '';
+
+    set({
+      party: [updatedHero],
+      gold: s.gold + totalGold,
+      materials: s.materials + totalMat,
+      inventory: nextInventory,
+      equippedSkillSlots: nextSlots,
+      offlineSummary: null,
+      lastSavedAt: Date.now(),
+      logs: pushLog(
+        s.logs,
+        'system',
+        `🌙 領取 ${formatDuration(summary.elapsedSeconds)} 離線收益：💰+${formatNum(totalGold)}、✨+${formatNum(summary.expEarned)}、💎+${formatNum(totalMat)}${lootNote}${dismantleNote}`,
+      ),
+    });
+  },
+
+  checkOfflineProgress: () => {
+    const s = get();
+    if (s.offlineSummary !== null || !s.party[0]) return;
+    const elapsed = Math.floor((Date.now() - (s.lastSavedAt || Date.now())) / 1000);
+    if (elapsed < MIN_OFFLINE_SECONDS) return;
+
+    const summary = computeOfflineSummary(elapsed, {
+      stage: s.stage,
+      hero: s.party[0],
+      equipped: s.equipped,
+      equippedSkillSlots: s.equippedSkillSlots,
+      dismantleRarities: s.dismantleRarities,
+      inventoryCount: s.inventory.length,
+    });
+    if (summary.killsEstimated <= 0) return;
+
+    set({ offlineSummary: summary });
+  },
+
+  touchLastSavedAt: () => {
+    const s = get();
+    if (s.offlineSummary !== null || s.showTitleScreen) return;
+    set({ lastSavedAt: Date.now() });
+  },
+
   dismissVictoryModal: () => set({ showVictoryModal: false }),
 
   exportSaveCode: () => {
@@ -238,20 +324,20 @@ export function rehydrateGameState(state: GameState | undefined): void {
   state.inventory = state.inventory.map((i) => normalizeItem(i)!);
 
   const elapsed = Math.floor((Date.now() - (state.lastSavedAt || Date.now())) / 1000);
-  if (elapsed >= 60) {
-    const summary = computeOfflineSummary(elapsed, state.stage);
-    state.gold += summary.goldEarned;
-    state.materials += summary.materialsEarned;
-    let nextLevel = state.party[0].level;
-    let nextExp = state.party[0].exp + summary.expEarned;
-    while (nextExp >= getExpToNextLevel(nextLevel)) {
-      nextExp -= getExpToNextLevel(nextLevel);
-      nextLevel += 1;
+  if (elapsed >= MIN_OFFLINE_SECONDS && state.party?.[0]) {
+    const summary = computeOfflineSummary(elapsed, {
+      stage: state.stage,
+      hero: state.party[0],
+      equipped: state.equipped,
+      equippedSkillSlots: state.equippedSkillSlots,
+      dismantleRarities: state.dismantleRarities,
+      inventoryCount: state.inventory.length,
+    });
+    if (summary.killsEstimated > 0) {
+      // Keep rewards pending until the user clicks Claim; preserve lastSavedAt until claimed
+      state.offlineSummary = summary;
+      return;
     }
-    state.party[0].level = nextLevel;
-    state.party[0].exp = nextExp;
-    state.equippedSkillSlots = normalizeEquippedSkillSlots(state.equippedSkillSlots, nextLevel);
-    state.offlineSummary = summary;
   }
   state.lastSavedAt = Date.now();
 }

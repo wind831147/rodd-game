@@ -1,14 +1,31 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { formatDuration, formatNum } from '../../shared/format';
 import { useGameStore } from '../../store/gameStore';
+import { RARITY_META } from '../equipment/equipmentData';
+import { MAX_OFFLINE_SECONDS, computeOfflineRatePreview } from './saveData';
 import './save.css';
 
 export function HomeSavePanel() {
   const [saveCode, setSaveCode] = useState('');
   const [saveMsg, setSaveMsg] = useState('');
+  const stage = useGameStore((s) => s.stage);
+  const hero = useGameStore((s) => s.party[0]);
+  const equipped = useGameStore((s) => s.equipped);
+  const equippedSkillSlots = useGameStore((s) => s.equippedSkillSlots);
   const logs = useGameStore((s) => s.logs);
   const exportSaveCode = useGameStore((s) => s.exportSaveCode);
   const importSaveCode = useGameStore((s) => s.importSaveCode);
+
+  const idleRate = useMemo(
+    () =>
+      computeOfflineRatePreview({
+        stage,
+        hero,
+        equipped,
+        equippedSkillSlots,
+      }),
+    [stage, hero, equipped, equippedSkillSlots],
+  );
 
   const handleExport = () => {
     const code = exportSaveCode();
@@ -29,6 +46,36 @@ export function HomeSavePanel() {
   return (
     <>
       <div className="tab-sticky-top">
+        <div className="idle-rate-card">
+          <div className="idle-rate-header">
+            <strong>🌙 離線與背景掛機效率</strong>
+            <span className="idle-rate-badge">上限 24 小時</span>
+          </div>
+          <div className="idle-rate-grid">
+            <div className="idle-rate-cell">
+              <span className="idle-rate-label">農怪關卡 / 節奏</span>
+              <span className="idle-rate-val">
+                第 {idleRate.farmStage} 關 · {idleRate.secondsPerKill}s/隻
+              </span>
+            </div>
+            <div className="idle-rate-cell">
+              <span className="idle-rate-label">預估金幣效率</span>
+              <span className="idle-rate-val idle-val-gold">💰 +{formatNum(idleRate.goldPerMinute)}/分</span>
+            </div>
+            <div className="idle-rate-cell">
+              <span className="idle-rate-label">預估經驗效率</span>
+              <span className="idle-rate-val idle-val-exp">✨ +{formatNum(idleRate.expPerMinute)}/分</span>
+            </div>
+            <div className="idle-rate-cell">
+              <span className="idle-rate-label">預估素材產出</span>
+              <span className="idle-rate-val idle-val-mat">💎 +{formatNum(idleRate.materialsPerHour)}/時</span>
+            </div>
+          </div>
+          <div className="idle-rate-hint">
+            關閉瀏覽器、切分頁或手機鎖屏超過 1 分鐘自動累計，並連動「一鍵分解」自動保留高戰力裝備。
+          </div>
+        </div>
+
         <div className="save-box">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
             <strong style={{ fontSize: 12.5 }}>💾 存檔碼管理（Base64）</strong>
@@ -71,9 +118,15 @@ export function HomeSavePanel() {
 
 export function OfflineAndVictoryModals() {
   const offlineSummary = useGameStore((s) => s.offlineSummary);
-  const dismissOfflineSummary = useGameStore((s) => s.dismissOfflineSummary);
+  const claimOfflineSummary = useGameStore((s) => s.claimOfflineSummary);
   const showVictoryModal = useGameStore((s) => s.showVictoryModal);
   const dismissVictoryModal = useGameStore((s) => s.dismissVictoryModal);
+
+  const totalGold = offlineSummary ? offlineSummary.goldEarned + offlineSummary.dismantleGold : 0;
+  const totalMaterials = offlineSummary
+    ? offlineSummary.materialsEarned + offlineSummary.dismantleMaterials
+    : 0;
+  const hitCap = offlineSummary ? offlineSummary.elapsedSeconds >= MAX_OFFLINE_SECONDS : false;
 
   return (
     <>
@@ -81,33 +134,78 @@ export function OfflineAndVictoryModals() {
         <div className="modal-backdrop">
           <div className="modal-card glass-panel-gold">
             <div className="modal-title">🌙 離線掛機收益結算</div>
-            <div style={{ fontSize: 13, color: '#cbd5e1' }}>
+            <div className="offline-subtitle">
               離線時間：{formatDuration(offlineSummary.elapsedSeconds)}
+              {hitCap ? '（已達 24 小時上限）' : ''} · 第 {offlineSummary.farmStage} 關安全農怪
             </div>
             <div className="modal-stats">
               <div className="stat-card">
                 <span className="stat-card-label">獲得金幣</span>
-                <span className="stat-card-value">💰 +{formatNum(offlineSummary.goldEarned)}</span>
+                <span className="stat-card-value">💰 +{formatNum(totalGold)}</span>
               </div>
               <div className="stat-card">
-                <span className="stat-card-label">獲得經驗</span>
+                <span className="stat-card-label">
+                  獲得經驗{offlineSummary.levelsGained > 0 ? `（⬆️ +${offlineSummary.levelsGained} 級）` : ''}
+                </span>
                 <span className="stat-card-value">✨ +{formatNum(offlineSummary.expEarned)}</span>
               </div>
               <div className="stat-card">
                 <span className="stat-card-label">獲得素材</span>
-                <span className="stat-card-value">💎 +{formatNum(offlineSummary.materialsEarned)}</span>
+                <span className="stat-card-value">💎 +{formatNum(totalMaterials)}</span>
               </div>
               <div className="stat-card">
                 <span className="stat-card-label">估算討伐數</span>
                 <span className="stat-card-value">⚔️ {formatNum(offlineSummary.killsEstimated)} 隻</span>
               </div>
             </div>
+
+            {(offlineSummary.keptItems.length > 0 || offlineSummary.dismantledCount > 0) && (
+              <div className="offline-loot-box">
+                <div className="offline-loot-header">
+                  <span>🎁 離線裝備掉落</span>
+                  <span>保留 {offlineSummary.keptItems.length} 件</span>
+                </div>
+
+                {offlineSummary.keptItems.length > 0 && (
+                  <div className="offline-loot-list">
+                    {offlineSummary.keptItems.slice(0, 6).map((item) => {
+                      const meta = RARITY_META[item.rarity];
+                      return (
+                        <div
+                          key={item.uid}
+                          className="offline-loot-chip"
+                          style={{ borderColor: `${meta.color}88` }}
+                        >
+                          <span className="offline-loot-name" style={{ color: meta.color }}>
+                            [{meta.label}] {item.name}
+                          </span>
+                          <span className="offline-loot-power">戰力 {formatNum(item.powerScore)}</span>
+                        </div>
+                      );
+                    })}
+                    {offlineSummary.keptItems.length > 6 && (
+                      <div className="offline-loot-more">
+                        …另有 {offlineSummary.keptItems.length - 6} 件高戰力裝備已準備入包
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {offlineSummary.dismantledCount > 0 && (
+                  <div className="offline-dismantle-note">
+                    ♻️ 已依分解設定與背包空間自動分解 {formatNum(offlineSummary.dismantledCount)} 件
+                    （額外 💰+{formatNum(offlineSummary.dismantleGold)} · 💎+{formatNum(offlineSummary.dismantleMaterials)}）
+                  </div>
+                )}
+              </div>
+            )}
+
             <button
               className="hud-btn hud-btn-gold"
               style={{ padding: '10px 14px', fontSize: 14 }}
-              onClick={dismissOfflineSummary}
+              onClick={claimOfflineSummary}
             >
-              領取
+              ✨ 領取全部獎勵
             </button>
           </div>
         </div>

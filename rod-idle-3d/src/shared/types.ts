@@ -217,12 +217,26 @@ export interface CombatVfxEvent {
   createdAt: number;
 }
 
+export interface OfflineRatePreview {
+  farmStage: number;
+  secondsPerKill: number;
+  goldPerMinute: number;
+  expPerMinute: number;
+  materialsPerHour: number;
+}
+
 export interface OfflineSummary {
   elapsedSeconds: number;
+  farmStage: number;
   goldEarned: number;
   expEarned: number;
   materialsEarned: number;
   killsEstimated: number;
+  levelsGained: number;
+  keptItems: EquipmentItem[];
+  dismantledCount: number;
+  dismantleGold: number;
+  dismantleMaterials: number;
 }
 
 export interface GameState {
@@ -333,7 +347,9 @@ export interface GameState {
 
   startGameFromTitle: () => void;
   resetNewGame: () => void;
-  dismissOfflineSummary: () => void;
+  claimOfflineSummary: () => void;
+  checkOfflineProgress: () => void;
+  touchLastSavedAt: () => void;
   dismissVictoryModal: () => void;
   exportSaveCode: () => string;
   importSaveCode: (code: string) => boolean;

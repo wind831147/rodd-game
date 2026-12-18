@@ -132,6 +132,12 @@ try {
   const { CRAFT_RECIPES, getRecipeDynamicCost, getRecipeEffectiveStage } = await server.ssrLoadModule(
     '/src/modules/crafting/craftingData.ts',
   );
+  const {
+    MAX_OFFLINE_KEPT_ITEMS,
+    MAX_OFFLINE_SECONDS,
+    computeOfflineRatePreview,
+    computeOfflineSummary,
+  } = await server.ssrLoadModule('/src/modules/save/saveData.ts');
 
   // Store & V6 invariant checks
   const s0 = useGameStore.getState();
@@ -232,6 +238,59 @@ try {
   assert(
     endlessEff === 180 && endlessCost.goldCost > getRecipeDynamicCost(iceWeapon, 150).goldCost,
     `Icefield crafting scales dynamically in endless mode (#180 cost=${endlessCost.goldCost})`,
+  );
+
+  // V7.2 Offline & Background Idle System checks
+  const stBeforeOffline = useGameStore.getState();
+  const bossRate = computeOfflineRatePreview({
+    stage: 50,
+    hero: stBeforeOffline.party[0],
+    equipped: stBeforeOffline.equipped,
+    equippedSkillSlots: stBeforeOffline.equippedSkillSlots,
+  });
+  assert(
+    bossRate.farmStage === 49 && bossRate.goldPerMinute > 0 && bossRate.expPerMinute > 0,
+    `Offline rate preview falls back from Boss stage #50 to safe #49 (${bossRate.goldPerMinute}g/m)`,
+  );
+
+  const summary48h = computeOfflineSummary(48 * 3600, {
+    stage: 30,
+    hero: stBeforeOffline.party[0],
+    equipped: stBeforeOffline.equipped,
+    equippedSkillSlots: ['heavy_cleave', 'whirlwind', 'war_cry'],
+    dismantleRarities: { common: true, rare: false, epic: false, legendary: false },
+    inventoryCount: 35,
+  });
+  assert(
+    summary48h.elapsedSeconds === MAX_OFFLINE_SECONDS,
+    `Offline duration caps strictly at 24h (${summary48h.elapsedSeconds}s)`,
+  );
+  assert(
+    summary48h.keptItems.length <= Math.min(MAX_OFFLINE_KEPT_ITEMS, 5) &&
+      summary48h.dismantledCount > 0 &&
+      summary48h.dismantleGold > 0,
+    `Offline loot respects bag space (kept=${summary48h.keptItems.length}/5) & auto-dismantles (${summary48h.dismantledCount})`,
+  );
+
+  useGameStore.setState({
+    stage: 15,
+    gold: 1000,
+    materials: 10,
+    inventory: [],
+    offlineSummary: null,
+    lastSavedAt: Date.now() - 3600 * 1000,
+  });
+  useGameStore.getState().checkOfflineProgress();
+  const stPending = useGameStore.getState();
+  assert(
+    stPending.offlineSummary !== null && stPending.gold === 1000,
+    'Offline progress stages pending summary without prematurely crediting gold',
+  );
+  useGameStore.getState().claimOfflineSummary();
+  const stClaimed = useGameStore.getState();
+  assert(
+    stClaimed.offlineSummary === null && stClaimed.gold > 1000,
+    `claimOfflineSummary credits rewards cleanly (gold=${stClaimed.gold})`,
   );
 
   // 150-stage dual balance simulation

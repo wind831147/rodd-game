@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { formatNum } from '../../shared/format';
+import { formatDuration, formatNum } from '../../shared/format';
 import { useGameStore } from '../../store/gameStore';
 
 export function TitleScreenOverlay() {
@@ -10,6 +10,7 @@ export function TitleScreenOverlay() {
   const zoneName = useGameStore((s) => s.zoneName);
   const hero = useGameStore((s) => s.party[0]);
   const gold = useGameStore((s) => s.gold);
+  const offlineSummary = useGameStore((s) => s.offlineSummary);
   const startGameFromTitle = useGameStore((s) => s.startGameFromTitle);
   const resetNewGame = useGameStore((s) => s.resetNewGame);
 
@@ -38,6 +39,11 @@ export function TitleScreenOverlay() {
                 {hero.name} Lv.{hero.level} · 💰 {formatNum(gold)}
               </strong>
             </div>
+            {offlineSummary && (
+              <div className="title-offline-pill">
+                🌙 已累積 {formatDuration(offlineSummary.elapsedSeconds)} 離線掛機收益（進入後領取）
+              </div>
+            )}
           </div>
         )}
 

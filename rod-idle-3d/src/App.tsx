@@ -1,12 +1,13 @@
 import { BattleScene, CompactBattleLog, DefeatOverlay } from './modules/combat';
 import { DevMonsterInspector } from './modules/enemies';
 import { EnemyHpHud } from './modules/health';
-import { OfflineAndVictoryModals, TitleScreenOverlay } from './modules/save';
+import { OfflineAndVictoryModals, TitleScreenOverlay, useOfflineLifecycle } from './modules/save';
 import { TopBar, WorldBanners } from './modules/world';
 import { BottomDock, TabDrawer } from './shared/ui/AppShellHud';
 import { useGameStore } from './store/gameStore';
 
 export default function App() {
+  useOfflineLifecycle();
   const activeTab = useGameStore((s) => s.activeTab);
   const showTitleScreen = useGameStore((s) => s.showTitleScreen);
 
