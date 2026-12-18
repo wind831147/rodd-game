@@ -14,13 +14,23 @@ function SimulationDriver() {
   const lastSkillAt = useGameStore((s) => s.lastSkillAt);
   const lastEnemySkillAt = useGameStore((s) => s.lastEnemySkillAt);
   const combatPhase = useGameStore((s) => s.combatPhase);
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const basePos = useRef<[number, number, number]>([-3.2, 3.6, 7.2]);
   const swoopOffset = useRef<[number, number, number]>([0, 0, 0]);
   const phaseClock = useRef(0);
+  const lastFov = useRef(44);
 
   useFrame((_, delta) => {
     stepSimulation(delta);
+
+    // Responsive FOV for portrait phones so Hero & Boss stay framed cleanly between top/bottom HUD
+    const aspect = size.width / Math.max(1, size.height);
+    const targetFov = aspect < 0.72 ? 58 : aspect < 1.0 ? 51 : 44;
+    if ('fov' in camera && Math.abs(lastFov.current - targetFov) > 0.2) {
+      lastFov.current = targetFov;
+      camera.fov = targetFov;
+      camera.updateProjectionMatrix();
+    }
 
     const now = performance.now();
     const shakeAge = now - lastShakeAt;

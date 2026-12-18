@@ -167,8 +167,20 @@ export interface FloatingDamage {
   isCrit: boolean;
   isSkill: boolean;
   isHeroDamage?: boolean;
+  isKillCallout?: boolean;
   label?: string;
   createdAt: number;
+}
+
+export interface BossClearBanner {
+  id: number;
+  stage: number;
+  bossName: string;
+  tier: 'major_boss' | 'mega_boss';
+  goldGain: number;
+  expGain: number;
+  createdAt: number;
+  durationMs: number;
 }
 
 export interface CombatVfxEvent {

@@ -2254,13 +2254,62 @@ function PortalFlashVfx({ event }: { event: CombatVfxEvent }) {
 
 function FloatingDamageItem({ item }: { item: FloatingDamage }) {
   const position = useMemo<[number, number, number]>(() => {
+    if (item.isKillCallout) {
+      return [0, 2.55, -2.2];
+    }
     const jitterX = (((item.id * 53) % 11) - 5) * 0.14;
     const jitterY = ((item.id * 29) % 5) * 0.09;
     if (item.isHeroDamage) {
       return [jitterX, 2.0 + jitterY, 2.2];
     }
     return [jitterX, 2.2 + jitterY, -2.2];
-  }, [item.id, item.isHeroDamage]);
+  }, [item.id, item.isHeroDamage, item.isKillCallout]);
+
+  if (item.isKillCallout) {
+    return (
+      <Html position={position} center distanceFactor={8} zIndexRange={[25, 0]} style={{ pointerEvents: 'none' }}>
+        <div
+          style={{
+            pointerEvents: 'none',
+            userSelect: 'none',
+            whiteSpace: 'nowrap',
+            textAlign: 'center',
+            fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+            animation: 'rodFloatUpFade 1.2s ease-out forwards',
+          }}
+        >
+          <div
+            style={{
+              display: 'inline-block',
+              padding: '3px 10px',
+              borderRadius: '999px',
+              background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.92), rgba(245, 158, 11, 0.92))',
+              border: '1.5px solid #fef08a',
+              color: '#ffffff',
+              fontWeight: 900,
+              fontSize: '15px',
+              letterSpacing: '0.06em',
+              boxShadow: '0 4px 16px rgba(245, 158, 11, 0.55)',
+              textShadow: '0 1px 4px rgba(0, 0, 0, 0.65)',
+            }}
+          >
+            {item.label ?? '⚔️ 擊倒！'}
+          </div>
+          <div
+            style={{
+              marginTop: '2px',
+              fontSize: '13px',
+              fontWeight: 900,
+              color: '#fde047',
+              textShadow: '0 2px 6px rgba(0, 0, 0, 0.95)',
+            }}
+          >
+            +💰 {formatDamageNumber(item.amount)}
+          </div>
+        </div>
+      </Html>
+    );
+  }
 
   const color = item.isHeroDamage
     ? '#f87171'

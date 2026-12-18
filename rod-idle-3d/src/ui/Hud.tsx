@@ -101,6 +101,57 @@ function formatItemStats(item: EquipmentItem): string {
   return parts.join(' / ');
 }
 
+function useUpgradeHints() {
+  const hero = useGameStore((s) => s.party[0]);
+  const gold = useGameStore((s) => s.gold);
+  const materials = useGameStore((s) => s.materials);
+  const equipped = useGameStore((s) => s.equipped);
+  const inventory = useGameStore((s) => s.inventory);
+  const skills = useGameStore((s) => s.skills);
+
+  const u = hero.upgrades;
+  const minStatCost = Math.min(
+    getUpgradeCost(u.atkLevel),
+    getUpgradeCost(u.hpLevel),
+    getUpgradeCost(u.defLevel),
+    getUpgradeCost(u.critLevel),
+    getUpgradeCost(u.aspdLevel),
+  );
+  const canUpgradeStat = gold >= minStatCost;
+
+  const minSkillCost = Math.min(
+    getSkillUpgradeCost(skills.heavy_cleave.level),
+    getSkillUpgradeCost(skills.whirlwind.level),
+    getSkillUpgradeCost(skills.war_cry.level),
+  );
+  const canUpgradeSkill = gold >= minSkillCost;
+
+  const slots: EquipSlot[] = ['weapon', 'armor', 'accessory'];
+  let betterEquipCount = 0;
+  for (const slot of slots) {
+    const curPower = equipped[slot]?.powerScore ?? 0;
+    if (inventory.some((item) => item.slot === slot && item.powerScore > curPower)) {
+      betterEquipCount += 1;
+    }
+  }
+
+  const canCraft = CRAFT_RECIPES.some((r) => gold >= r.goldCost && materials >= r.materialCost);
+
+  let topHint: { tab: NavTab; text: string; tone: 'equip' | 'craft' | 'skill' | 'stat' } | null =
+    null;
+  if (betterEquipCount > 0) {
+    topHint = { tab: 'items', text: `✨ 背包有 ${betterEquipCount} 件更強裝備！點此穿戴`, tone: 'equip' };
+  } else if (canCraft) {
+    topHint = { tab: 'craft', text: '⚒️ 素材齊全！可鍛造全新裝備', tone: 'craft' };
+  } else if (canUpgradeSkill) {
+    topHint = { tab: 'skills', text: '⚡ 金幣充足！可升級主動技能', tone: 'skill' };
+  } else if (canUpgradeStat) {
+    topHint = { tab: 'hero', text: '⬆️ 金幣充足！點此強化角色屬性', tone: 'stat' };
+  }
+
+  return { canUpgradeStat, betterEquipCount, canUpgradeSkill, canCraft, topHint };
+}
+
 export function TopBar() {
   const [debugOpen, setDebugOpen] = useState(false);
   const stage = useGameStore((s) => s.stage);
@@ -122,20 +173,41 @@ export function TopBar() {
 
   return (
     <header className="top-bar glass-panel-gold">
-      <div className="top-stats">
-        <span className="stage-pill">
-          {zoneName} #{stage}
-        </span>
-        <span className={`weather-pill weather-${weather}`} title="目前區域天氣">
-          <span>{weatherMeta.icon}</span>
-          <span>{weatherMeta.label}</span>
-        </span>
+      <div className="top-row-main">
+        <div className="top-zone-group">
+          <span className="stage-pill">
+            {zoneName} #{stage}
+          </span>
+          <span className={`weather-pill weather-${weather}`} title={`目前天氣：${weatherMeta.label}`}>
+            <span>{weatherMeta.icon}</span>
+            <span className="weather-label">{weatherMeta.label}</span>
+          </span>
+        </div>
+
+        <div className="top-actions top-actions-mobile">
+          <button className="hud-btn hud-btn-gold" onClick={cycleSpeed} title="切換戰鬥倍速">
+            {speed}x
+          </button>
+          <button className="hud-btn" onClick={toggleMute} title="音效開關">
+            {muted ? '🔇' : '🔊'}
+          </button>
+          <button
+            className="hud-btn"
+            onClick={() => setDebugOpen((v) => !v)}
+            title="預覽／除錯選單"
+          >
+            ⚙
+          </button>
+        </div>
+      </div>
+
+      <div className="top-row-resources">
         <span className="stat-chip">Lv.{heroLevel}</span>
         <span className="stat-chip">💰 {formatNum(gold)}</span>
         <span className="stat-chip">💎 {formatNum(materials)}</span>
       </div>
 
-      <div className="top-actions">
+      <div className="top-actions top-actions-desktop">
         <button className="hud-btn hud-btn-gold" onClick={cycleSpeed} title="切換戰鬥倍速">
           {speed}x
         </button>
@@ -219,9 +291,18 @@ export function EnemyHud() {
           {enemy.tier === 'mega_boss' && <span className="tier-badge mega">👑 終極大 BOSS</span>}
           <span className="enemy-name-text">{enemy.name}</span>
         </div>
-        <span className="enemy-hp-numbers">
-          {formatNum(enemy.hp)} / {formatNum(enemy.maxHp)}
-        </span>
+        <div className="enemy-header-right">
+          {enemy.tier === 'normal' && (
+            <div className="kill-pips kill-pips-mobile" aria-label={`討伐進度 ${killsInStage}/5`}>
+              {[0, 1, 2, 3, 4].map((idx) => (
+                <span key={idx} className={`pip ${idx < killsInStage ? 'filled' : ''}`} />
+              ))}
+            </div>
+          )}
+          <span className="enemy-hp-numbers">
+            {formatNum(enemy.hp)} / {formatNum(enemy.maxHp)}
+          </span>
+        </div>
       </div>
 
       <div className="bar-track">
@@ -231,7 +312,7 @@ export function EnemyHud() {
         />
       </div>
 
-      <div className="enemy-subrow">
+      <div className={`enemy-subrow ${enemy.tier === 'normal' ? 'enemy-subrow-normal' : ''}`}>
         {enemy.tier === 'normal' ? (
           <>
             <span style={{ color: '#94a3b8' }}>討伐進度</span>
@@ -276,7 +357,10 @@ export function EnemyHud() {
 }
 
 export function CompactBattleLog() {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(
+    () => (typeof window !== 'undefined' ? window.innerWidth < 640 : false)
+  );
+  const activeTab = useGameStore((s) => s.activeTab);
   const logs = useGameStore((s) => s.logs);
   const logFilter = useGameStore((s) => s.logFilter);
   const setLogFilter = useGameStore((s) => s.setLogFilter);
@@ -285,10 +369,18 @@ export function CompactBattleLog() {
     logFilter === 'all' ? logs : logs.filter((entry) => entry.category === logFilter);
 
   return (
-    <aside className="compact-log-dock glass-panel">
-      <div className="compact-log-header">
-        <span>📜 戰鬥紀錄</span>
-        <button className="hud-btn" onClick={() => setCollapsed((v) => !v)}>
+    <aside
+      className={`compact-log-dock glass-panel ${collapsed ? 'is-collapsed' : ''} ${activeTab ? 'drawer-open-hide-mobile' : ''}`}
+    >
+      <div className="compact-log-header" onClick={() => setCollapsed((v) => !v)}>
+        <span>📜 {collapsed ? '紀錄' : '戰鬥紀錄'}</span>
+        <button
+          className="hud-btn"
+          onClick={(e) => {
+            e.stopPropagation();
+            setCollapsed((v) => !v);
+          }}
+        >
           {collapsed ? '展開' : '收合'}
         </button>
       </div>
@@ -731,17 +823,37 @@ export function BottomDock() {
   const warCryRemaining = useGameStore((s) => s.warCryRemaining);
   const autoCastSkills = useGameStore((s) => s.autoCastSkills);
   const activeTab = useGameStore((s) => s.activeTab);
+  const combatPhase = useGameStore((s) => s.combatPhase);
   const castSkill = useGameStore((s) => s.castSkill);
   const toggleAutoCast = useGameStore((s) => s.toggleAutoCast);
   const setTab = useGameStore((s) => s.setTab);
+  const hints = useUpgradeHints();
 
   const stats = getHeroStats();
   const expNeeded = getExpToNextLevel(hero.level);
   const hpPct = Math.max(0, Math.min(100, (hero.hp / Math.max(1, stats.maxHp)) * 100));
   const expPct = Math.max(0, Math.min(100, (hero.exp / Math.max(1, expNeeded)) * 100));
 
+  const getTabBadge = (tabId: NavTab): { show: boolean; count?: number } => {
+    if (tabId === 'hero') return { show: hints.canUpgradeStat };
+    if (tabId === 'items') return { show: hints.betterEquipCount > 0, count: hints.betterEquipCount };
+    if (tabId === 'skills') return { show: hints.canUpgradeSkill };
+    if (tabId === 'craft') return { show: hints.canCraft };
+    return { show: false };
+  };
+
   return (
-    <footer className="bottom-dock glass-panel">
+    <>
+      {activeTab === null && combatPhase === 'fighting' && hints.topHint && (
+        <button
+          className={`upgrade-hint-pill tone-${hints.topHint.tone}`}
+          onClick={() => setTab(hints.topHint!.tab)}
+        >
+          {hints.topHint.text}
+        </button>
+      )}
+
+      <footer className="bottom-dock glass-panel">
       <div className="hero-skill-row">
         <div className="hero-bars">
           <div className="hero-bar-line">
@@ -801,17 +913,29 @@ export function BottomDock() {
       </div>
 
       <nav className="bottom-nav">
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            className={`nav-tab ${activeTab === tab.id ? 'active' : ''}`}
-            onClick={() => setTab(tab.id)}
-          >
-            {tab.label}
-          </button>
-        ))}
+        {TABS.map((tab) => {
+          const badge = getTabBadge(tab.id);
+          return (
+            <button
+              key={tab.id}
+              className={`nav-tab ${activeTab === tab.id ? 'active' : ''}`}
+              onClick={() => setTab(tab.id)}
+            >
+              <span>{tab.label}</span>
+              {badge.show && (
+                <span
+                  className={badge.count ? 'tab-alert-count' : 'tab-alert-dot'}
+                  aria-label="可強化或裝備提示"
+                >
+                  {badge.count ?? ''}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </nav>
     </footer>
+    </>
   );
 }
 
@@ -821,6 +945,7 @@ export function GameModals() {
   const showVictoryModal = useGameStore((s) => s.showVictoryModal);
   const dismissVictoryModal = useGameStore((s) => s.dismissVictoryModal);
   const combatPhase = useGameStore((s) => s.combatPhase);
+  const bossClearBanner = useGameStore((s) => s.bossClearBanner);
   const pendingStage = useGameStore((s) => s.pendingStage);
   const pendingBiomeName = useGameStore((s) => s.pendingBiomeName);
   const stage = useGameStore((s) => s.stage);
@@ -840,6 +965,30 @@ export function GameModals() {
 
   return (
     <>
+      {bossClearBanner && (
+        <div
+          key={bossClearBanner.id}
+          className={`boss-clear-overlay ${bossClearBanner.tier === 'mega_boss' ? 'mega' : 'major'}`}
+        >
+          <div className="boss-clear-ribbon">
+            <div className="boss-clear-sub">
+              {bossClearBanner.tier === 'mega_boss'
+                ? `BIOME CONQUERED • STAGE #${bossClearBanner.stage}`
+                : `STAGE #${bossClearBanner.stage} CLEARED`}
+            </div>
+            <div className="boss-clear-title">
+              {bossClearBanner.tier === 'mega_boss'
+                ? '👑 霸主討伐！區域通關！'
+                : '⚔️ BOSS 擊破！通關成功！'}
+            </div>
+            <div className="boss-clear-rewards">
+              擊敗【{bossClearBanner.bossName}】・💰 +{formatNum(bossClearBanner.goldGain)} ・ ✨ +
+              {formatNum(bossClearBanner.expGain)}
+            </div>
+          </div>
+        </div>
+      )}
+
       {combatPhase === 'biome_transition' && (
         <div className="biome-banner-overlay">
           <div className="biome-banner-card">

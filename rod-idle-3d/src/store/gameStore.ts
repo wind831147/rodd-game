@@ -23,6 +23,7 @@ import type {
   ActiveEnemy,
   BattleLogEntry,
   BiomeId,
+  BossClearBanner,
   CombatPhase,
   CombatVfxEvent,
   DefeatReason,
@@ -113,6 +114,7 @@ export interface GameState {
 
   defeatReason: DefeatReason | null;
   defeatEnemyName: string | null;
+  bossClearBanner: BossClearBanner | null;
 
   enemyTelegraphing: boolean;
   enemyNextIsSkill: boolean;
@@ -233,6 +235,7 @@ export const useGameStore = create<GameState>()(
 
       defeatReason: null,
       defeatEnemyName: null,
+      bossClearBanner: null,
 
       enemyTelegraphing: false,
       enemyNextIsSkill: false,
@@ -315,7 +318,13 @@ export const useGameStore = create<GameState>()(
           const nextTimer = Math.max(0, s.phaseTimer - clampedRaw);
           const progress = 1 - nextTimer / Math.max(0.01, s.phaseDuration);
           let vfxEvents = s.vfxEvents.filter((e) => now - e.createdAt < 1200);
-          const floatingDamages = s.floatingDamages.filter((d) => now - d.createdAt < 1000);
+          const floatingDamages = s.floatingDamages.filter(
+            (d) => now - d.createdAt < (d.isKillCallout ? 1350 : 1000)
+          );
+          const bossClearBanner =
+            s.bossClearBanner && now - s.bossClearBanner.createdAt < s.bossClearBanner.durationMs
+              ? s.bossClearBanner
+              : null;
 
           let portalFlashed = s.portalFlashed;
           let stage = s.stage;
@@ -353,6 +362,7 @@ export const useGameStore = create<GameState>()(
               pendingBiomeName: null,
               pendingWeather: null,
               enemyTelegraphing: false,
+              bossClearBanner,
               vfxEvents,
               floatingDamages,
             });
@@ -365,6 +375,7 @@ export const useGameStore = create<GameState>()(
               biome,
               zoneName,
               weather,
+              bossClearBanner,
               vfxEvents,
               floatingDamages,
             });
@@ -414,7 +425,13 @@ export const useGameStore = create<GameState>()(
         }
 
         let vfxEvents = s.vfxEvents.filter((e) => now - e.createdAt < 1100);
-        let floatingDamages = s.floatingDamages.filter((d) => now - d.createdAt < 1000);
+        let floatingDamages = s.floatingDamages.filter(
+          (d) => now - d.createdAt < (d.isKillCallout ? 1350 : 1000)
+        );
+        let bossClearBanner =
+          s.bossClearBanner && now - s.bossClearBanner.createdAt < s.bossClearBanner.durationMs
+            ? s.bossClearBanner
+            : null;
 
         let heroAttackAcc = s.heroAttackAcc + dt;
         let enemyAttackAcc = s.enemyAttackAcc + dt;
@@ -571,6 +588,32 @@ export const useGameStore = create<GameState>()(
           const matGain =
             enemy.tier === 'mega_boss' ? 12 : enemy.tier === 'major_boss' ? 4 : Math.random() < 0.35 ? 1 : 0;
 
+          if (enemy.tier === 'normal') {
+            floatingDamages = [
+              ...floatingDamages,
+              {
+                id: nextId(),
+                amount: goldGain,
+                isCrit: false,
+                isSkill: false,
+                isKillCallout: true,
+                label: '⚔️ 擊倒！',
+                createdAt: now,
+              },
+            ];
+          } else {
+            bossClearBanner = {
+              id: nextId(),
+              stage: s.stage,
+              bossName: enemy.name,
+              tier: enemy.tier,
+              goldGain,
+              expGain,
+              createdAt: now,
+              durationMs: enemy.tier === 'mega_boss' ? 2600 : 2100,
+            };
+          }
+
           let nextLevel = hero.level;
           let nextExp = hero.exp + expGain;
           let leveledUp = false;
@@ -674,6 +717,7 @@ export const useGameStore = create<GameState>()(
             bossTimer: nextBossTimer,
             clearedFinalBoss,
             showVictoryModal,
+            bossClearBanner,
             enemy: stageChanged ? enemy : nextEnemy,
             enemyAttackCount: 0,
             enemyNextIsSkill: false,
@@ -718,6 +762,7 @@ export const useGameStore = create<GameState>()(
           activeEnemySkillName,
           activeEnemySkillAt,
           hitStopRemaining,
+          bossClearBanner,
           skills,
           warCryRemaining,
           bossTimer,
