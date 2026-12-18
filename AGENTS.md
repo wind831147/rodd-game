@@ -7,10 +7,12 @@
 ## 1. 必讀文件清單（接手第一步）
 
 1. **[rod-idle-3d/docs/HANDOFF.md](rod-idle-3d/docs/HANDOFF.md)** — 目前最新版本架構地圖、核心玩法規則、驗證與部署方式。
-2. **[rod-idle-3d/docs/CHANGELOG.md](rod-idle-3d/docs/CHANGELOG.md)** — 歷次改版紀錄（V1 → V5+），避免重複踩坑或推翻既有決策。
-3. **[rod-idle-3d/docs/ART_BIBLE.md](rod-idle-3d/docs/ART_BIBLE.md)** — Low-Poly 3D 美術聖經（座標系、尺寸比例、三區色票與效能紅線）。
-4. **[rod-idle-3d/docs/GAME_SPEC.md](rod-idle-3d/docs/GAME_SPEC.md)** — 企劃與系統規格。
-5. **[.agents/skills/procedural-game-audio/SKILL.md](.agents/skills/procedural-game-audio/SKILL.md)** — 本專案專屬的 Web Audio 零素材音效合成 Skill（修改音效前必讀）。
+2. **[rod-idle-3d/docs/GLOSSARY.md](rod-idle-3d/docs/GLOSSARY.md)** — 專案專屬術語表與不可推翻的玩家體驗紅線（紅優綠劣、即時一鍵分解、普通暴擊免晃動等）。
+3. **[rod-idle-3d/docs/BALANCE.md](rod-idle-3d/docs/BALANCE.md)** — 核心數值公式、RO 節奏目標、150 關雙重模擬紅線與新技能比例原則。
+4. **[rod-idle-3d/docs/CHANGELOG.md](rod-idle-3d/docs/CHANGELOG.md)** — 歷次改版紀錄（V1 → V6+），避免重複踩坑或推翻既有決策。
+5. **[rod-idle-3d/docs/ART_BIBLE.md](rod-idle-3d/docs/ART_BIBLE.md)** — Low-Poly 3D 美術聖經（座標系、尺寸比例、三區色票、天氣地板與效能紅線）。
+6. **[rod-idle-3d/docs/GAME_SPEC.md](rod-idle-3d/docs/GAME_SPEC.md)** — 企劃與系統規格。
+7. **[.agents/skills/procedural-game-audio/SKILL.md](.agents/skills/procedural-game-audio/SKILL.md)** — 本專案專屬的 Web Audio 零素材音效合成 Skill（修改音效前必讀）。
 
 ---
 
@@ -56,7 +58,7 @@
 
 **每次完成功能設計、重大改版或架構重構後，必須完成以下 4 步才算交付結束：**
 
-1. **建置驗證**：執行 `npm --prefix rod-idle-3d run build` 確認 `tsc -b && vite build` 零錯誤通過。
+1. **建置與自動化驗證**：執行 `npm --prefix rod-idle-3d run build`（`tsc -b && vite build` 零錯誤）與 `npm --prefix rod-idle-3d run verify`（驗證 0 循環依賴、全 CSS 載入、單檔 `< 500 行`、核心功能與 150 關雙重回歸模擬）。
 2. **更新交接文件（必做）**：
    - 更新 **`rod-idle-3d/docs/HANDOFF.md`**（同步最新的模組清單、核心規則或新增系統）。
    - 在 **`rod-idle-3d/docs/CHANGELOG.md`** 最上方追加本次改版紀錄（包含：版本／日期、改動重點、涉及檔案、驗證結果與給下一位 AI 的注意事項）。

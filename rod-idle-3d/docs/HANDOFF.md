@@ -68,6 +68,9 @@ npm run dev
 # 型別檢查與正式打包（必跑）
 npm --prefix rod-idle-3d run build
 
+# 架構紅線（0 循環依賴、CSS 完整性、單檔行數）＋ 150 關雙重數值回歸（必跑）
+npm --prefix rod-idle-3d run verify
+
 # 推送至 main 分支即由 GitHub Actions 自動建置並部署至 GitHub Pages
 git add -A
 git commit -m "Feat/Fix: 簡述本次改版內容"
@@ -78,6 +81,9 @@ git push origin main
 
 ## 4. 給下一位 AI 的建議起點
 
+- **接手必讀補充**：
+  - [GLOSSARY.md](./GLOSSARY.md) — 專案專屬術語表與不可推翻的玩家體驗紅線（紅優綠劣、即時一鍵分解、普通暴擊免晃動、技能配置欄等）。
+  - [BALANCE.md](./BALANCE.md) — 核心數值公式、RO 節奏目標、150 關雙重模擬基準與新技能比例原則。
 - 修改任何功能前，先定位所屬 `src/modules/<domain>/`，只動該模組檔案，並保持單檔 `< 500 行`。
 - 若要新增第 2 位夥伴（雙人小隊），`party: HeroState[]` 已預留陣列結構，可從 `modules/hero/` 與 `modules/combat/combatSimulation.ts` 擴充。
-- 完成改版後，**務必同步更新本檔與 `rod-idle-3d/docs/CHANGELOG.md`**！
+- 完成改版後，**務必執行 `npm run build` 與 `npm run verify`，並同步更新本檔與 `rod-idle-3d/docs/CHANGELOG.md`**！

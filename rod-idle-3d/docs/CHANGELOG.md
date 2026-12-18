@@ -12,6 +12,18 @@
 
 ---
 
+## [v6.0.1] 2026-12-18 — 建立 AI 協作術語表（GLOSSARY）、數值平衡基準（BALANCE）與 `npm run verify` 自動化驗證
+- **改動重點**：
+  - 新增 `docs/GLOSSARY.md`：明文化專案專屬術語（UI 區塊、戰鬥狀態）與 7 項不可推翻的玩家體驗紅線（紅優綠劣、即時一鍵分解、普通暴擊免晃動、技能等級靠名稱右側、冷卻灰階留清晰字、右下角返回鈕、裝備頁更名）。
+  - 新增 `docs/BALANCE.md`：完整彙整 `1.04` 攻速、RO 四段經驗曲線、屬性強化與 `MAX` 上限、150 關雙重模擬紅線及新技能設計比例原則。
+  - 新增 `scripts/verify.mjs` 與 `npm run verify`：一鍵自動檢查 `0` 循環依賴、全 CSS 引入完整性、單檔 `< 500 行`、核心 Store 規則與 150 關雙重數值回歸模擬。
+  - 同步更新 `docs/HANDOFF.md`、`docs/ART_BIBLE.md`（修正普通暴擊不晃動與補上天氣連動地板規範）與 `AGENTS.md` 索引。
+- **影響模組**：`docs/`、`scripts/verify.mjs`、`package.json`、`AGENTS.md`
+- **驗證結果**：`npm run verify` 全數 PASS、`npm run build` 零錯誤 PASS。
+- **交接備註**：之後任何改版交付前請一併執行 `npm run verify` 與 `npm run build`。
+
+---
+
 ## [v6.0] 2026-12-18 — 封面主目錄、每 10 級漸進解鎖與 3 格拖曳技能、裝備雙欄紅優綠劣比較、戰鬥演出與天氣連動地板
 - **改動重點**：
   - **啟動封面與主目錄**：新增 `TitleScreenOverlay`，每次開啟暫停 3D 戰鬥並展示主選單，提供「繼續冒險／開始遊戲」與「重新開始遊戲（二次確認清除存檔）」。

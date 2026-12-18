@@ -1,0 +1,348 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const root = path.resolve('src');
+const LEGACY_LINE_WHITELIST = new Set(['modules/audio/worldUiSfx.ts']);
+
+let failed = false;
+function assert(cond, msg) {
+  if (!cond) {
+    console.error('FAIL:', msg);
+    failed = true;
+  } else {
+    console.log('PASS:', msg);
+  }
+}
+
+function walk(dir, extRe) {
+  const res = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) res.push(...walk(full, extRe));
+    else if (extRe.test(entry.name)) res.push(full);
+  }
+  return res;
+}
+
+// 1. Circular Dependency Check (non-type imports/exports)
+const tsFiles = walk(root, /\.(ts|tsx)$/);
+const graph = new Map();
+for (const file of tsFiles) {
+  const txt = fs.readFileSync(file, 'utf8');
+  const deps = [];
+  const re = /^\s*(?:import|export)\s+(?!type\b)(?:[\s\S]*?from\s+)?['"]([^'"]+)['"]/gm;
+  let m;
+  while ((m = re.exec(txt))) {
+    const spec = m[1];
+    if (!spec.startsWith('.')) continue;
+    const base = path.resolve(path.dirname(file), spec);
+    const cands = [
+      base + '.ts',
+      base + '.tsx',
+      path.join(base, 'index.ts'),
+      path.join(base, 'index.tsx'),
+    ];
+    const resolved = cands.find((c) => fs.existsSync(c));
+    if (resolved) deps.push(resolved);
+  }
+  graph.set(file, deps);
+}
+
+const visited = new Set();
+const onStack = new Set();
+const stack = [];
+const cycles = [];
+function dfs(u) {
+  visited.add(u);
+  onStack.add(u);
+  stack.push(u);
+  for (const v of graph.get(u) || []) {
+    if (!visited.has(v)) dfs(v);
+    else if (onStack.has(v)) {
+      const idx = stack.indexOf(v);
+      cycles.push(stack.slice(idx).concat(v).map((p) => path.relative(root, p).replace(/\\/g, '/')));
+    }
+  }
+  stack.pop();
+  onStack.delete(u);
+}
+for (const file of tsFiles) if (!visited.has(file)) dfs(file);
+assert(cycles.length === 0, `Zero circular dependencies (found ${cycles.length})`);
+for (const c of cycles) console.error('  CYCLE:', c.join(' -> '));
+
+// 2. CSS Import Completeness Check
+const cssFiles = walk(root, /\.css$/);
+const mainTsx = fs.readFileSync(path.join(root, 'main.tsx'), 'utf8');
+const missingCss = cssFiles
+  .map((f) => './' + path.relative(root, f).replace(/\\/g, '/'))
+  .filter((rel) => !mainTsx.includes(rel));
+assert(missingCss.length === 0, `All CSS files imported in main.tsx (missing: ${missingCss.length})`);
+if (missingCss.length > 0) console.error('  MISSING CSS:', missingCss);
+
+// 3. Single-File Line Count Audit (< 500 lines)
+const allSrc = [...tsFiles, ...cssFiles];
+const newOver500 = [];
+for (const file of allSrc) {
+  const rel = path.relative(root, file).replace(/\\/g, '/');
+  const lines = fs.readFileSync(file, 'utf8').split('\n').length;
+  if (lines > 500 && !LEGACY_LINE_WHITELIST.has(rel)) {
+    newOver500.push(`${rel} (${lines} lines)`);
+  }
+}
+assert(newOver500.length === 0, `No new files over 500 lines (violations: ${newOver500.length})`);
+if (newOver500.length > 0) console.error('  OVER 500:', newOver500);
+
+// 4. Runtime Store & 150-Stage Dual Balance Regression via Vite SSR Loader
+const storage = new Map();
+globalThis.window = {
+  addEventListener() {},
+  removeEventListener() {},
+  localStorage: {
+    getItem: (k) => storage.get(k) ?? null,
+    setItem: (k, v) => storage.set(k, String(v)),
+    removeItem: (k) => storage.delete(k),
+  },
+};
+globalThis.localStorage = globalThis.window.localStorage;
+globalThis.document = { addEventListener() {}, removeEventListener() {} };
+Object.defineProperty(globalThis, 'navigator', {
+  value: { userAgent: 'Mozilla/5.0' },
+  configurable: true,
+});
+globalThis.window.navigator = globalThis.navigator;
+
+const { createServer } = await import(
+  pathToFileURL(path.resolve('node_modules/vite/dist/node/index.js')).href
+);
+const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+
+try {
+  const { useGameStore } = await server.ssrLoadModule('/src/store/gameStore.ts');
+  const { computeHeroStats, getExpToNextLevel, getUpgradeCost, getUpgradeMaxLevel } =
+    await server.ssrLoadModule('/src/modules/hero/heroData.ts');
+  const { createEnemyForStage } = await server.ssrLoadModule('/src/modules/enemies/enemyData.ts');
+  const { computeHeroRegen, computeMitigatedDamage } = await server.ssrLoadModule(
+    '/src/modules/health/healthMath.ts',
+  );
+  const { SKILLS } = await server.ssrLoadModule('/src/modules/skills/skillsData.ts');
+  const { createEquipmentItem } = await server.ssrLoadModule(
+    '/src/modules/equipment/equipmentData.ts',
+  );
+
+  // Store & V6 invariant checks
+  const s0 = useGameStore.getState();
+  assert(s0.showTitleScreen === true, 'Title screen shown on startup');
+  assert(
+    Math.abs(s0.getHeroStats().aspd - 1.04) < 0.001,
+    `Base ASPD is 1.04 (got ${s0.getHeroStats().aspd})`,
+  );
+
+  const hpBefore = s0.enemy.hp;
+  for (let i = 0; i < 20; i++) useGameStore.getState().stepSimulation(0.05);
+  assert(useGameStore.getState().enemy.hp === hpBefore, 'Combat paused on title screen');
+
+  useGameStore.getState().startGameFromTitle();
+  assert(
+    useGameStore.getState().equippedSkillSlots.every((x) => x === null),
+    'Lv.1 starts with empty 3-slot skill bar',
+  );
+
+  useGameStore.setState({ lastShakeAt: 0 });
+  for (let i = 0; i < 35; i++) useGameStore.getState().stepSimulation(0.05);
+  assert(useGameStore.getState().lastShakeAt === 0, 'Normal attacks/crits do not shake camera');
+
+  useGameStore.setState((s) => ({
+    party: [{ ...s.party[0], level: 21 }],
+    equippedSkillSlots: ['heavy_cleave', 'whirlwind', 'war_cry'],
+    enemy: { ...createEnemyForStage(10, 0), hp: 999999, maxHp: 999999 },
+    combatPhase: 'fighting',
+    heroActionLockRemaining: 0,
+    floatingDamages: [],
+  }));
+  useGameStore.getState().castSkill('war_cry', true);
+  assert(
+    useGameStore.getState().heroActionLockRemaining >= 0.64,
+    'War Cry applies 0.65s hero action lock',
+  );
+  assert(
+    useGameStore.getState().floatingDamages.some((d) => d.isSkillCallout),
+    'Active skill spawns overhead hero callout',
+  );
+
+  useGameStore.setState({ heroActionLockRemaining: 0, pendingSkillHits: [] });
+  useGameStore.getState().castSkill('whirlwind', true);
+  assert(
+    useGameStore.getState().pendingSkillHits.length === 2,
+    'Whirlwind queues 2 delayed follow-up hits',
+  );
+
+  // 150-stage dual balance simulation
+  function runSim(activePlayer) {
+    let stage = 1;
+    let level = 1;
+    let exp = 0;
+    let gold = 0;
+    const upgrades = { atkLevel: 1, hpLevel: 1, defLevel: 1, critLevel: 1, aspdLevel: 1 };
+    const equipped = { weapon: null, armor: null, accessory: null };
+    const skills = {
+      heavy_cleave: { id: 'heavy_cleave', level: 1, cooldownRemaining: 0 },
+      whirlwind: { id: 'whirlwind', level: 1, cooldownRemaining: 0 },
+      war_cry: { id: 'war_cry', level: 1, cooldownRemaining: 0 },
+    };
+
+    let diedAt = null;
+    while (stage <= 150) {
+      if (activePlayer) {
+        const biome = stage <= 50 ? 'forest' : stage <= 100 ? 'desert' : 'icefield';
+        const rarity =
+          stage >= 90 ? 'legendary' : stage >= 40 ? 'epic' : stage >= 10 ? 'rare' : 'common';
+        for (const slot of ['weapon', 'armor', 'accessory']) {
+          const cand = createEquipmentItem(stage, biome, slot, rarity);
+          if (!equipped[slot] || cand.powerScore > equipped[slot].powerScore) {
+            equipped[slot] = cand;
+          }
+        }
+        let bought = true;
+        while (bought) {
+          bought = false;
+          const keys = ['atkLevel', 'hpLevel', 'defLevel', 'critLevel', 'aspdLevel'].sort(
+            (a, b) => upgrades[a] - upgrades[b],
+          );
+          for (const k of keys) {
+            if (upgrades[k] >= getUpgradeMaxLevel(k)) continue;
+            const c = getUpgradeCost(upgrades[k]);
+            if (gold >= c) {
+              gold -= c;
+              upgrades[k] += 1;
+              bought = true;
+              break;
+            }
+          }
+        }
+        const totalSp = Math.max(0, level - 1);
+        const spent =
+          skills.heavy_cleave.level - 1 + (skills.whirlwind.level - 1) + (skills.war_cry.level - 1);
+        let avail = totalSp - spent;
+        while (avail > 0) {
+          const unlocked = ['heavy_cleave', 'whirlwind', 'war_cry'].filter(
+            (id) => level >= SKILLS[id].unlockLevel,
+          );
+          if (unlocked.length === 0) break;
+          unlocked.sort((a, b) => skills[a].level - skills[b].level);
+          skills[unlocked[0]].level += 1;
+          avail -= 1;
+        }
+      }
+
+      const waves = stage % 10 === 0 ? 1 : 5;
+      for (let w = 0; w < waves; w++) {
+        const enemy = createEnemyForStage(stage, w);
+        const heroObj = {
+          id: 'hero_rod',
+          name: '羅德',
+          role: 'greatsword_warrior',
+          level,
+          exp,
+          hp: 1,
+          upgrades,
+        };
+        let heroHp = computeHeroStats(heroObj, equipped, false, skills.war_cry.level).maxHp;
+        let warCryRem = 0;
+        let lockRem = 0;
+        let hAcc = 0;
+        let eAcc = 0;
+        let eCnt = 0;
+        const cds = { heavy_cleave: 0, whirlwind: 0, war_cry: 0 };
+        const dt = 0.1;
+        let t = 0;
+
+        while (enemy.hp > 0 && heroHp > 0 && t < 240) {
+          t += dt;
+          warCryRem = Math.max(0, warCryRem - dt);
+          lockRem = Math.max(0, lockRem - dt);
+          cds.heavy_cleave = Math.max(0, cds.heavy_cleave - dt);
+          cds.whirlwind = Math.max(0, cds.whirlwind - dt);
+          cds.war_cry = Math.max(0, cds.war_cry - dt);
+
+          const st = computeHeroStats(heroObj, equipped, warCryRem > 0, skills.war_cry.level);
+          heroHp = computeHeroRegen(heroHp, st.maxHp, st.regen, dt);
+
+          if (lockRem <= 0) {
+            if (level >= SKILLS.war_cry.unlockLevel && cds.war_cry <= 0) {
+              cds.war_cry = SKILLS.war_cry.cooldown;
+              warCryRem = SKILLS.war_cry.buffDuration ?? 8;
+              lockRem = 0.65;
+            } else if (level >= SKILLS.heavy_cleave.unlockLevel && cds.heavy_cleave <= 0) {
+              cds.heavy_cleave = SKILLS.heavy_cleave.cooldown;
+              const mult =
+                SKILLS.heavy_cleave.baseMultiplier +
+                (skills.heavy_cleave.level - 1) * SKILLS.heavy_cleave.perLevelMultiplier;
+              const expCrit = 1 + Math.min(0.95, st.critRate + 0.15) * (st.critDmg - 1);
+              enemy.hp -= st.atk * mult * expCrit;
+            } else if (level >= SKILLS.whirlwind.unlockLevel && cds.whirlwind <= 0) {
+              cds.whirlwind = SKILLS.whirlwind.cooldown;
+              const mult =
+                SKILLS.whirlwind.baseMultiplier +
+                (skills.whirlwind.level - 1) * SKILLS.whirlwind.perLevelMultiplier;
+              const expCrit = 1 + Math.min(0.95, st.critRate + 0.15) * (st.critDmg - 1);
+              enemy.hp -= st.atk * mult * 3 * expCrit;
+            } else {
+              hAcc += dt;
+              const interval = 1 / st.aspd;
+              if (hAcc >= interval) {
+                hAcc -= interval;
+                const expCrit = 1 + st.critRate * (st.critDmg - 1);
+                enemy.hp -= st.atk * expCrit;
+              }
+            }
+          }
+
+          if (enemy.hp <= 0) break;
+
+          eAcc += dt;
+          if (eAcc >= enemy.attackInterval) {
+            eAcc -= enemy.attackInterval;
+            eCnt += 1;
+            const cadence = enemy.tier === 'normal' ? 3 : 2;
+            const mult = eCnt % cadence === 0 ? 1.55 : 1.0;
+            heroHp -= computeMitigatedDamage(enemy.atk * mult, st.def);
+          }
+        }
+
+        if (heroHp <= 0 || enemy.hp > 0) {
+          diedAt = stage;
+          break;
+        }
+        gold += enemy.goldReward;
+        exp += enemy.expReward;
+        while (exp >= getExpToNextLevel(level)) {
+          exp -= getExpToNextLevel(level);
+          level += 1;
+        }
+      }
+      if (diedAt !== null) break;
+      stage += 1;
+    }
+    return { cleared: diedAt === null, diedAt, finalStage: stage - 1, finalLevel: level };
+  }
+
+  const idleRes = runSim(false);
+  const activeRes = runSim(true);
+  assert(
+    !idleRes.cleared && idleRes.diedAt >= 5 && idleRes.diedAt <= 10,
+    `No-upgrade idle player dies at stage #${idleRes.diedAt} (Lv.${idleRes.finalLevel})`,
+  );
+  assert(
+    activeRes.cleared && activeRes.finalStage === 150,
+    `Active player clears all 150 stages smoothly (final Lv.${activeRes.finalLevel})`,
+  );
+} finally {
+  await server.close();
+}
+
+if (failed) {
+  console.error('\nVerification FAILED.');
+  process.exit(1);
+}
+console.log('\nALL VERIFICATION CHECKS PASSED!');
