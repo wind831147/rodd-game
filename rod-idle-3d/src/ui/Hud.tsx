@@ -716,6 +716,7 @@ function ItemsTabDrawer() {
 
   const [category, setCategory] = useState<'all' | EquipSlot>('all');
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
+  const [inspectedEquippedSlot, setInspectedEquippedSlot] = useState<EquipSlot | null>(null);
   const [dismantleModalOpen, setDismantleModalOpen] = useState(false);
   const [selectedRarities, setSelectedRarities] = useState<Record<Rarity, boolean>>({
     ...DEFAULT_DISMANTLE_RARITIES,
@@ -792,6 +793,7 @@ function ItemsTabDrawer() {
   const selectedPowerDiff = selectedItem
     ? selectedItem.powerScore - (selectedEquipped?.powerScore ?? 0)
     : 0;
+  const inspectedEquippedItem = inspectedEquippedSlot ? equipped[inspectedEquippedSlot] : null;
 
   return (
     <>
@@ -830,8 +832,14 @@ function ItemsTabDrawer() {
                       ? `0 0 10px ${color}24`
                       : undefined,
                 }}
-                onClick={() => setCategory((prev) => (prev === slot ? 'all' : slot))}
-                title={`篩選${SLOT_LABELS[slot]}`}
+                onClick={() => {
+                  if (item) {
+                    setInspectedEquippedSlot(slot);
+                  } else {
+                    setCategory((prev) => (prev === slot ? 'all' : slot));
+                  }
+                }}
+                title={item ? `點擊查看【${item.name}】詳細資訊` : `篩選${SLOT_LABELS[slot]}`}
               >
                 <div className="equip-equipped-head">
                   <span className="equip-slot-label">{SLOT_LABELS[slot]}</span>
@@ -1000,10 +1008,126 @@ function ItemsTabDrawer() {
           </>
         ) : (
           <div className="equip-compare-placeholder">
-            👆 點選右側背包格查看屬性、戰力差並進行裝備或分解
+            👆 點選左側已裝備圖示查看詳情，或點選右側背包格比較與裝備
           </div>
         )}
       </div>
+
+      {inspectedEquippedItem &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="modal-backdrop equip-detail-backdrop"
+            onClick={() => setInspectedEquippedSlot(null)}
+          >
+            <div
+              className="modal-card glass-panel-gold equip-detail-card"
+              style={{
+                borderColor: RARITY_META[inspectedEquippedItem.rarity].color,
+                boxShadow: `0 18px 46px rgba(0,0,0,0.72), 0 0 28px ${RARITY_META[inspectedEquippedItem.rarity].color}44`,
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="equip-detail-head">
+                <div
+                  className="equip-icon-frame equip-detail-icon"
+                  style={{
+                    borderColor: RARITY_META[inspectedEquippedItem.rarity].color,
+                    boxShadow: `0 0 18px ${RARITY_META[inspectedEquippedItem.rarity].color}77, inset 0 0 8px ${RARITY_META[inspectedEquippedItem.rarity].color}33`,
+                  }}
+                >
+                  <img
+                    className="equip-icon-img"
+                    src={
+                      inspectedEquippedItem.icon ||
+                      getEquipmentIcon(inspectedEquippedItem.biome, inspectedEquippedItem.slot)
+                    }
+                    alt={inspectedEquippedItem.name}
+                  />
+                </div>
+                <div className="equip-detail-title-wrap">
+                  <div className="equip-detail-badges">
+                    <span className="equip-detail-tag equipped-tag">已裝備</span>
+                    <span
+                      className="equip-detail-tag"
+                      style={{
+                        color: RARITY_META[inspectedEquippedItem.rarity].color,
+                        borderColor: `${RARITY_META[inspectedEquippedItem.rarity].color}66`,
+                      }}
+                    >
+                      {RARITY_META[inspectedEquippedItem.rarity].label}
+                    </span>
+                    <span className="equip-detail-tag">
+                      {SLOT_LABELS[inspectedEquippedItem.slot]}
+                    </span>
+                  </div>
+                  <div
+                    className="equip-detail-name"
+                    style={{ color: RARITY_META[inspectedEquippedItem.rarity].color }}
+                  >
+                    {inspectedEquippedItem.name}
+                  </div>
+                  <div className="equip-detail-meta">
+                    {BIOMES[inspectedEquippedItem.biome].name}・取得關卡 #{inspectedEquippedItem.stageFound}
+                  </div>
+                </div>
+              </div>
+
+              <div className="equip-detail-power-box">
+                <span>裝備總戰力</span>
+                <strong>⚔️ {formatNum(inspectedEquippedItem.powerScore)}</strong>
+              </div>
+
+              <div className="equip-detail-stats-grid">
+                {inspectedEquippedItem.atkBonus > 0 && (
+                  <div className="equip-detail-stat-row">
+                    <span>攻擊力 ATK</span>
+                    <strong>+{formatNum(inspectedEquippedItem.atkBonus)}</strong>
+                  </div>
+                )}
+                {inspectedEquippedItem.hpBonus > 0 && (
+                  <div className="equip-detail-stat-row">
+                    <span>最大生命 HP</span>
+                    <strong>+{formatNum(inspectedEquippedItem.hpBonus)}</strong>
+                  </div>
+                )}
+                {inspectedEquippedItem.defBonus > 0 && (
+                  <div className="equip-detail-stat-row">
+                    <span>防禦力 DEF</span>
+                    <strong>+{formatNum(inspectedEquippedItem.defBonus)}</strong>
+                  </div>
+                )}
+                {inspectedEquippedItem.critBonus > 0 && (
+                  <div className="equip-detail-stat-row">
+                    <span>暴擊率 CRIT</span>
+                    <strong>+{Math.round(inspectedEquippedItem.critBonus * 100)}%</strong>
+                  </div>
+                )}
+              </div>
+
+              <div className="equip-detail-actions">
+                <button
+                  type="button"
+                  className="hud-btn hud-btn-gold"
+                  onClick={() => {
+                    setCategory(inspectedEquippedItem.slot);
+                    setInspectedEquippedSlot(null);
+                  }}
+                >
+                  🔍 篩選同部位背包
+                </button>
+                <button
+                  type="button"
+                  className="hud-btn"
+                  onClick={() => setInspectedEquippedSlot(null)}
+                >
+                  關閉
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {dismantleModalOpen &&
         typeof document !== 'undefined' &&
