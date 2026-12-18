@@ -19,10 +19,10 @@ import {
 import { HomeSavePanel } from '../../modules/save';
 import { HeroVitalBars } from '../../modules/health';
 
-const TABS: { id: NavTab; label: string }[] = [
+const TABS: { id: NavTab; label: string; drawerTitle?: string }[] = [
   { id: 'hero', label: '角色' },
   { id: 'items', label: '裝備' },
-  { id: 'home', label: '主頁' },
+  { id: 'home', label: '紀錄', drawerTitle: '💾 存檔與紀錄' },
   { id: 'skills', label: '技能' },
   { id: 'craft', label: '製作' },
 ];
@@ -108,13 +108,13 @@ export function TabDrawer() {
   const stage = useGameStore((s) => s.stage);
   const retreatToSafeFarm = useGameStore((s) => s.retreatToSafeFarm);
   const retryCurrentStage = useGameStore((s) => s.retryCurrentStage);
-  const availableSkillPoints = useGameStore((s) => s.getAvailableSkillPoints());
   const spentSkillPoints = useGameStore((s) => s.getTotalSpentSkillPoints());
   const resetSkills = useGameStore((s) => s.resetSkills);
 
   if (!activeTab) return null;
 
-  const title = TABS.find((t) => t.id === activeTab)?.label ?? '';
+  const tabMeta = TABS.find((t) => t.id === activeTab);
+  const title = tabMeta?.drawerTitle ?? tabMeta?.label ?? '';
 
   return (
     <section className="drawer-panel glass-panel-gold">
@@ -123,9 +123,6 @@ export function TabDrawer() {
           <span className="drawer-title">{title}</span>
           {activeTab === 'skills' ? (
             <div className="drawer-skill-tools">
-              <span className={`drawer-sp-badge ${availableSkillPoints > 0 ? 'has-points' : ''}`}>
-                剩餘點數：{availableSkillPoints}
-              </span>
               <button
                 type="button"
                 className="hud-btn drawer-reset-sp-btn"
@@ -141,8 +138,13 @@ export function TabDrawer() {
             </span>
           )}
         </div>
-        <button className="hud-btn drawer-close-btn" onClick={() => setTab(null)}>
-          ✕ 關閉
+        <button
+          type="button"
+          className="hud-btn drawer-close-btn drawer-header-home-btn"
+          onClick={() => setTab(null)}
+          title="返回主戰鬥畫面"
+        >
+          🏠 返回主畫面
         </button>
       </div>
 
@@ -179,22 +181,12 @@ export function TabDrawer() {
         {activeTab === 'craft' && <CraftingPanel />}
         {activeTab === 'home' && <HomeSavePanel />}
       </div>
-
-      <button
-        type="button"
-        className="drawer-return-home-btn"
-        onClick={() => setTab(null)}
-        title="返回主戰鬥畫面"
-      >
-        🏠 返回主畫面
-      </button>
     </section>
   );
 }
 
 export function BottomDock() {
   const activeTab = useGameStore((s) => s.activeTab);
-  const combatPhase = useGameStore((s) => s.combatPhase);
   const setTab = useGameStore((s) => s.setTab);
   const hints = useUpgradeHints();
 
@@ -209,49 +201,35 @@ export function BottomDock() {
   };
 
   return (
-    <>
-      {activeTab === null &&
-        combatPhase !== 'defeated' &&
-        combatPhase !== 'walking' &&
-        combatPhase !== 'biome_transition' &&
-        hints.topHint && (
-          <button
-            className={`upgrade-hint-pill tone-${hints.topHint.tone}`}
-            onClick={() => setTab(hints.topHint!.tab)}
-          >
-            {hints.topHint.text}
-          </button>
-        )}
+    <footer className="bottom-dock glass-panel">
+      <div className="hero-skill-row">
+        <HeroVitalBars />
+        <SkillActionBar />
+      </div>
 
-      <footer className="bottom-dock glass-panel">
-        <div className="hero-skill-row">
-          <HeroVitalBars />
-          <SkillActionBar />
-        </div>
-
-        <nav className="bottom-nav">
-          {TABS.map((tab) => {
-            const badge = getTabBadge(tab.id);
-            return (
-              <button
-                key={tab.id}
-                className={`nav-tab ${activeTab === tab.id ? 'active' : ''}`}
-                onClick={() => setTab(tab.id)}
-              >
-                <span>{tab.label}</span>
-                {badge.show && (
-                  <span
-                    className={badge.count ? 'tab-alert-count' : 'tab-alert-dot'}
-                    aria-label="可強化或裝備提示"
-                  >
-                    {badge.count ?? ''}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-      </footer>
-    </>
+      <nav className="bottom-nav">
+        {TABS.map((tab) => {
+          const badge = getTabBadge(tab.id);
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              className={`nav-tab ${activeTab === tab.id ? 'active' : ''}`}
+              onClick={() => setTab(tab.id)}
+            >
+              <span>{tab.label}</span>
+              {badge.show && (
+                <span
+                  className={badge.count ? 'tab-alert-count' : 'tab-alert-dot'}
+                  aria-label="可強化或裝備提示"
+                >
+                  {badge.count ?? ''}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+    </footer>
   );
 }

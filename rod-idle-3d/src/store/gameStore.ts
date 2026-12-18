@@ -24,6 +24,7 @@ export const useGameStore = create<GameState>()(
       name: 'rod-idle-3d-save-v2',
       partialize: (s) => ({
         stage: s.stage,
+        killsInStage: s.killsInStage,
         maxStageReached: s.maxStageReached,
         party: s.party,
         equipped: s.equipped,

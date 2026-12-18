@@ -12,6 +12,20 @@
 
 ---
 
+## [v7.3] 2026-12-18 — 試玩回饋全方位體驗優化（技能 +1/+5 長按、分解保護、過門換天氣、火山焦木與 3D/HUD 可讀性）
+- **改動重點**：
+  - **技能頁重構與長按連升**：移除「最多 3 招」與「槽位 1/2/3」贅字；升級鈕改為橫排雙格 `升級 +1` / `升級 +5` 並新增 `upgradeSkillBulk` 與穩重長按連升（400ms 首發 / 240ms 連點，`touch-action: none`）；剩餘技能點移至面板左下角顯示。
+  - **一鍵分解高戰力保護**：`dismantleByRarities` 與離線自動分解皆嚴格保護「比目前身上同部位更強（或該部位尚未穿戴）」之裝備，即使該品質被勾選篩選也不會被分解。
+  - **過傳送門才轉變天氣＋火山焦木火焰樹**：修正 `combatSimulation.ts` 同生態區過關提早換天氣問題，確保通過傳送門閃光後才切換天氣；`ForestProps` 於火山天氣下自動轉為焦黑炭化樹幹＋脈動火焰樹冠並隱藏野花。
+  - **HUD 導覽防遮擋與製作回饋**：`主頁` 分頁更名 `紀錄`（標題 `💾 存檔與紀錄`）；`🏠 返回主畫面` 移至標題列右上角不再覆蓋內容；移除常駐下方中央升級橫幅改純紅點／數字徽章；開啟分頁／彈窗時自動隱藏 3D 傷害浮字；製作頁新增 3 秒成功橫幅（附「⚡ 立即穿戴」）並預載 9 張裝備圖示消除空白框。
+  - **3D 戰鬥與天氣可讀性**：重劈斬刀光縮小半透明聚焦怪物身前、怪物受擊改短促輕微暖白高亮（`130ms / 0.42`）不洗白輪廓、傷害浮字收斂錨定頭頂、拉高雷雨亮度與柔化晴天太陽。
+  - **離線 45% 效率與進度一致**：離線效率調降為線上 45%（維持 24h 上限）、`gameStore.ts` 持久化 `killsInStage` 不再重置 `2/5` 進度、領取後回滿血；同步將 3D 可讀性紅線寫入 `ART_BIBLE.md`。
+- **影響模組**：`src/shared/{types.ts,ui/AppShellHud.tsx,styles/shell.css}`、`src/store/gameStore.ts`、`src/modules/skills/{SkillsPanel.tsx,skillsSlice.ts,skills.css,HeroSkillVfx.tsx}`、`src/modules/equipment/equipmentSlice.ts`、`src/modules/crafting/{CraftingPanel.tsx,craftingSlice.ts,crafting.css}`、`src/modules/health/FloatingDamageNumbers.tsx`、`src/modules/combat/combatSimulation.ts`、`src/modules/world/{FloatingIsland.tsx,BiomeProps3D.tsx,SunnyRainWeather3D.tsx}`、`src/modules/enemies/EnemyModel.tsx`、`src/modules/save/{saveData.ts,saveSlice.ts,SaveAndModals.tsx}`、`scripts/verify.mjs`、`docs/{ART_BIBLE,HANDOFF,CHANGELOG}.md`
+- **驗證結果**：`npm --prefix rod-idle-3d run build`（PASS，零 TS 錯誤）、`npm --prefix rod-idle-3d run verify`（PASS，含 V7.3 技能連升、分解保護、過門天氣斷言與 150 關雙重回歸全數通過，並修復腳本結束後自動退出）。
+- **交接備註**：`ART_BIBLE.md` 第 4 節已新增刀光不遮人、受擊不洗白、過門換天氣與火山焦木長期紅線；未來調整 VFX 或天氣光線前請先對照。
+
+---
+
 ## [v7.2] 2026-12-18 — 離線與背景放置體驗大升級（純前端 24h 累計、切背景補算、自動分解掉寶與掛機效率卡）
 - **改動重點**：
   - **全情境離線／背景補算（上限 24 小時）**：新增 `useOfflineLifecycle.ts` 掛載於 `App.tsx`，監聽 `visibilitychange` 與 `pagehide`；不論關閉瀏覽器重開、切換分頁或手機鎖屏返回，只要離開 ≥ 60 秒即觸發結算，最高累計 **24 小時（86,400 秒）**。

@@ -169,7 +169,7 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
     const updatedStats = computeHeroStats(updatedHeroBase, s.equipped, s.warCryRemaining > 0, s.skills.war_cry.level);
     const updatedHero = {
       ...updatedHeroBase,
-      hp: leveledUp ? updatedStats.maxHp : Math.min(updatedStats.maxHp, hero.hp),
+      hp: updatedStats.maxHp,
     };
 
     const totalGold = summary.goldEarned + summary.dismantleGold;
@@ -300,7 +300,8 @@ export function rehydrateGameState(state: GameState | undefined): void {
   state.biome = biome.id;
   state.zoneName = biome.name;
   state.weather = getWeatherForStage(state.stage);
-  state.enemy = createEnemyForStage(state.stage, 0);
+  state.killsInStage = Math.max(0, Math.min(4, Math.floor(state.killsInStage ?? 0)));
+  state.enemy = createEnemyForStage(state.stage, state.killsInStage);
   state.bossTimer = 0;
   state.combatPhase = 'fighting';
   state.pendingEnemy = null;

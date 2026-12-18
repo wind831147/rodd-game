@@ -30,16 +30,16 @@ export const SKY_MATRIX: Record<WeatherType, Record<BiomeId, SkyConfig>> = {
   },
   rain: {
     forest: {
-      bg: '#384e68', fog: '#516c88', dirColor: '#cbd5e1', dirIntensity: 1.05,
-      hemiSky: '#94a3b8', hemiGround: '#1e3a2f', hemiIntensity: 0.85,
+      bg: '#4b6582', fog: '#6886a6', dirColor: '#e2e8f0', dirIntensity: 1.48,
+      hemiSky: '#cbd5e1', hemiGround: '#2e5244', hemiIntensity: 1.18,
     },
     desert: {
-      bg: '#4d5568', fog: '#687387', dirColor: '#e2e8f0', dirIntensity: 1.08,
-      hemiSky: '#94a3b8', hemiGround: '#451a03', hemiIntensity: 0.85,
+      bg: '#616b80', fog: '#7e8aa1', dirColor: '#f1f5f9', dirIntensity: 1.5,
+      hemiSky: '#cbd5e1', hemiGround: '#6b3410', hemiIntensity: 1.16,
     },
     icefield: {
-      bg: '#2f4966', fog: '#496889', dirColor: '#bae6fd', dirIntensity: 1.02,
-      hemiSky: '#7dd3fc', hemiGround: '#1e293b', hemiIntensity: 0.88,
+      bg: '#426082', fog: '#6284a8', dirColor: '#e0f2fe', dirIntensity: 1.46,
+      hemiSky: '#bae6fd', hemiGround: '#334155', hemiIntensity: 1.2,
     },
   },
   blizzard: {
@@ -101,30 +101,24 @@ const SUN_MOTE_SEEDS: SunMoteSeed[] = Array.from({ length: SUN_MOTE_COUNT }, (_,
   scale: 0.045 + seededUnit(i * 9 + 6) * 0.04,
 }));
 
-const INNER_RAY_ANGLES = Array.from({ length: 8 }, (_, i) => (i / 8) * Math.PI * 2);
-const OUTER_RAY_ANGLES = Array.from({ length: 12 }, (_, i) => (i / 12) * Math.PI * 2);
-
 export function SunnyWeather({ biome }: { biome: BiomeId }) {
   const sunCoreRef = useRef<THREE.Mesh>(null);
-  const innerRingRef = useRef<THREE.Group>(null);
-  const outerRingRef = useRef<THREE.Group>(null);
+  const haloRingRef = useRef<THREE.Mesh>(null);
   const motesRef = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
   const sunCoreColor = biome === 'desert' ? '#fef08a' : biome === 'icefield' ? '#fffbeb' : '#fde047';
-  const sunRingColor = biome === 'desert' ? '#fb923c' : biome === 'icefield' ? '#fde68a' : '#facc15';
+  const sunRingColor = biome === 'desert' ? '#fdba74' : biome === 'icefield' ? '#fef3c7' : '#fde68a';
 
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
     if (sunCoreRef.current) {
-      sunCoreRef.current.rotation.y += delta * 0.35;
-      sunCoreRef.current.rotation.x += delta * 0.2;
-      sunCoreRef.current.scale.setScalar(1 + Math.sin(t * 2.4) * 0.045);
+      sunCoreRef.current.rotation.y += delta * 0.25;
+      sunCoreRef.current.scale.setScalar(1 + Math.sin(t * 2.0) * 0.03);
     }
-    if (innerRingRef.current) innerRingRef.current.rotation.z += delta * 0.48;
-    if (outerRingRef.current) {
-      outerRingRef.current.rotation.z -= delta * 0.28;
-      outerRingRef.current.scale.setScalar(1 + Math.cos(t * 1.9) * 0.04);
+    if (haloRingRef.current) {
+      haloRingRef.current.rotation.z += delta * 0.22;
+      haloRingRef.current.scale.setScalar(1 + Math.cos(t * 1.6) * 0.04);
     }
 
     const motes = motesRef.current;
@@ -147,61 +141,31 @@ export function SunnyWeather({ biome }: { biome: BiomeId }) {
 
   return (
     <group>
-      {/* Large glowing Low-Poly 3D Sun positioned in upper-right distant sky, angled toward camera */}
-      <group position={[15.8, 4.3, -22]} rotation={[0.06, -0.56, 0]}>
+      {/* Subtle, soft distant Low-Poly Sun in upper-right sky without intrusive spiky cones */}
+      <group position={[16.8, 6.2, -25]} rotation={[0.06, -0.52, 0]}>
         <mesh ref={sunCoreRef}>
-          <icosahedronGeometry args={[1.95, 0]} />
+          <icosahedronGeometry args={[1.1, 1]} />
           <meshStandardMaterial
-            color={sunCoreColor} emissive="#facc15" emissiveIntensity={1.95} flatShading fog={false}
+            color={sunCoreColor}
+            emissive="#fde047"
+            emissiveIntensity={1.25}
+            roughness={0.4}
+            fog={false}
           />
         </mesh>
-
-        {/* Inner rotating faceted golden sunbeam ring */}
-        <group ref={innerRingRef}>
-          <mesh>
-            <torusGeometry args={[2.68, 0.14, 5, 16]} />
-            <meshStandardMaterial
-              color={sunRingColor} emissive="#f59e0b" emissiveIntensity={1.65}
-              flatShading transparent opacity={0.92} fog={false}
-            />
-          </mesh>
-          {INNER_RAY_ANGLES.map((angle, idx) => (
-            <mesh
-              key={idx}
-              position={[Math.cos(angle) * 3.18, Math.sin(angle) * 3.18, 0]}
-              rotation={[0, 0, angle - Math.PI / 2]}
-            >
-              <coneGeometry args={[0.34, 1.05, 4]} />
-              <meshStandardMaterial
-                color="#fef08a" emissive="#f59e0b" emissiveIntensity={1.7} flatShading fog={false}
-              />
-            </mesh>
-          ))}
-        </group>
-
-        {/* Outer counter-rotating sunbeam corona ring */}
-        <group ref={outerRingRef}>
-          <mesh>
-            <torusGeometry args={[3.72, 0.09, 5, 20]} />
-            <meshStandardMaterial
-              color="#fef9c3" emissive="#fbbf24" emissiveIntensity={1.45}
-              flatShading transparent opacity={0.72} fog={false}
-            />
-          </mesh>
-          {OUTER_RAY_ANGLES.map((angle, idx) => (
-            <mesh
-              key={idx}
-              position={[Math.cos(angle) * 4.28, Math.sin(angle) * 4.28, 0]}
-              rotation={[0, 0, angle - Math.PI / 2]}
-            >
-              <coneGeometry args={[0.2, 0.78, 4]} />
-              <meshStandardMaterial
-                color="#fde047" emissive="#f59e0b" emissiveIntensity={1.5}
-                flatShading transparent opacity={0.8} fog={false}
-              />
-            </mesh>
-          ))}
-        </group>
+        <mesh ref={haloRingRef}>
+          <ringGeometry args={[1.28, 1.82, 24]} />
+          <meshStandardMaterial
+            color={sunRingColor}
+            emissive="#fbbf24"
+            emissiveIntensity={0.95}
+            transparent
+            opacity={0.34}
+            side={THREE.DoubleSide}
+            depthWrite={false}
+            fog={false}
+          />
+        </mesh>
       </group>
 
       {/* Warm drifting sunlit dust motes */}

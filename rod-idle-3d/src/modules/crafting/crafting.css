@@ -85,3 +85,50 @@
   border-radius: 4px;
   padding: 0 5px;
 }
+
+.craft-panel-root {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.craft-toast-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(30, 41, 59, 0.92));
+  border: 1.5px solid #fbbf24;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+  color: #f8fafc;
+}
+
+.craft-toast-text {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.craft-toast-power {
+  color: #bae6fd;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.craft-toast-equip-btn {
+  padding: 4px 9px;
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+
+.craft-icon-placeholder {
+  background: radial-gradient(circle at 35% 30%, rgba(51, 65, 85, 0.9), rgba(15, 23, 42, 0.96));
+}

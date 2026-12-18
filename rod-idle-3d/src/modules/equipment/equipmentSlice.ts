@@ -126,7 +126,9 @@ export const createEquipmentSlice: GameSlice<EquipmentSlice> = (set, get) => ({
     const kept: EquipmentItem[] = [];
 
     for (const item of s.inventory) {
-      if (raritySet.has(item.rarity)) {
+      const cur = s.equipped[item.slot];
+      const isBetterThanEquipped = !cur || item.powerScore > cur.powerScore;
+      if (raritySet.has(item.rarity) && !isBetterThanEquipped) {
         const meta = RARITY_META[item.rarity];
         count += 1;
         goldGain += meta.dismantleGold * Math.max(1, Math.floor(item.stageFound / 5));

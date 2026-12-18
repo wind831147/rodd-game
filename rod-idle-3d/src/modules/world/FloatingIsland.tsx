@@ -244,7 +244,7 @@ export function FloatingIsland({
 
         {/* Biome-specific outer-ring props (radius 4.9 ~ 6.6) */}
         <group ref={propsGroupRef}>
-          {biome === 'forest' && <ForestProps />}
+          {biome === 'forest' && <ForestProps weather={weather} />}
           {biome === 'desert' && <DesertProps />}
           {biome === 'icefield' && <IcefieldProps />}
         </group>

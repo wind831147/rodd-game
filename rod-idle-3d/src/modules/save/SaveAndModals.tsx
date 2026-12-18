@@ -137,6 +137,8 @@ export function OfflineAndVictoryModals() {
             <div className="offline-subtitle">
               離線時間：{formatDuration(offlineSummary.elapsedSeconds)}
               {hitCap ? '（已達 24 小時上限）' : ''} · 第 {offlineSummary.farmStage} 關安全農怪
+              <br />
+              保留原關卡進度・領取後生命回滿
             </div>
             <div className="modal-stats">
               <div className="stat-card">

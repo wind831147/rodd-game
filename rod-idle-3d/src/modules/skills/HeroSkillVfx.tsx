@@ -57,35 +57,35 @@ export function SlashArcVfx({ event }: { event: CombatVfxEvent }) {
 
     const easeOut = 1 - (1 - t) * (1 - t);
     if (arcGroupRef.current) {
-      const scale = (isHeavy ? 1.28 : 0.92) + easeOut * (isHeavy ? 1.18 : 0.62);
+      const scale = (isHeavy ? 0.96 : 0.85) + easeOut * (isHeavy ? 0.58 : 0.45);
       arcGroupRef.current.scale.setScalar(scale);
-      arcGroupRef.current.rotation.y = -1.2 + easeOut * (isHeavy ? 2.55 : 2.35);
-      arcGroupRef.current.position.z = 0.35 - easeOut * (isHeavy ? 0.85 : 0.7);
+      arcGroupRef.current.rotation.y = -1.1 + easeOut * (isHeavy ? 2.35 : 2.2);
+      arcGroupRef.current.position.z = 0.22 - easeOut * (isHeavy ? 0.52 : 0.5);
     }
 
     const arcOpacity = t < 0.18 ? t / 0.18 : 1 - (t - 0.18) / 0.82;
-    if (outerMatRef.current) outerMatRef.current.opacity = arcOpacity * 0.98;
-    if (innerMatRef.current) innerMatRef.current.opacity = arcOpacity * 0.95;
+    if (outerMatRef.current) outerMatRef.current.opacity = arcOpacity * (isHeavy ? 0.58 : 0.72);
+    if (innerMatRef.current) innerMatRef.current.opacity = arcOpacity * (isHeavy ? 0.72 : 0.78);
 
-    // Heavy Cleave wide fiery ground shockwave ring
+    // Heavy Cleave fiery ground shockwave ring focused under enemy
     if (isHeavy && shockGroupRef.current) {
-      const shockScale = 0.55 + easeOut * 3.05;
+      const shockScale = 0.5 + easeOut * 1.95;
       shockGroupRef.current.scale.set(shockScale, 1, shockScale);
       shockGroupRef.current.rotation.y += Math.min(delta, 0.05) * 3.2;
-      const shockOpacity = (1 - t) * 0.95;
+      const shockOpacity = (1 - t) * 0.72;
       if (shockOuterMatRef.current) shockOuterMatRef.current.opacity = shockOpacity;
-      if (shockInnerMatRef.current) shockInnerMatRef.current.opacity = shockOpacity * 0.9;
+      if (shockInnerMatRef.current) shockInnerMatRef.current.opacity = shockOpacity * 0.82;
     }
 
-    // Bright white-gold impact flash sphere pops fast then vanishes
+    // Crisp impact flash sphere (compact so it never obscures hero or enemy)
     if (flashRef.current && flashMatRef.current) {
-      const flashT = Math.min(1, t / 0.45);
+      const flashT = Math.min(1, t / 0.4);
       const flashScale =
-        (isHeavy ? 1.05 : isCrit ? 0.62 : 0.46) *
+        (isHeavy ? 0.56 : isCrit ? 0.42 : 0.34) *
         (1 - flashT * 0.82) *
-        (0.42 + Math.sin(flashT * Math.PI) * 0.95);
+        (0.4 + Math.sin(flashT * Math.PI) * 0.85);
       flashRef.current.scale.setScalar(Math.max(0.001, flashScale));
-      flashMatRef.current.opacity = (1 - flashT) * 0.98;
+      flashMatRef.current.opacity = (1 - flashT) * 0.72;
     }
 
     // Fast, wide low-poly spark shards
@@ -114,52 +114,52 @@ export function SlashArcVfx({ event }: { event: CombatVfxEvent }) {
   const innerColor = isHeavy ? '#fffbeb' : isCrit ? '#fef08a' : '#7dd3fc';
 
   return (
-    <group ref={rootRef} position={[0, 1.15, -1.35]}>
-      {/* Dual-layer glowing crescent arc */}
-      <group ref={arcGroupRef} rotation={[Math.PI * 0.46, -1.2, tiltZ]}>
+    <group ref={rootRef} position={[0, 1.05, isHeavy ? -1.9 : -1.65]}>
+      {/* Translucent sleek crescent arc focused on enemy */}
+      <group ref={arcGroupRef} rotation={[Math.PI * 0.46, -1.1, tiltZ]}>
         <mesh>
           <torusGeometry
-            args={[isHeavy ? 2.05 : 1.28, isHeavy ? 0.26 : 0.12, 6, 18, isHeavy ? Math.PI * 1.08 : Math.PI * 0.98]}
+            args={[isHeavy ? 1.35 : 1.05, isHeavy ? 0.14 : 0.095, 6, 18, isHeavy ? Math.PI * 0.92 : Math.PI * 0.88]}
           />
           <meshStandardMaterial
             ref={outerMatRef}
             color={outerColor}
             emissive={isHeavy ? '#fb923c' : outerColor}
-            emissiveIntensity={isHeavy ? 2.6 : isCrit ? 1.9 : 1.4}
-            flatShading transparent opacity={0.98} depthWrite={false} side={THREE.DoubleSide}
+            emissiveIntensity={isHeavy ? 1.85 : isCrit ? 1.6 : 1.3}
+            flatShading transparent opacity={0.58} depthWrite={false} side={THREE.DoubleSide}
           />
         </mesh>
-        <mesh position={[0, 0, 0.04]}>
+        <mesh position={[0, 0, 0.03]}>
           <torusGeometry
-            args={[isHeavy ? 1.7 : 1.08, isHeavy ? 0.15 : 0.065, 5, 16, isHeavy ? Math.PI * 0.98 : Math.PI * 0.9]}
+            args={[isHeavy ? 1.12 : 0.88, isHeavy ? 0.08 : 0.055, 5, 16, isHeavy ? Math.PI * 0.86 : Math.PI * 0.82]}
           />
           <meshStandardMaterial
             ref={innerMatRef}
             color={innerColor}
             emissive={isHeavy ? '#fde047' : innerColor}
-            emissiveIntensity={isHeavy ? 2.5 : 1.8}
-            flatShading transparent opacity={0.95} depthWrite={false} side={THREE.DoubleSide}
+            emissiveIntensity={isHeavy ? 1.9 : 1.5}
+            flatShading transparent opacity={0.72} depthWrite={false} side={THREE.DoubleSide}
           />
         </mesh>
       </group>
 
-      {/* Bold fiery shockwave ring for Heavy Cleave */}
+      {/* Focused fiery shockwave ring under enemy for Heavy Cleave */}
       {isHeavy && (
-        <group ref={shockGroupRef} position={[0, -1.03, -0.65]}>
+        <group ref={shockGroupRef} position={[0, -0.96, -0.3]}>
           <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[1.18, 0.16, 6, 20]} />
+            <torusGeometry args={[0.92, 0.11, 6, 20]} />
             <meshStandardMaterial
               ref={shockOuterMatRef}
-              color="#f97316" emissive="#fb923c" emissiveIntensity={2.6}
-              flatShading transparent opacity={0.95} depthWrite={false}
+              color="#f97316" emissive="#fb923c" emissiveIntensity={1.9}
+              flatShading transparent opacity={0.72} depthWrite={false}
             />
           </mesh>
-          <mesh position={[0, 0.08, 0]} rotation={[Math.PI / 2, 0, 0.3]}>
-            <torusGeometry args={[0.88, 0.095, 5, 16]} />
+          <mesh position={[0, 0.06, 0]} rotation={[Math.PI / 2, 0, 0.3]}>
+            <torusGeometry args={[0.68, 0.07, 5, 16]} />
             <meshStandardMaterial
               ref={shockInnerMatRef}
-              color="#fffbeb" emissive="#fde047" emissiveIntensity={2.7}
-              flatShading transparent opacity={0.9} depthWrite={false}
+              color="#fffbeb" emissive="#fde047" emissiveIntensity={2.0}
+              flatShading transparent opacity={0.65} depthWrite={false}
             />
           </mesh>
         </group>

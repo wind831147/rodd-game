@@ -21,7 +21,7 @@ import type {
 
 export const MIN_OFFLINE_SECONDS = 60;
 export const MAX_OFFLINE_SECONDS = 86400; // 24 hours
-export const OFFLINE_EFFICIENCY = 0.75;
+export const OFFLINE_EFFICIENCY = 0.45;
 export const MAX_OFFLINE_KEPT_ITEMS = 12;
 export const INVENTORY_CAPACITY = 40;
 
@@ -157,13 +157,19 @@ export function computeOfflineSummary(
   for (let i = 0; i < killsEstimated; i += 1) {
     if (Math.random() > NORMAL_DROP_CHANCE) continue;
     const rarity = rollNormalDropRarity();
-    if (dismantleFilter[rarity]) {
-      const reward = getDismantleRewardForRarity(rarity, farmStage);
-      dismantledCount += 1;
-      dismantleGold += reward.gold;
-      dismantleMaterials += reward.mat;
+    const slot = EQUIP_SLOTS[Math.floor(Math.random() * EQUIP_SLOTS.length)];
+    const curEquipped = context.equipped[slot];
+    if (dismantleFilter[rarity] && curEquipped) {
+      const candidate = createEquipmentItem(farmStage, biomeId, slot, rarity);
+      if (candidate.powerScore > curEquipped.powerScore) {
+        candidates.push(candidate);
+      } else {
+        const reward = getDismantleRewardForRarity(rarity, farmStage);
+        dismantledCount += 1;
+        dismantleGold += reward.gold;
+        dismantleMaterials += reward.mat;
+      }
     } else {
-      const slot = EQUIP_SLOTS[Math.floor(Math.random() * EQUIP_SLOTS.length)];
       candidates.push(createEquipmentItem(farmStage, biomeId, slot, rarity));
     }
   }

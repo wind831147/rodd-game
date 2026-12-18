@@ -22,6 +22,7 @@ export interface SkillsSlice {
   unequipSkillSlot: (slotIdx: number) => void;
   swapSkillSlots: (fromIdx: number, toIdx: number) => void;
   upgradeSkill: (skillId: SkillId) => void;
+  upgradeSkillBulk: (skillId: SkillId, maxSteps: number) => number;
   resetSkills: () => void;
   toggleAutoCast: () => void;
 }
@@ -240,19 +241,27 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
   },
 
   upgradeSkill: (skillId) => {
+    get().upgradeSkillBulk(skillId, 1);
+  },
+
+  upgradeSkillBulk: (skillId, maxSteps) => {
     const s = get();
     const heroLevel = s.party[0].level;
-    if (!isSkillUnlocked(skillId, heroLevel)) return;
-    if (get().getAvailableSkillPoints() < 1) return;
+    if (!isSkillUnlocked(skillId, heroLevel)) return 0;
+    const available = get().getAvailableSkillPoints();
+    if (available < 1) return 0;
     const rt = s.skills[skillId];
-    if (!rt) return;
-    if (rt.level >= getSkillMaxLevel(heroLevel)) return;
+    if (!rt) return 0;
+    const cap = getSkillMaxLevel(heroLevel);
+    const steps = Math.min(Math.max(1, Math.floor(maxSteps)), available, Math.max(0, cap - rt.level));
+    if (steps <= 0) return 0;
 
     playSfx('upgrade', s.muted, s.biome);
     set({
-      skills: { ...s.skills, [skillId]: { ...rt, level: rt.level + 1 } },
+      skills: { ...s.skills, [skillId]: { ...rt, level: rt.level + steps } },
       lastSavedAt: Date.now(),
     });
+    return steps;
   },
 
   resetSkills: () => {

@@ -502,6 +502,58 @@ try {
     allEnemyIds.length === 15 && missingRigProfiles.length === 0,
     `All ${allEnemyIds.length} enemies have articulated rig profiles (missing: ${missingRigProfiles.length})`,
   );
+
+  // V7.3 Skills Bulk +5, High-Power Dismantle Protection & Portal-Synced Weather checks
+  useGameStore.setState((s) => ({
+    party: [{ ...s.party[0], level: 20 }],
+    skills: {
+      heavy_cleave: { id: 'heavy_cleave', level: 1, cooldownRemaining: 0 },
+      whirlwind: { id: 'whirlwind', level: 1, cooldownRemaining: 0 },
+      war_cry: { id: 'war_cry', level: 1, cooldownRemaining: 0 },
+    },
+  }));
+  const bulkApplied = useGameStore.getState().upgradeSkillBulk('heavy_cleave', 5);
+  assert(
+    bulkApplied === 5 && useGameStore.getState().skills.heavy_cleave.level === 6,
+    `upgradeSkillBulk(+5) upgrades skill cleanly (applied=${bulkApplied}, lv=${useGameStore.getState().skills.heavy_cleave.level})`,
+  );
+
+  const weakWeapon = createEquipmentItem(1, 'forest', 'weapon', 'common');
+  const strongCommon = createEquipmentItem(30, 'forest', 'weapon', 'common');
+  useGameStore.setState({
+    equipped: { weapon: weakWeapon, armor: null, accessory: null },
+    inventory: [strongCommon],
+  });
+  const disRes = useGameStore.getState().dismantleByRarities(['common']);
+  assert(
+    disRes.count === 0 && useGameStore.getState().inventory.length === 1,
+    'dismantleByRarities strictly protects items stronger than currently equipped',
+  );
+
+  useGameStore.setState((s) => ({
+    showTitleScreen: false,
+    offlineSummary: null,
+    showVictoryModal: false,
+    autoCastSkills: false,
+    party: [{ ...s.party[0], hp: 9999 }],
+    stage: 3,
+    killsInStage: 4,
+    biome: 'forest',
+    weather: 'sunny',
+    weatherOverride: null,
+    combatPhase: 'fighting',
+    isFarmingFallback: false,
+    enemy: { ...createEnemyForStage(3, 4), hp: 1, maxHp: 10 },
+    heroAttackAcc: 5,
+    heroActionLockRemaining: 0,
+    hitStopRemaining: 0,
+  }));
+  useGameStore.getState().stepSimulation(0.05);
+  const stWalking = useGameStore.getState();
+  assert(
+    stWalking.combatPhase === 'walking' && stWalking.weather === 'sunny' && stWalking.pendingWeather !== null,
+    `Weather stays locked until portal flash (phase=${stWalking.combatPhase}, weather=${stWalking.weather}, pending=${stWalking.pendingWeather})`,
+  );
 } finally {
   await server.close();
 }
@@ -511,3 +563,4 @@ if (failed) {
   process.exit(1);
 }
 console.log('\nALL VERIFICATION CHECKS PASSED!');
+process.exit(0);

@@ -424,3 +424,35 @@
     padding: 3px 7px;
   }
 }
+
+.skills-panel-root {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skill-upgrade-btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.skill-hold-btn {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  padding: 7px 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.skill-panel-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 4px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}

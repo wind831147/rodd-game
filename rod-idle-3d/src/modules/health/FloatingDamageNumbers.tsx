@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { Html } from '@react-three/drei';
 import type { FloatingDamage } from '../../shared/types';
+import { useGameStore } from '../../store/gameStore';
 
 export interface FloatingDamageNumbersProps {
   floatingDamages: FloatingDamage[];
@@ -51,12 +52,12 @@ function FloatingDamageItem({ item }: { item: FloatingDamage }) {
     if (item.isKillCallout) {
       return [0, 2.55, -2.2];
     }
-    const jitterX = (((item.id * 53) % 11) - 5) * 0.14;
-    const jitterY = ((item.id * 29) % 5) * 0.09;
+    const jitterX = (((item.id * 53) % 7) - 3) * 0.08;
+    const jitterY = ((item.id * 29) % 4) * 0.08;
     if (item.isHeroDamage) {
-      return [jitterX, 2.0 + jitterY, 2.2];
+      return [jitterX, 1.75 + jitterY, 2.2];
     }
-    return [jitterX, 2.2 + jitterY, -2.2];
+    return [jitterX, 1.85 + jitterY, -2.2];
   }, [item.id, item.isHeroDamage, item.isKillCallout, item.isSkillCallout]);
 
   if (item.isSkillCallout) {
@@ -208,9 +209,17 @@ function FloatingDamageItem({ item }: { item: FloatingDamage }) {
 }
 
 export function FloatingDamageNumbers({ floatingDamages }: FloatingDamageNumbersProps) {
+  const activeTab = useGameStore((s) => s.activeTab);
+  const showTitleScreen = useGameStore((s) => s.showTitleScreen);
+  const hasOfflineModal = useGameStore((s) => s.offlineSummary !== null);
+
   useEffect(() => {
     ensureFloatKeyframes();
   }, []);
+
+  if (activeTab !== null || showTitleScreen || hasOfflineModal) {
+    return null;
+  }
 
   return (
     <group name="floating-damage-numbers">

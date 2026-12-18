@@ -336,6 +336,7 @@ export interface GameState {
   upgradeStat: (key: keyof HeroUpgrades) => void;
   upgradeStatBulk: (key: keyof HeroUpgrades, maxSteps: number) => number;
   upgradeSkill: (skillId: SkillId) => void;
+  upgradeSkillBulk: (skillId: SkillId, maxSteps: number) => number;
   resetSkills: () => void;
   equipItem: (uid: string) => void;
   autoEquipBest: () => void;
@@ -343,7 +344,7 @@ export interface GameState {
   dismantleAllLower: () => void;
   dismantleByRarities: (rarities: Rarity[]) => { count: number; goldGain: number; matGain: number };
   setDismantleRarities: (next: Record<Rarity, boolean>) => void;
-  craftRecipe: (recipeId: string) => void;
+  craftRecipe: (recipeId: string) => EquipmentItem | null;
 
   startGameFromTitle: () => void;
   resetNewGame: () => void;

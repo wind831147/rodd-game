@@ -58,7 +58,7 @@ function applyEmissiveOverride(
       mat.emissive.setHex(hexOverride);
       mat.emissiveIntensity = intensity;
     } else if (mode === 'hit') {
-      mat.emissive.setHex(0xffffff);
+      mat.emissive.setHex(0xfff3c4);
       mat.emissiveIntensity = intensity;
     } else if (mode === 'telegraph') {
       mat.emissive.setHex(0xff3b30);
@@ -302,17 +302,17 @@ export function EnemyModel({
         }
       }
 
-      // Heavy Hit Reaction (240ms)
+      // Subtle crisp hit reaction (130ms) that preserves monster silhouette & color readability
       const hitElapsed = now - lastHitAt;
-      isHit = lastHitAt > 0 && hitElapsed >= 0 && hitElapsed < 240;
+      isHit = lastHitAt > 0 && hitElapsed >= 0 && hitElapsed < 130;
       if (isHit) {
-        hitStrength = 1 - hitElapsed / 240;
-        offsetZ -= hitStrength * (tier === 'mega_boss' ? 0.32 : 0.52);
-        bodyRotX -= hitStrength * (tier === 'mega_boss' ? 0.22 : 0.34);
-        scaleX *= 1 + hitStrength * 0.18;
-        scaleY *= 1 - hitStrength * 0.18;
-        scaleZ *= 1 + hitStrength * 0.12;
-        applyEmissiveOverride(body, 'hit', 1.3 * (0.45 + 0.55 * hitStrength));
+        hitStrength = 1 - hitElapsed / 130;
+        offsetZ -= hitStrength * (tier === 'mega_boss' ? 0.24 : 0.38);
+        bodyRotX -= hitStrength * (tier === 'mega_boss' ? 0.16 : 0.24);
+        scaleX *= 1 + hitStrength * 0.12;
+        scaleY *= 1 - hitStrength * 0.12;
+        scaleZ *= 1 + hitStrength * 0.08;
+        applyEmissiveOverride(body, 'hit', 0.42 * (0.35 + 0.65 * hitStrength));
         emissiveModeRef.current = 'hit';
       } else if (isSkillCast) {
         if (skillProgress < 0.42) {

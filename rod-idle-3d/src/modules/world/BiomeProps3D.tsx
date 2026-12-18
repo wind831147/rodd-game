@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import type { WeatherType } from '../../shared/types';
 
 interface CloudConfig {
   baseX: number;
@@ -70,10 +71,89 @@ export function CloudCluster() {
 function PineTree({
   position,
   scale = 1,
+  burned = false,
+  phase = 0,
 }: {
   position: [number, number, number];
   scale?: number;
+  burned?: boolean;
+  phase?: number;
 }) {
+  const flameGroupRef = useRef<THREE.Group>(null);
+
+  useFrame((state) => {
+    if (!burned || !flameGroupRef.current) return;
+    const t = state.clock.elapsedTime;
+    const flicker = 0.88 + Math.sin(t * 9.5 + phase) * 0.16 + Math.cos(t * 14 + phase) * 0.08;
+    flameGroupRef.current.scale.set(1, flicker, 1);
+    flameGroupRef.current.rotation.y = Math.sin(t * 3.2 + phase) * 0.18;
+  });
+
+  if (burned) {
+    return (
+      <group position={position} scale={scale}>
+        {/* Charred dark-ash trunk & jagged scorched limbs */}
+        <mesh position={[0, 0.72, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[0.14, 0.25, 1.45, 6]} />
+          <meshStandardMaterial color="#27272a" flatShading roughness={0.95} />
+        </mesh>
+        <mesh position={[0.26, 1.35, 0.08]} rotation={[0.15, 0, -0.58]} castShadow>
+          <cylinderGeometry args={[0.06, 0.11, 0.85, 5]} />
+          <meshStandardMaterial color="#18181b" flatShading roughness={0.95} />
+        </mesh>
+        <mesh position={[-0.24, 1.55, -0.06]} rotation={[-0.12, 0, 0.52]} castShadow>
+          <cylinderGeometry args={[0.05, 0.1, 0.78, 5]} />
+          <meshStandardMaterial color="#1c1917" flatShading roughness={0.95} />
+        </mesh>
+        <mesh position={[0.04, 1.82, 0]} rotation={[0.08, 0.4, -0.1]}>
+          <coneGeometry args={[0.18, 0.65, 5]} />
+          <meshStandardMaterial
+            color="#292524"
+            emissive="#9a3412"
+            emissiveIntensity={0.45}
+            flatShading
+          />
+        </mesh>
+        {/* Flickering low-poly flame clusters on scorched canopy */}
+        <group ref={flameGroupRef} position={[0, 1.65, 0]}>
+          <mesh position={[0, 0.35, 0]}>
+            <coneGeometry args={[0.38, 0.9, 5]} />
+            <meshStandardMaterial
+              color="#f97316"
+              emissive="#ea580c"
+              emissiveIntensity={1.65}
+              flatShading
+              transparent
+              opacity={0.9}
+            />
+          </mesh>
+          <mesh position={[0.28, 0.05, 0.12]} rotation={[0, 0, -0.22]}>
+            <coneGeometry args={[0.22, 0.55, 5]} />
+            <meshStandardMaterial
+              color="#fbbf24"
+              emissive="#f59e0b"
+              emissiveIntensity={1.8}
+              flatShading
+              transparent
+              opacity={0.92}
+            />
+          </mesh>
+          <mesh position={[-0.24, 0.15, -0.08]} rotation={[0, 0, 0.2]}>
+            <coneGeometry args={[0.2, 0.52, 5]} />
+            <meshStandardMaterial
+              color="#fde047"
+              emissive="#f97316"
+              emissiveIntensity={1.75}
+              flatShading
+              transparent
+              opacity={0.88}
+            />
+          </mesh>
+        </group>
+      </group>
+    );
+  }
+
   return (
     <group position={position} scale={scale}>
       <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
@@ -96,17 +176,18 @@ function PineTree({
   );
 }
 
-export function ForestProps() {
+export function ForestProps({ weather = 'sunny' }: { weather?: WeatherType }) {
+  const isVolcano = weather === 'volcano';
   return (
     <group>
-      {/* Pine trees framing back, right, and far-left (keeping front-left camera lane clear) */}
-      <PineTree position={[-4.6, 0, -3.8]} scale={1.15} />
-      <PineTree position={[-2.2, 0, -5.6]} scale={0.95} />
-      <PineTree position={[1.8, 0, -5.8]} scale={1.2} />
-      <PineTree position={[4.8, 0, -3.4]} scale={1.05} />
-      <PineTree position={[5.6, 0, 0.6]} scale={0.9} />
-      <PineTree position={[4.4, 0, 3.8]} scale={1.0} />
-      <PineTree position={[-5.7, 0, -0.6]} scale={0.85} />
+      {/* Pine trees framing back, right, and far-left (charred & burning in volcano weather) */}
+      <PineTree position={[-4.6, 0, -3.8]} scale={1.15} burned={isVolcano} phase={0.3} />
+      <PineTree position={[-2.2, 0, -5.6]} scale={0.95} burned={isVolcano} phase={1.2} />
+      <PineTree position={[1.8, 0, -5.8]} scale={1.2} burned={isVolcano} phase={2.1} />
+      <PineTree position={[4.8, 0, -3.4]} scale={1.05} burned={isVolcano} phase={3.0} />
+      <PineTree position={[5.6, 0, 0.6]} scale={0.9} burned={isVolcano} phase={3.9} />
+      <PineTree position={[4.4, 0, 3.8]} scale={1.0} burned={isVolcano} phase={4.8} />
+      <PineTree position={[-5.7, 0, -0.6]} scale={0.85} burned={isVolcano} phase={5.5} />
 
       {/* Mossy rocks */}
       <mesh position={[-4.8, 0.32, -1.9]} rotation={[0.2, 0.6, 0.1]} castShadow receiveShadow>
@@ -134,27 +215,28 @@ export function ForestProps() {
         </mesh>
       </group>
 
-      {/* Wildflowers */}
-      {(
-        [
-          [3.9, -4.1, '#f472b6'],
-          [4.3, -3.8, '#facc15'],
-          [-5.1, -2.7, '#facc15'],
-          [5.1, 1.8, '#fb7185'],
-          [-0.6, -5.7, '#c084fc'],
-        ] as [number, number, string][]
-      ).map(([x, z, color], idx) => (
-        <group key={idx} position={[x, 0, z]}>
-          <mesh position={[0, 0.14, 0]}>
-            <cylinderGeometry args={[0.03, 0.03, 0.28, 4]} />
-            <meshStandardMaterial color="#15803d" flatShading />
-          </mesh>
-          <mesh position={[0, 0.3, 0]}>
-            <dodecahedronGeometry args={[0.11, 0]} />
-            <meshStandardMaterial color={color} flatShading />
-          </mesh>
-        </group>
-      ))}
+      {/* Wildflowers (hidden when scorched by volcano weather) */}
+      {!isVolcano &&
+        (
+          [
+            [3.9, -4.1, '#f472b6'],
+            [4.3, -3.8, '#facc15'],
+            [-5.1, -2.7, '#facc15'],
+            [5.1, 1.8, '#fb7185'],
+            [-0.6, -5.7, '#c084fc'],
+          ] as [number, number, string][]
+        ).map(([x, z, color], idx) => (
+          <group key={idx} position={[x, 0, z]}>
+            <mesh position={[0, 0.14, 0]}>
+              <cylinderGeometry args={[0.03, 0.03, 0.28, 4]} />
+              <meshStandardMaterial color="#15803d" flatShading />
+            </mesh>
+            <mesh position={[0, 0.3, 0]}>
+              <dodecahedronGeometry args={[0.11, 0]} />
+              <meshStandardMaterial color={color} flatShading />
+            </mesh>
+          </group>
+        ))}
     </group>
   );
 }
