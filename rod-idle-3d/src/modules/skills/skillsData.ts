@@ -1,31 +1,36 @@
 import type { SkillDef, SkillId, SkillRuntime } from '../../shared/types';
 
+export const SKILL_SLOT_COUNT = 3;
+
 export const SKILL_ORDER: SkillId[] = ['heavy_cleave', 'whirlwind', 'war_cry'];
 
 export const SKILLS: Record<SkillId, SkillDef> = {
   heavy_cleave: {
     id: 'heavy_cleave',
     name: '重劈斬',
-    description: '高舉大劍奮力劈下，造成 220% 攻擊力的金色巨型刀光傷害。',
+    description: '高舉大劍奮力劈下，造成巨額金色刀光斬擊傷害。',
+    unlockLevel: 2,
     cooldown: 6,
-    baseMultiplier: 2.2,
-    perLevelMultiplier: 0.16,
+    baseMultiplier: 2.35,
+    perLevelMultiplier: 0.18,
   },
   whirlwind: {
     id: 'whirlwind',
     name: '旋風斬',
-    description: '高速旋轉揮舞大劍，對敵人造成 3 段 110% 攻擊力的連擊傷害。',
+    description: '迴旋揮舞大劍，對敵人造成 3 段連擊刀氣傷害。',
+    unlockLevel: 11,
     cooldown: 9,
-    baseMultiplier: 1.1,
-    perLevelMultiplier: 0.08,
+    baseMultiplier: 1.2,
+    perLevelMultiplier: 0.095,
   },
   war_cry: {
     id: 'war_cry',
     name: '戰吼',
-    description: '發出震撼戰場的怒吼，8 秒內攻擊力 +45%（隨等級提升）、攻速 +25%。',
+    description: '高舉大劍仰天咆哮，8 秒內大幅提升攻擊力與攻速 +25%。',
+    unlockLevel: 21,
     cooldown: 16,
     baseMultiplier: 0.45,
-    perLevelMultiplier: 0.025,
+    perLevelMultiplier: 0.045,
     buffDuration: 8,
   },
 };
@@ -35,6 +40,43 @@ export const INITIAL_SKILLS: Record<SkillId, SkillRuntime> = {
   whirlwind: { id: 'whirlwind', level: 1, cooldownRemaining: 0 },
   war_cry: { id: 'war_cry', level: 1, cooldownRemaining: 0 },
 };
+
+export function isSkillUnlocked(skillId: SkillId, heroLevel: number): boolean {
+  return heroLevel >= SKILLS[skillId].unlockLevel;
+}
+
+export function getUnlockedSkills(heroLevel: number): SkillId[] {
+  return SKILL_ORDER.filter((id) => isSkillUnlocked(id, heroLevel));
+}
+
+export function getDefaultEquippedSkillSlots(heroLevel: number): (SkillId | null)[] {
+  const unlocked = getUnlockedSkills(heroLevel);
+  return Array.from({ length: SKILL_SLOT_COUNT }, (_, i) => unlocked[i] ?? null);
+}
+
+export function normalizeEquippedSkillSlots(
+  rawSlots: unknown,
+  heroLevel: number,
+): (SkillId | null)[] {
+  if (!Array.isArray(rawSlots)) {
+    return getDefaultEquippedSkillSlots(heroLevel);
+  }
+  const seen = new Set<SkillId>();
+  const normalized: (SkillId | null)[] = Array.from({ length: SKILL_SLOT_COUNT }, (_, i) => {
+    const val = rawSlots[i];
+    if (
+      typeof val === 'string' &&
+      val in SKILLS &&
+      isSkillUnlocked(val as SkillId, heroLevel) &&
+      !seen.has(val as SkillId)
+    ) {
+      seen.add(val as SkillId);
+      return val as SkillId;
+    }
+    return null;
+  });
+  return normalized;
+}
 
 export function getSkillUpgradeCost(skillLevel: number): number {
   const lv = Math.max(1, Math.floor(skillLevel));

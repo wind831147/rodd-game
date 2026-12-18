@@ -31,7 +31,13 @@ export const UPGRADE_META: { key: keyof HeroUpgrades; label: string; desc: strin
 ];
 
 const WAR_CRY_BASE_BONUS = 0.45;
-const WAR_CRY_PER_LEVEL_BONUS = 0.025;
+const WAR_CRY_PER_LEVEL_BONUS = 0.045;
+
+export function getUpgradeMaxLevel(key: keyof HeroUpgrades): number {
+  if (key === 'critLevel') return 49;
+  if (key === 'aspdLevel') return 30;
+  return Number.POSITIVE_INFINITY;
+}
 
 export function computeHeroStats(
   hero: HeroState,
@@ -42,7 +48,7 @@ export function computeHeroStats(
   const level = Math.max(1, hero.level);
   const { atkLevel, hpLevel, defLevel, critLevel, aspdLevel } = hero.upgrades;
 
-  const levelScale = Math.pow(1.01, level - 1);
+  const levelScale = Math.pow(1.018, level - 1);
   const atkUpgradeBonus = Math.max(0, atkLevel - 1) * 10 * Math.pow(1.122, atkLevel - 1);
   const hpUpgradeBonus = Math.max(0, hpLevel - 1) * 80 * Math.pow(1.122, hpLevel - 1);
   const defUpgradeBonus = Math.max(0, defLevel - 1) * 5.8 * Math.pow(1.122, defLevel - 1);
@@ -69,7 +75,8 @@ export function computeHeroStats(
 
   const critRate = Math.min(0.75, 0.08 + Math.max(0, critLevel - 1) * 0.014 + equipCrit);
   const critDmg = Math.min(2.6, 1.55 + Math.max(0, critLevel - 1) * 0.03);
-  let aspd = Math.min(2.45, 0.95 + Math.max(0, aspdLevel - 1) * 0.05);
+  // Base ASPD 1.04 hits/sec inspired by RO fresh one-handed Swordsman
+  let aspd = Math.min(2.45, 1.04 + Math.max(0, aspdLevel - 1) * 0.05);
 
   if (warCryActive) {
     const warCryBonus =

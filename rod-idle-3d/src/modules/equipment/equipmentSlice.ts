@@ -1,21 +1,37 @@
 import { playSfx } from '../audio';
 import { pushLog } from '../../shared/format';
 import type { EquipSlot, EquipmentItem, GameSlice, Rarity } from '../../shared/types';
-import { INITIAL_EQUIPPED, RARITY_META, normalizeItem } from './equipmentData';
+import {
+  DEFAULT_DISMANTLE_RARITIES,
+  INITIAL_EQUIPPED,
+  RARITY_META,
+  normalizeItem,
+} from './equipmentData';
 
 export interface EquipmentSlice {
   equipped: Record<EquipSlot, EquipmentItem | null>;
   inventory: EquipmentItem[];
+  dismantleRarities: Record<Rarity, boolean>;
   equipItem: (uid: string) => void;
   autoEquipBest: () => void;
   dismantleItem: (uid: string) => void;
   dismantleAllLower: () => void;
   dismantleByRarities: (rarities: Rarity[]) => { count: number; goldGain: number; matGain: number };
+  setDismantleRarities: (next: Record<Rarity, boolean>) => void;
 }
 
 export const createEquipmentSlice: GameSlice<EquipmentSlice> = (set, get) => ({
   equipped: { ...INITIAL_EQUIPPED },
   inventory: [],
+  dismantleRarities: { ...DEFAULT_DISMANTLE_RARITIES },
+
+  setDismantleRarities: (next) => {
+    playSfx('button', get().muted, get().biome);
+    set({
+      dismantleRarities: { ...DEFAULT_DISMANTLE_RARITIES, ...next },
+      lastSavedAt: Date.now(),
+    });
+  },
 
   equipItem: (uid) => {
     const s = get();

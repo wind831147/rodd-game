@@ -1,6 +1,16 @@
-import type { GameState } from '../../shared/types';
-import { nextId } from '../../shared/format';
+import type {
+  ActiveEnemy,
+  BattleLogEntry,
+  CombatVfxEvent,
+  FloatingDamage,
+  GameState,
+  HeroStats,
+  PendingSkillHit,
+  SkillId,
+} from '../../shared/types';
+import { nextId, pushLog } from '../../shared/format';
 import { createEnemyForStage } from '../enemies/enemyData';
+import { SKILLS, SKILL_ORDER, isSkillUnlocked } from '../skills/skillsData';
 import { playSfx } from '../audio';
 
 export type CombatStoreSet = (
@@ -136,4 +146,110 @@ export function stepWalkingTransitionPhase(
       floatingDamages,
     });
   }
+}
+
+
+export function resolvePendingSkillHits(
+  s: GameState,
+  enemy: ActiveEnemy,
+  stats: HeroStats,
+  dt: number,
+  now: number,
+  vfxEvents: CombatVfxEvent[],
+  floatingDamages: FloatingDamage[],
+  logs: BattleLogEntry[],
+): {
+  remainingHits: PendingSkillHit[];
+  lastEnemyHitAt: number;
+  vfxEvents: CombatVfxEvent[];
+  floatingDamages: FloatingDamage[];
+  logs: BattleLogEntry[];
+} {
+  if (s.pendingSkillHits.length === 0 || enemy.hp <= 0) {
+    return {
+      remainingHits: [],
+      lastEnemyHitAt: s.lastEnemyHitAt,
+      vfxEvents,
+      floatingDamages,
+      logs,
+    };
+  }
+
+  let nextVfx = vfxEvents;
+  let nextFloats = floatingDamages;
+  let nextLogs = logs;
+  let lastEnemyHitAt = s.lastEnemyHitAt;
+  const remainingHits: PendingSkillHit[] = [];
+
+  for (const hit of s.pendingSkillHits) {
+    const nextDelay = hit.delayRemaining - dt;
+    if (nextDelay > 0) {
+      remainingHits.push({ ...hit, delayRemaining: nextDelay });
+      continue;
+    }
+    if (enemy.hp <= 0) continue;
+
+    const def = SKILLS[hit.skillId];
+    const rt = s.skills[hit.skillId];
+    const mult = def.baseMultiplier + (rt.level - 1) * def.perLevelMultiplier;
+    const isCrit = Math.random() < Math.min(0.95, stats.critRate + 0.15);
+    const dmg = Math.max(1, Math.round(stats.atk * mult * (isCrit ? stats.critDmg : 1)));
+    enemy.hp = Math.max(0, enemy.hp - dmg);
+    lastEnemyHitAt = now;
+
+    playSfx(isCrit ? 'crit' : 'slash', s.muted, s.biome);
+    nextVfx = [...nextVfx, { id: nextId(), type: 'enemy_hit', isCrit, createdAt: now }];
+    nextFloats = [
+      ...nextFloats,
+      { id: nextId(), amount: dmg, isCrit, isSkill: true, createdAt: now },
+    ];
+    if (hit.hitIndex === 2 || enemy.hp <= 0) {
+      nextLogs = pushLog(
+        nextLogs,
+        'skill',
+        `【${def.name}】第 ${hit.hitIndex + 1} 段斬擊命中 ${enemy.name}，造成 ${dmg.toLocaleString()} 點傷害！`,
+      );
+    }
+  }
+
+  return {
+    remainingHits: enemy.hp <= 0 ? [] : remainingHits,
+    lastEnemyHitAt,
+    vfxEvents: nextVfx,
+    floatingDamages: nextFloats,
+    logs: nextLogs,
+  };
+}
+
+export function autoUnlockSkillsOnLevelUp(
+  prevLevel: number,
+  nextLevel: number,
+  currentSlots: (SkillId | null)[],
+  logs: BattleLogEntry[],
+): { equippedSkillSlots: (SkillId | null)[]; logs: BattleLogEntry[] } {
+  const nextSlots = [...currentSlots];
+  let nextLogs = logs;
+
+  for (const id of SKILL_ORDER) {
+    if (!isSkillUnlocked(id, prevLevel) && isSkillUnlocked(id, nextLevel)) {
+      const def = SKILLS[id];
+      const emptyIdx = nextSlots.indexOf(null);
+      if (emptyIdx !== -1 && !nextSlots.includes(id)) {
+        nextSlots[emptyIdx] = id;
+        nextLogs = pushLog(
+          nextLogs,
+          'skill',
+          `✨ 習得新技能【${def.name}】！已自動配置至第 ${emptyIdx + 1} 格技能欄。`,
+        );
+      } else {
+        nextLogs = pushLog(
+          nextLogs,
+          'skill',
+          `✨ 解鎖新技能【${def.name}】！可前往「技能」分頁配置使用。`,
+        );
+      }
+    }
+  }
+
+  return { equippedSkillSlots: nextSlots, logs: nextLogs };
 }

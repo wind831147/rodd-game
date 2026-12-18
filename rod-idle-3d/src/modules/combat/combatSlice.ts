@@ -10,6 +10,7 @@ import type {
   GameSlice,
   LogCategory,
   NavTab,
+  PendingSkillHit,
   SkillId,
   WeatherType,
 } from '../../shared/types';
@@ -64,6 +65,8 @@ export interface CombatSlice {
   activeEnemySkillAt: number;
 
   hitStopRemaining: number;
+  heroActionLockRemaining: number;
+  pendingSkillHits: PendingSkillHit[];
   heroAttackAcc: number;
   enemyAttackAcc: number;
   footstepAcc: number;
@@ -83,6 +86,7 @@ export interface CombatSlice {
   retryBoss: () => void;
   retreatToSafeFarm: () => void;
   retryCurrentStage: () => void;
+  selectFarmMapStage: (targetStage: number) => void;
   setTab: (tab: NavTab | null) => void;
   setLogFilter: (filter: 'all' | LogCategory) => void;
   cycleSpeed: () => void;
@@ -138,6 +142,8 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
   activeEnemySkillAt: 0,
 
   hitStopRemaining: 0,
+  heroActionLockRemaining: 0,
+  pendingSkillHits: [],
   heroAttackAcc: 0,
   enemyAttackAcc: 0,
   footstepAcc: 0,
@@ -194,10 +200,48 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
       enemyAttackCount: 0,
       enemyTelegraphing: false,
       party: [{ ...hero, hp: stats.maxHp }],
+      heroActionLockRemaining: 0,
+      pendingSkillHits: [],
       heroAttackAcc: 0,
       enemyAttackAcc: 0,
       footstepAcc: 0,
       logs: pushLog(s.logs, 'system', `已退回第 ${safeStage} 關安全農怪累積金幣與裝備！強化完可隨時再次挑戰。`),
+    });
+  },
+
+  selectFarmMapStage: (targetStage) => {
+    const s = get();
+    const clamped = Math.max(1, Math.min(s.maxStageReached, Math.floor(targetStage)));
+    const biome = getBiomeForStage(clamped);
+    const hero = s.party[0];
+    const stats = computeHeroStats(hero, s.equipped, false, s.skills.war_cry.level);
+    playSfx('button', s.muted, biome.id);
+    set({
+      stage: clamped,
+      biome: biome.id,
+      zoneName: biome.name,
+      weather: s.weatherOverride ?? getWeatherForStage(clamped),
+      killsInStage: 0,
+      isFarmingFallback: true,
+      bossTimer: 0,
+      combatPhase: 'fighting',
+      pendingEnemy: null,
+      defeatReason: null,
+      defeatEnemyName: null,
+      enemy: createEnemyForStage(clamped, 0),
+      enemyAttackCount: 0,
+      enemyTelegraphing: false,
+      heroActionLockRemaining: 0,
+      pendingSkillHits: [],
+      party: [{ ...hero, hp: stats.maxHp }],
+      heroAttackAcc: 0,
+      enemyAttackAcc: 0,
+      footstepAcc: 0,
+      logs: pushLog(
+        s.logs,
+        'system',
+        `🗺️ 已切換至【${biome.name}】第 ${clamped} 關安全農怪！隨時可點擊「再次挑戰」重返最高關卡。`,
+      ),
     });
   },
 

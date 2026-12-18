@@ -129,7 +129,7 @@ interface BatchDismantleModalProps {
   preview: DismantlePreview;
   onToggleRarity: (rarity: Rarity) => void;
   onCancel: () => void;
-  onConfirm: () => void;
+  onSave: () => void;
 }
 
 export function BatchDismantleModal({
@@ -138,7 +138,7 @@ export function BatchDismantleModal({
   preview,
   onToggleRarity,
   onCancel,
-  onConfirm,
+  onSave,
 }: BatchDismantleModalProps) {
   if (!open || typeof document === 'undefined') return null;
 
@@ -148,10 +148,10 @@ export function BatchDismantleModal({
         className="modal-card glass-panel-gold dismantle-modal-card"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="modal-title">♻️ 品質篩選一鍵分解</div>
-        <p className="dismantle-modal-desc">
-          勾選要批次分解的背包品質（身上已穿戴裝備絕不會被分解）：
-        </p>
+        <div className="modal-title">⚙ 一鍵分解品質設定</div>
+        <div className="dismantle-instant-warning">
+          ⚠️ 注意：一旦勾選品質並儲存，之後點擊「一鍵分解」就會直接分解所選品質的背包裝備，不再跳出確認視窗！（身上已穿戴裝備絕不會被分解）
+        </div>
 
         <div className="dismantle-rarity-list">
           {RARITY_ORDER.map((rarity) => {
@@ -187,7 +187,7 @@ export function BatchDismantleModal({
         </div>
 
         <div className="dismantle-preview-box">
-          預計分解 <strong>{preview.count}</strong> 件裝備 → 💰{' '}
+          目前背包符合條件：<strong>{preview.count}</strong> 件 → 💰{' '}
           <strong>{formatNum(preview.goldGain)}</strong> 金幣 / 💎{' '}
           <strong>{formatNum(preview.matGain)}</strong> 素材
         </div>
@@ -196,13 +196,8 @@ export function BatchDismantleModal({
           <button type="button" className="hud-btn" onClick={onCancel}>
             取消
           </button>
-          <button
-            type="button"
-            className="hud-btn hud-btn-danger"
-            disabled={preview.count === 0}
-            onClick={onConfirm}
-          >
-            確認分解
+          <button type="button" className="hud-btn hud-btn-gold" onClick={onSave}>
+            儲存設定
           </button>
         </div>
       </div>

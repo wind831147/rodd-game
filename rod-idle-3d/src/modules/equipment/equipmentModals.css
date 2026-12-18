@@ -208,3 +208,213 @@
   grid-template-columns: 1fr auto;
   gap: 8px;
 }
+
+
+/* V6: Left-bottom Quick Actions & Dual-Column Compare Panel (Red=Better, Green=Worse) */
+.equip-dismantle-toast {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fde68a;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  border-radius: 999px;
+  padding: 2px 9px;
+  white-space: nowrap;
+}
+
+.equip-left-bottom-actions {
+  margin-top: auto;
+  padding-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.equip-left-action-btn {
+  width: 100%;
+  padding: 7px 8px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.equip-dismantle-split-btn {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.equip-instant-dismantle-btn {
+  flex: 1;
+  padding: 7px 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.equip-dismantle-gear-btn {
+  width: 34px;
+  padding: 0;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(30, 41, 59, 0.9);
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.dismantle-instant-warning {
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: rgba(127, 29, 29, 0.38);
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  color: #fecaca;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.equip-dual-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 8px;
+  align-items: stretch;
+}
+
+.equip-compare-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  min-width: 0;
+}
+
+.equip-compare-right {
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.equip-compare-col-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #94a3b8;
+  letter-spacing: 0.04em;
+}
+
+.equip-compare-col-tag.selected-tag {
+  color: #fde68a;
+}
+
+.equip-compare-col-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.equip-compare-col-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.equip-compare-sub {
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.equip-compare-stat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11.5px;
+}
+
+.equip-compare-stat-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border-radius: 5px;
+  background: rgba(30, 41, 59, 0.5);
+}
+
+.equip-stat-k {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.equip-stat-v-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.equip-stat-v {
+  color: #f8fafc;
+  font-weight: 700;
+}
+
+/* Strictly Red for better, Green for worse per V6 spec */
+.equip-stat-diff {
+  font-size: 10.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.equip-stat-diff.diff-better {
+  color: #f87171;
+}
+
+.equip-stat-diff.diff-worse {
+  color: #4ade80;
+}
+
+.equip-stat-diff.diff-flat {
+  color: #94a3b8;
+}
+
+.equip-compare-empty-slot {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #64748b;
+  font-size: 11.5px;
+  padding: 12px 4px;
+}
+
+.equip-compare-empty-icon {
+  font-size: 22px;
+  opacity: 0.65;
+}
+
+.equip-compare-right-actions {
+  margin-top: auto;
+  padding-top: 4px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+@media (max-width: 640px) {
+  .equip-dual-compare {
+    gap: 6px;
+    padding: 6px;
+  }
+
+  .equip-compare-col {
+    padding: 6px 7px;
+  }
+
+  .equip-compare-stat-list {
+    font-size: 10.5px;
+  }
+}

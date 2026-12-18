@@ -1,6 +1,6 @@
 import type { GameSlice, HeroState, HeroStats, HeroUpgrades } from '../../shared/types';
 import { playSfx } from '../audio';
-import { INITIAL_HERO, computeBulkUpgrade, computeHeroStats } from './heroData';
+import { INITIAL_HERO, computeBulkUpgrade, computeHeroStats, getUpgradeMaxLevel } from './heroData';
 
 export interface HeroSlice {
   party: HeroState[];
@@ -30,7 +30,12 @@ export const createHeroSlice: GameSlice<HeroSlice> = (set, get) => ({
     const s = get();
     const hero = s.party[0];
     const curLv = hero.upgrades[key];
-    const { count, totalCost } = computeBulkUpgrade(curLv, s.gold, maxSteps);
+    const maxLv = getUpgradeMaxLevel(key);
+    const remainingCap = Number.isFinite(maxLv) ? Math.max(0, maxLv - curLv) : maxSteps;
+    const effectiveSteps = Math.min(maxSteps, remainingCap);
+    if (effectiveSteps <= 0) return 0;
+
+    const { count, totalCost } = computeBulkUpgrade(curLv, s.gold, effectiveSteps);
     if (count <= 0) return 0;
 
     playSfx('upgrade', s.muted, s.biome);

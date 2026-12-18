@@ -1,12 +1,13 @@
 import { BattleScene, CompactBattleLog, DefeatOverlay } from './modules/combat';
 import { EnemyHpHud } from './modules/health';
-import { OfflineAndVictoryModals } from './modules/save';
+import { OfflineAndVictoryModals, TitleScreenOverlay } from './modules/save';
 import { TopBar, WorldBanners } from './modules/world';
 import { BottomDock, TabDrawer } from './shared/ui/AppShellHud';
 import { useGameStore } from './store/gameStore';
 
 export default function App() {
   const activeTab = useGameStore((s) => s.activeTab);
+  const showTitleScreen = useGameStore((s) => s.showTitleScreen);
 
   return (
     <>
@@ -14,23 +15,29 @@ export default function App() {
         <BattleScene />
       </div>
 
-      <div className="hud-layer">
-        <div className={`top-hud-wrap ${activeTab ? 'drawer-open-hide-mobile' : ''}`}>
-          <TopBar />
-          <EnemyHpHud />
-        </div>
+      {showTitleScreen ? (
+        <TitleScreenOverlay />
+      ) : (
+        <>
+          <div className="hud-layer">
+            <div className={`top-hud-wrap ${activeTab ? 'drawer-open-hide-mobile' : ''}`}>
+              <TopBar />
+              <EnemyHpHud />
+            </div>
 
-        <CompactBattleLog />
+            <CompactBattleLog />
 
-        <div className={`bottom-hud-wrap ${activeTab ? 'has-drawer' : ''}`}>
-          <TabDrawer />
-          <BottomDock />
-        </div>
-      </div>
+            <div className={`bottom-hud-wrap ${activeTab ? 'has-drawer' : ''}`}>
+              <TabDrawer />
+              <BottomDock />
+            </div>
+          </div>
 
-      <WorldBanners />
-      <DefeatOverlay />
-      <OfflineAndVictoryModals />
+          <WorldBanners />
+          <DefeatOverlay />
+          <OfflineAndVictoryModals />
+        </>
+      )}
     </>
   );
 }

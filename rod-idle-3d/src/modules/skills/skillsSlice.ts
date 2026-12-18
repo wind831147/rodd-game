@@ -2,15 +2,24 @@ import type { FloatingDamage, GameSlice, SkillId, SkillRuntime } from '../../sha
 import { nextId, pushLog } from '../../shared/format';
 import { computeHeroStats } from '../hero/heroData';
 import { playSfx } from '../audio';
-import { INITIAL_SKILLS, SKILLS } from './skillsData';
+import {
+  INITIAL_SKILLS,
+  SKILLS,
+  SKILL_SLOT_COUNT,
+  isSkillUnlocked,
+} from './skillsData';
 
 export interface SkillsSlice {
   skills: Record<SkillId, SkillRuntime>;
+  equippedSkillSlots: (SkillId | null)[];
   autoCastSkills: boolean;
   warCryRemaining: number;
   getAvailableSkillPoints: () => number;
   getTotalSpentSkillPoints: () => number;
   castSkill: (skillId: SkillId, manual?: boolean) => void;
+  equipSkillToSlot: (skillId: SkillId, slotIdx: number) => void;
+  unequipSkillSlot: (slotIdx: number) => void;
+  swapSkillSlots: (fromIdx: number, toIdx: number) => void;
   upgradeSkill: (skillId: SkillId) => void;
   resetSkills: () => void;
   toggleAutoCast: () => void;
@@ -22,6 +31,7 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
     whirlwind: { ...INITIAL_SKILLS.whirlwind },
     war_cry: { ...INITIAL_SKILLS.war_cry },
   },
+  equippedSkillSlots: [null, null, null],
   autoCastSkills: true,
   warCryRemaining: 0,
 
@@ -46,15 +56,69 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
     set((s) => ({ autoCastSkills: !s.autoCastSkills }));
   },
 
+  equipSkillToSlot: (skillId, slotIdx) => {
+    const s = get();
+    if (slotIdx < 0 || slotIdx >= SKILL_SLOT_COUNT) return;
+    if (!isSkillUnlocked(skillId, s.party[0].level)) return;
+
+    const next = [...s.equippedSkillSlots];
+    const existingIdx = next.indexOf(skillId);
+    if (existingIdx === slotIdx) return;
+
+    if (existingIdx !== -1) {
+      const displaced = next[slotIdx];
+      next[slotIdx] = skillId;
+      next[existingIdx] = displaced;
+    } else {
+      next[slotIdx] = skillId;
+    }
+    playSfx('button', s.muted, s.biome);
+    set({ equippedSkillSlots: next, lastSavedAt: Date.now() });
+  },
+
+  unequipSkillSlot: (slotIdx) => {
+    const s = get();
+    if (slotIdx < 0 || slotIdx >= SKILL_SLOT_COUNT) return;
+    if (s.equippedSkillSlots[slotIdx] === null) return;
+    const next = [...s.equippedSkillSlots];
+    next[slotIdx] = null;
+    playSfx('button', s.muted, s.biome);
+    set({ equippedSkillSlots: next, lastSavedAt: Date.now() });
+  },
+
+  swapSkillSlots: (fromIdx, toIdx) => {
+    const s = get();
+    if (
+      fromIdx < 0 ||
+      fromIdx >= SKILL_SLOT_COUNT ||
+      toIdx < 0 ||
+      toIdx >= SKILL_SLOT_COUNT ||
+      fromIdx === toIdx
+    ) {
+      return;
+    }
+    const next = [...s.equippedSkillSlots];
+    const tmp = next[fromIdx];
+    next[fromIdx] = next[toIdx];
+    next[toIdx] = tmp;
+    playSfx('button', s.muted, s.biome);
+    set({ equippedSkillSlots: next, lastSavedAt: Date.now() });
+  },
+
   castSkill: (skillId, manual = true) => {
     const s = get();
-    if (s.combatPhase !== 'fighting') return;
+    if (s.combatPhase !== 'fighting' || s.showTitleScreen) return;
+    if (s.heroActionLockRemaining > 0) return;
+
+    const hero = s.party[0];
+    if (!isSkillUnlocked(skillId, hero.level)) return;
+    if (!s.equippedSkillSlots.includes(skillId)) return;
+
     const rt = s.skills[skillId];
     if (!rt || rt.cooldownRemaining > 0) return;
 
     const def = SKILLS[skillId];
     const now = performance.now();
-    const hero = s.party[0];
     const stats = computeHeroStats(
       hero,
       s.equipped,
@@ -62,10 +126,21 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
       s.skills.war_cry.level,
     );
     const mult = def.baseMultiplier + (rt.level - 1) * def.perLevelMultiplier;
+    const nextShakeAt = now - s.lastShakeAt >= 600 ? now : s.lastShakeAt;
 
     const nextSkills: Record<SkillId, SkillRuntime> = {
       ...s.skills,
       [skillId]: { ...rt, cooldownRemaining: def.cooldown },
+    };
+
+    const calloutFloat: FloatingDamage = {
+      id: nextId(),
+      amount: 0,
+      isCrit: false,
+      isSkill: true,
+      isSkillCallout: true,
+      label: `${def.name}！`,
+      createdAt: now,
     };
 
     if (skillId === 'war_cry') {
@@ -75,21 +150,12 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
       set({
         skills: nextSkills,
         warCryRemaining: duration,
+        heroActionLockRemaining: 0.65,
         lastSkillAt: now,
         lastSkillId: 'war_cry',
+        lastShakeAt: nextShakeAt,
         vfxEvents: [...s.vfxEvents, { id: nextId(), type: 'war_cry', createdAt: now }],
-        floatingDamages: [
-          ...s.floatingDamages,
-          {
-            id: nextId(),
-            amount: 0,
-            isCrit: false,
-            isSkill: true,
-            isHeroDamage: true,
-            label: `戰吼！ATK+${atkBonusPct}%`,
-            createdAt: now,
-          },
-        ],
+        floatingDamages: [...s.floatingDamages, calloutFloat],
         logs: pushLog(
           s.logs,
           'skill',
@@ -101,46 +167,41 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
 
     if (skillId === 'whirlwind') {
       playSfx('skill_whirlwind', s.muted, s.biome);
-      let remainingHp = s.enemy.hp;
-      let totalDmg = 0;
-      let anyCrit = false;
-      const newFloats: FloatingDamage[] = [];
+      const isCrit = Math.random() < Math.min(0.95, stats.critRate + 0.15);
+      const firstHitDmg = Math.max(1, Math.round(stats.atk * mult * (isCrit ? stats.critDmg : 1)));
+      const nextEnemy = { ...s.enemy, hp: Math.max(0, s.enemy.hp - firstHitDmg) };
+      const pendingHits =
+        nextEnemy.hp > 0
+          ? [
+              ...s.pendingSkillHits,
+              { skillId: 'whirlwind' as SkillId, delayRemaining: 0.34, hitIndex: 1 },
+              { skillId: 'whirlwind' as SkillId, delayRemaining: 0.68, hitIndex: 2 },
+            ]
+          : s.pendingSkillHits;
 
-      for (let h = 0; h < 3; h += 1) {
-        const isCrit = Math.random() < Math.min(0.95, stats.critRate + 0.15);
-        const hitDmg = Math.max(1, Math.round(stats.atk * mult * (isCrit ? stats.critDmg : 1)));
-        remainingHp = Math.max(0, remainingHp - hitDmg);
-        totalDmg += hitDmg;
-        if (isCrit) anyCrit = true;
-        newFloats.push({
-          id: nextId(),
-          amount: hitDmg,
-          isCrit,
-          isSkill: true,
-          label: h === 0 ? def.name : undefined,
-          createdAt: now,
-        });
-      }
-
-      const nextEnemy = { ...s.enemy, hp: remainingHp };
       set({
         skills: nextSkills,
         enemy: nextEnemy,
+        pendingSkillHits: pendingHits,
         lastSkillAt: now,
         lastSkillId: skillId,
         lastEnemyHitAt: now,
-        lastShakeAt: now,
-        hitStopRemaining: 0.06,
+        lastShakeAt: nextShakeAt,
+        hitStopRemaining: 0.05,
         vfxEvents: [
           ...s.vfxEvents,
-          { id: nextId(), type: skillId, isCrit: anyCrit, createdAt: now },
-          { id: nextId(), type: 'enemy_hit', isCrit: anyCrit, createdAt: now },
+          { id: nextId(), type: skillId, isCrit, createdAt: now },
+          { id: nextId(), type: 'enemy_hit', isCrit, createdAt: now },
         ],
-        floatingDamages: [...s.floatingDamages, ...newFloats],
+        floatingDamages: [
+          ...s.floatingDamages,
+          calloutFloat,
+          { id: nextId(), amount: firstHitDmg, isCrit, isSkill: true, createdAt: now },
+        ],
         logs: pushLog(
           s.logs,
           'skill',
-          `${manual ? '[手動] ' : ''}施放【${def.name}】3 段連斬對 ${nextEnemy.name} 造成共 ${totalDmg.toLocaleString()} 點傷害！`,
+          `${manual ? '[手動] ' : ''}施放【${def.name}】迴旋 3 段斬擊（首擊 ${firstHitDmg.toLocaleString()} 點傷害）！`,
         ),
       });
       return;
@@ -157,7 +218,7 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
       lastSkillAt: now,
       lastSkillId: skillId,
       lastEnemyHitAt: now,
-      lastShakeAt: now,
+      lastShakeAt: nextShakeAt,
       hitStopRemaining: 0.06,
       vfxEvents: [
         ...s.vfxEvents,
@@ -166,7 +227,8 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
       ],
       floatingDamages: [
         ...s.floatingDamages,
-        { id: nextId(), amount: dmg, isCrit, isSkill: true, label: def.name, createdAt: now },
+        calloutFloat,
+        { id: nextId(), amount: dmg, isCrit, isSkill: true, createdAt: now },
       ],
       logs: pushLog(
         s.logs,
@@ -178,6 +240,7 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
 
   upgradeSkill: (skillId) => {
     const s = get();
+    if (!isSkillUnlocked(skillId, s.party[0].level)) return;
     if (get().getAvailableSkillPoints() < 1) return;
     const rt = s.skills[skillId];
     if (!rt) return;

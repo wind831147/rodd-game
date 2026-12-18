@@ -109,9 +109,25 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
   },
 ];
 
-export function craftEquipment(recipe: CraftRecipe, currentStage: number): EquipmentItem {
+export function getRecipeEffectiveStage(recipe: CraftRecipe, currentStage: number): number {
   const biomeCap = BIOMES[recipe.biome].endStage;
-  const effectiveStage = Math.min(biomeCap, Math.max(currentStage, recipe.minStage));
+  return Math.min(biomeCap, Math.max(currentStage, recipe.minStage));
+}
+
+export function getRecipePreviewPower(recipe: CraftRecipe, currentStage: number): number {
+  const effectiveStage = getRecipeEffectiveStage(recipe, currentStage);
+  const previewItem = createEquipmentItem(
+    effectiveStage,
+    recipe.biome,
+    recipe.slot,
+    recipe.rarity,
+    recipe.name,
+  );
+  return previewItem.powerScore;
+}
+
+export function craftEquipment(recipe: CraftRecipe, currentStage: number): EquipmentItem {
+  const effectiveStage = getRecipeEffectiveStage(recipe, currentStage);
   return createEquipmentItem(
     effectiveStage,
     recipe.biome,

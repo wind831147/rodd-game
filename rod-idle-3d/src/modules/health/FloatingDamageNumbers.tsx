@@ -45,6 +45,9 @@ function formatDamageNumber(amount: number): string {
 
 function FloatingDamageItem({ item }: { item: FloatingDamage }) {
   const position = useMemo<[number, number, number]>(() => {
+    if (item.isSkillCallout) {
+      return [0, 2.72, 2.2];
+    }
     if (item.isKillCallout) {
       return [0, 2.55, -2.2];
     }
@@ -54,7 +57,42 @@ function FloatingDamageItem({ item }: { item: FloatingDamage }) {
       return [jitterX, 2.0 + jitterY, 2.2];
     }
     return [jitterX, 2.2 + jitterY, -2.2];
-  }, [item.id, item.isHeroDamage, item.isKillCallout]);
+  }, [item.id, item.isHeroDamage, item.isKillCallout, item.isSkillCallout]);
+
+  if (item.isSkillCallout) {
+    return (
+      <Html position={position} center distanceFactor={8} zIndexRange={[26, 0]} style={{ pointerEvents: 'none' }}>
+        <div
+          style={{
+            pointerEvents: 'none',
+            userSelect: 'none',
+            whiteSpace: 'nowrap',
+            textAlign: 'center',
+            fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+            animation: 'rodFloatUpFade 1.05s ease-out forwards',
+          }}
+        >
+          <div
+            style={{
+              display: 'inline-block',
+              padding: '4px 12px',
+              borderRadius: '999px',
+              background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.94), rgba(245, 158, 11, 0.94))',
+              border: '1.5px solid #fef08a',
+              color: '#ffffff',
+              fontWeight: 900,
+              fontSize: '15px',
+              letterSpacing: '0.08em',
+              boxShadow: '0 4px 18px rgba(56, 189, 248, 0.55)',
+              textShadow: '0 1px 4px rgba(0, 0, 0, 0.78)',
+            }}
+          >
+            ⚡ {item.label ?? '技能施放！'}
+          </div>
+        </div>
+      </Html>
+    );
+  }
 
   if (item.isKillCallout) {
     return (

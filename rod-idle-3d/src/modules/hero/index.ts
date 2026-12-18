@@ -5,6 +5,7 @@ export {
   computeHeroStats,
   getExpToNextLevel,
   getUpgradeCost,
+  getUpgradeMaxLevel,
 } from './heroData';
 export { createHeroSlice, type HeroSlice } from './heroSlice';
 export { HeroPanel, UpgradeRow, useHoldRepeat } from './HeroPanel';

@@ -119,6 +119,7 @@ export interface SkillDef {
   id: SkillId;
   name: string;
   description: string;
+  unlockLevel: number;
   cooldown: number;
   baseMultiplier: number;
   perLevelMultiplier: number;
@@ -170,8 +171,15 @@ export interface FloatingDamage {
   isSkill: boolean;
   isHeroDamage?: boolean;
   isKillCallout?: boolean;
+  isSkillCallout?: boolean;
   label?: string;
   createdAt: number;
+}
+
+export interface PendingSkillHit {
+  skillId: SkillId;
+  delayRemaining: number;
+  hitIndex: number;
 }
 
 export interface BossClearBanner {
@@ -230,7 +238,9 @@ export interface GameState {
   party: HeroState[];
   equipped: Record<EquipSlot, EquipmentItem | null>;
   inventory: EquipmentItem[];
+  dismantleRarities: Record<Rarity, boolean>;
   skills: Record<SkillId, SkillRuntime>;
+  equippedSkillSlots: (SkillId | null)[];
   autoCastSkills: boolean;
   warCryRemaining: number;
 
@@ -265,6 +275,8 @@ export interface GameState {
   activeEnemySkillAt: number;
 
   hitStopRemaining: number;
+  heroActionLockRemaining: number;
+  pendingSkillHits: PendingSkillHit[];
   heroAttackAcc: number;
   enemyAttackAcc: number;
   footstepAcc: number;
@@ -282,6 +294,8 @@ export interface GameState {
 
   lastSavedAt: number;
   offlineSummary: OfflineSummary | null;
+  showTitleScreen: boolean;
+  hasExistingSave: boolean;
 
   getHeroStats: () => HeroStats;
   getAvailableSkillPoints: () => number;
@@ -294,9 +308,13 @@ export interface GameState {
 
   stepSimulation: (deltaSec: number) => void;
   castSkill: (skillId: SkillId, manual?: boolean) => void;
+  equipSkillToSlot: (skillId: SkillId, slotIdx: number) => void;
+  unequipSkillSlot: (slotIdx: number) => void;
+  swapSkillSlots: (fromIdx: number, toIdx: number) => void;
   retryBoss: () => void;
   retreatToSafeFarm: () => void;
   retryCurrentStage: () => void;
+  selectFarmMapStage: (targetStage: number) => void;
 
   upgradeStat: (key: keyof HeroUpgrades) => void;
   upgradeStatBulk: (key: keyof HeroUpgrades, maxSteps: number) => number;
@@ -307,8 +325,11 @@ export interface GameState {
   dismantleItem: (uid: string) => void;
   dismantleAllLower: () => void;
   dismantleByRarities: (rarities: Rarity[]) => { count: number; goldGain: number; matGain: number };
+  setDismantleRarities: (next: Record<Rarity, boolean>) => void;
   craftRecipe: (recipeId: string) => void;
 
+  startGameFromTitle: () => void;
+  resetNewGame: () => void;
   dismissOfflineSummary: () => void;
   dismissVictoryModal: () => void;
   exportSaveCode: () => string;

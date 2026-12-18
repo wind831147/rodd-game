@@ -201,7 +201,7 @@ export function WhirlwindVfx() {
   const bladeRefs = useRef<(THREE.Mesh | null)[]>([]);
   const bladeMatRefs = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
   const elapsedRef = useRef(0);
-  const duration = 0.56;
+  const duration = 1.0;
 
   const blades = useMemo(
     () =>
@@ -230,7 +230,7 @@ export function WhirlwindVfx() {
     if (vortexRef.current) {
       const radialScale = 0.55 + easeOut * 3.15;
       vortexRef.current.scale.set(radialScale, 1 + easeOut * 0.45, radialScale);
-      vortexRef.current.rotation.y += dt * 18;
+      vortexRef.current.rotation.y += dt * 9.5;
     }
 
     if (groundWaveRef.current) {
@@ -244,7 +244,7 @@ export function WhirlwindVfx() {
     if (groundMatRef.current) groundMatRef.current.opacity = (1 - t) * 0.92;
 
     const orbitRadius = 1.05 + easeOut * 2.95;
-    const spin = elapsedRef.current * 13;
+    const spin = elapsedRef.current * 8.2;
     for (let i = 0; i < blades.length; i += 1) {
       const mesh = bladeRefs.current[i];
       const mat = bladeMatRefs.current[i];

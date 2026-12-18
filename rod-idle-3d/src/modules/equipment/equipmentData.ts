@@ -50,7 +50,7 @@ export const RARITY_ORDER: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
 
 export const DEFAULT_DISMANTLE_RARITIES: Record<Rarity, boolean> = {
   common: true,
-  rare: true,
+  rare: false,
   epic: false,
   legendary: false,
 };

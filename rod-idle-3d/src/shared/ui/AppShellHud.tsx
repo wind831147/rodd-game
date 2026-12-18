@@ -1,22 +1,23 @@
 import type { EquipSlot, NavTab } from '../types';
 import { formatNum } from '../format';
 import { useGameStore } from '../../store/gameStore';
-import { HeroPanel, getUpgradeCost } from '../../modules/hero';
+import { HeroPanel, getUpgradeCost, getUpgradeMaxLevel } from '../../modules/hero';
 import { EquipmentPanel } from '../../modules/equipment';
 import { SkillActionBar, SkillsPanel } from '../../modules/skills';
-import { CRAFT_RECIPES, CraftingPanel } from '../../modules/crafting';
+import { CRAFT_RECIPES, CraftingPanel, getRecipePreviewPower } from '../../modules/crafting';
 import { HomeSavePanel } from '../../modules/save';
 import { HeroVitalBars } from '../../modules/health';
 
 const TABS: { id: NavTab; label: string }[] = [
   { id: 'hero', label: '角色' },
-  { id: 'items', label: '裝備欄' },
+  { id: 'items', label: '裝備' },
   { id: 'home', label: '主頁' },
   { id: 'skills', label: '技能' },
   { id: 'craft', label: '製作' },
 ];
 
 export function useUpgradeHints() {
+  const stage = useGameStore((s) => s.stage);
   const hero = useGameStore((s) => s.party[0]);
   const gold = useGameStore((s) => s.gold);
   const materials = useGameStore((s) => s.materials);
@@ -25,14 +26,13 @@ export function useUpgradeHints() {
   const availableSkillPoints = useGameStore((s) => s.getAvailableSkillPoints());
 
   const u = hero.upgrades;
+  const upgradeKeys: (keyof typeof u)[] = ['atkLevel', 'hpLevel', 'defLevel', 'critLevel', 'aspdLevel'];
   const minStatCost = Math.min(
-    getUpgradeCost(u.atkLevel),
-    getUpgradeCost(u.hpLevel),
-    getUpgradeCost(u.defLevel),
-    getUpgradeCost(u.critLevel),
-    getUpgradeCost(u.aspdLevel),
+    ...upgradeKeys
+      .filter((k) => u[k] < getUpgradeMaxLevel(k))
+      .map((k) => getUpgradeCost(u[k])),
   );
-  const canUpgradeStat = gold >= minStatCost;
+  const canUpgradeStat = Number.isFinite(minStatCost) && gold >= minStatCost;
   const canUpgradeSkill = availableSkillPoints > 0;
 
   const slots: EquipSlot[] = ['weapon', 'armor', 'accessory'];
@@ -44,14 +44,19 @@ export function useUpgradeHints() {
     }
   }
 
-  const canCraft = CRAFT_RECIPES.some((r) => gold >= r.goldCost && materials >= r.materialCost);
+  const canCraft = CRAFT_RECIPES.some(
+    (r) =>
+      gold >= r.goldCost &&
+      materials >= r.materialCost &&
+      getRecipePreviewPower(r, stage) > (equipped[r.slot]?.powerScore ?? 0),
+  );
 
   let topHint: { tab: NavTab; text: string; tone: 'equip' | 'craft' | 'skill' | 'stat' } | null =
     null;
   if (betterEquipCount > 0) {
     topHint = {
       tab: 'items',
-      text: `✨ 裝備欄有 ${betterEquipCount} 件更強裝備！點此穿戴`,
+      text: `✨ 裝備有 ${betterEquipCount} 件更強裝備！點此穿戴`,
       tone: 'equip',
     };
   } else if (availableSkillPoints > 0) {
@@ -156,6 +161,15 @@ export function TabDrawer() {
         {activeTab === 'craft' && <CraftingPanel />}
         {activeTab === 'home' && <HomeSavePanel />}
       </div>
+
+      <button
+        type="button"
+        className="drawer-return-home-btn"
+        onClick={() => setTab(null)}
+        title="返回主戰鬥畫面"
+      >
+        🏠 返回主畫面
+      </button>
     </section>
   );
 }

@@ -1,9 +1,8 @@
-import { useMemo, useState } from 'react';
-import { formatCompactNum, formatItemStats, formatNum } from '../../shared/format';
+import { useEffect, useMemo, useState } from 'react';
+import { formatCompactNum, formatNum } from '../../shared/format';
 import type { EquipSlot, Rarity } from '../../shared/types';
 import { useGameStore } from '../../store/gameStore';
 import {
-  DEFAULT_DISMANTLE_RARITIES,
   RARITY_META,
   RARITY_ORDER,
   SLOT_EMPTY_ICONS,
@@ -11,6 +10,7 @@ import {
   getEquipmentIcon,
   getItemDismantleReward,
 } from './equipmentData';
+import { EquipmentCompareBar } from './EquipmentCompareBar';
 import { BatchDismantleModal, EquippedDetailModal } from './EquipmentModals';
 import './equipment.css';
 
@@ -26,6 +26,8 @@ const EQUIP_SLOTS: EquipSlot[] = ['weapon', 'armor', 'accessory'];
 export function EquipmentPanel() {
   const equipped = useGameStore((s) => s.equipped);
   const inventory = useGameStore((s) => s.inventory);
+  const dismantleRarities = useGameStore((s) => s.dismantleRarities);
+  const setDismantleRarities = useGameStore((s) => s.setDismantleRarities);
   const equipItem = useGameStore((s) => s.equipItem);
   const autoEquipBest = useGameStore((s) => s.autoEquipBest);
   const dismantleItem = useGameStore((s) => s.dismantleItem);
@@ -35,9 +37,16 @@ export function EquipmentPanel() {
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [inspectedEquippedSlot, setInspectedEquippedSlot] = useState<EquipSlot | null>(null);
   const [dismantleModalOpen, setDismantleModalOpen] = useState(false);
-  const [selectedRarities, setSelectedRarities] = useState<Record<Rarity, boolean>>({
-    ...DEFAULT_DISMANTLE_RARITIES,
+  const [draftRarities, setDraftRarities] = useState<Record<Rarity, boolean>>({
+    ...dismantleRarities,
   });
+  const [dismantleNotice, setDismantleNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!dismantleNotice) return;
+    const t = window.setTimeout(() => setDismantleNotice(null), 2400);
+    return () => window.clearTimeout(t);
+  }, [dismantleNotice]);
 
   const filteredInventory = useMemo(
     () => (category === 'all' ? inventory : inventory.filter((item) => item.slot === category)),
@@ -62,7 +71,7 @@ export function EquipmentPanel() {
 
     for (const item of inventory) {
       byRarity[item.rarity] += 1;
-      if (selectedRarities[item.rarity]) {
+      if (draftRarities[item.rarity]) {
         const reward = getItemDismantleReward(item);
         count += 1;
         goldGain += reward.gold;
@@ -71,25 +80,47 @@ export function EquipmentPanel() {
     }
 
     return { byRarity, count, goldGain, matGain };
-  }, [inventory, selectedRarities]);
+  }, [inventory, draftRarities]);
 
-  const handleOpenDismantleModal = () => {
-    setSelectedRarities({ ...DEFAULT_DISMANTLE_RARITIES });
+  const activeFilterLabels = useMemo(
+    () =>
+      RARITY_ORDER.filter((r) => dismantleRarities[r])
+        .map((r) => RARITY_META[r].label)
+        .join('/'),
+    [dismantleRarities],
+  );
+
+  const handleOpenSettingsModal = () => {
+    setDraftRarities({ ...dismantleRarities });
     setDismantleModalOpen(true);
   };
 
-  const handleToggleRarity = (rarity: Rarity) => {
-    setSelectedRarities((prev) => ({ ...prev, [rarity]: !prev[rarity] }));
+  const handleToggleDraftRarity = (rarity: Rarity) => {
+    setDraftRarities((prev) => ({ ...prev, [rarity]: !prev[rarity] }));
   };
 
-  const handleConfirmDismantle = () => {
-    const activeRarities = RARITY_ORDER.filter((r) => selectedRarities[r]);
-    if (activeRarities.length === 0 || dismantlePreview.count === 0) return;
-    dismantleByRarities(activeRarities);
-    if (selectedItem && selectedRarities[selectedItem.rarity]) {
+  const handleSaveSettings = () => {
+    setDismantleRarities(draftRarities);
+    setDismantleModalOpen(false);
+  };
+
+  const handleInstantDismantle = () => {
+    const activeRarities = RARITY_ORDER.filter((r) => dismantleRarities[r]);
+    if (activeRarities.length === 0) {
+      setDismantleNotice('尚未勾選分解品質，請點右側 ⚙ 設定');
+      return;
+    }
+    const res = dismantleByRarities(activeRarities);
+    if (selectedItem && dismantleRarities[selectedItem.rarity]) {
       setSelectedUid(null);
     }
-    setDismantleModalOpen(false);
+    if (res.count === 0) {
+      setDismantleNotice(`背包無「${activeFilterLabels}」可分解`);
+    } else {
+      setDismantleNotice(
+        `已分解 ${res.count} 件：+${formatCompactNum(res.goldGain)}金 / +${res.matGain}材`,
+      );
+    }
   };
 
   const handleEquipSelected = () => {
@@ -105,27 +136,13 @@ export function EquipmentPanel() {
   };
 
   const selectedEquipped = selectedItem ? equipped[selectedItem.slot] : null;
-  const selectedPowerDiff = selectedItem
-    ? selectedItem.powerScore - (selectedEquipped?.powerScore ?? 0)
-    : 0;
   const inspectedEquippedItem = inspectedEquippedSlot ? equipped[inspectedEquippedSlot] : null;
 
   return (
     <>
       <div className="tab-sticky-top equip-top-toolbar">
         <span className="equip-bag-counter">背包 {inventory.length}/40</span>
-        <div className="equip-toolbar-actions">
-          <button type="button" className="hud-btn hud-btn-gold" onClick={autoEquipBest}>
-            ⚡ 一鍵裝備
-          </button>
-          <button
-            type="button"
-            className="hud-btn hud-btn-danger"
-            onClick={handleOpenDismantleModal}
-          >
-            ♻️ 一鍵分解
-          </button>
-        </div>
+        {dismantleNotice && <span className="equip-dismantle-toast">{dismantleNotice}</span>}
       </div>
 
       <div className="equip-split-layout">
@@ -197,6 +214,40 @@ export function EquipmentPanel() {
               </button>
             );
           })}
+
+          {/* Bottom-left quick actions: Auto-Equip + Instant Dismantle + Quality Settings Gear */}
+          <div className="equip-left-bottom-actions">
+            <button
+              type="button"
+              className="hud-btn hud-btn-gold equip-left-action-btn"
+              onClick={autoEquipBest}
+            >
+              ⚡ 一鍵裝備
+            </button>
+            <div className="equip-dismantle-split-btn">
+              <button
+                type="button"
+                className="hud-btn hud-btn-danger equip-instant-dismantle-btn"
+                onClick={handleInstantDismantle}
+                title={
+                  activeFilterLabels
+                    ? `立即分解【${activeFilterLabels}】品質裝備（不詢問）`
+                    : '請先點右側 ⚙ 設定品質'
+                }
+              >
+                ♻️ 一鍵分解
+              </button>
+              <button
+                type="button"
+                className="hud-btn equip-dismantle-gear-btn"
+                onClick={handleOpenSettingsModal}
+                title="調整一鍵分解品質勾選"
+                aria-label="調整一鍵分解品質勾選"
+              >
+                ⚙
+              </button>
+            </div>
+          </div>
         </div>
 
         <div className="equip-right-col">
@@ -265,68 +316,12 @@ export function EquipmentPanel() {
         </div>
       </div>
 
-      <div className={`equip-compare-bar ${selectedItem ? 'has-selection' : ''}`}>
-        {selectedItem ? (
-          <>
-            <div className="equip-compare-main">
-              <div
-                className="equip-icon-frame equip-icon-xs"
-                style={{
-                  borderColor: RARITY_META[selectedItem.rarity].color,
-                  boxShadow: `0 0 8px ${RARITY_META[selectedItem.rarity].color}66`,
-                }}
-              >
-                <img
-                  className="equip-icon-img"
-                  src={selectedItem.icon || getEquipmentIcon(selectedItem.biome, selectedItem.slot)}
-                  alt={selectedItem.name}
-                />
-              </div>
-              <div className="equip-compare-info">
-                <div className="equip-compare-title-row">
-                  <span
-                    className="equip-compare-name"
-                    style={{ color: RARITY_META[selectedItem.rarity].color }}
-                  >
-                    [{SLOT_LABELS[selectedItem.slot]}] {selectedItem.name}
-                  </span>
-                  <span
-                    className={`equip-diff-badge ${
-                      selectedPowerDiff > 0 ? 'up' : selectedPowerDiff < 0 ? 'down' : 'flat'
-                    }`}
-                  >
-                    {selectedPowerDiff > 0
-                      ? `+${formatCompactNum(selectedPowerDiff)} ▲`
-                      : selectedPowerDiff < 0
-                        ? `-${formatCompactNum(Math.abs(selectedPowerDiff))} ▼`
-                        : '±0'}
-                  </span>
-                </div>
-                <div className="equip-compare-stats">
-                  {formatItemStats(selectedItem)} · 戰力 {formatNum(selectedItem.powerScore)}
-                </div>
-              </div>
-            </div>
-
-            <div className="equip-compare-actions">
-              <button type="button" className="hud-btn hud-btn-gold" onClick={handleEquipSelected}>
-                裝備
-              </button>
-              <button
-                type="button"
-                className="hud-btn hud-btn-danger"
-                onClick={handleDismantleSelected}
-              >
-                分解
-              </button>
-            </div>
-          </>
-        ) : (
-          <div className="equip-compare-placeholder">
-            👆 點選左側已裝備圖示查看詳情，或點選右側背包格比較與裝備
-          </div>
-        )}
-      </div>
+      <EquipmentCompareBar
+        equippedItem={selectedEquipped}
+        selectedItem={selectedItem}
+        onEquipSelected={handleEquipSelected}
+        onDismantleSelected={handleDismantleSelected}
+      />
 
       <EquippedDetailModal
         item={inspectedEquippedItem}
@@ -336,11 +331,11 @@ export function EquipmentPanel() {
 
       <BatchDismantleModal
         open={dismantleModalOpen}
-        selectedRarities={selectedRarities}
+        selectedRarities={draftRarities}
         preview={dismantlePreview}
-        onToggleRarity={handleToggleRarity}
+        onToggleRarity={handleToggleDraftRarity}
         onCancel={() => setDismantleModalOpen(false)}
-        onConfirm={handleConfirmDismantle}
+        onSave={handleSaveSettings}
       />
     </>
   );

@@ -1,0 +1,91 @@
+import { useState } from 'react';
+import { formatNum } from '../../shared/format';
+import { useGameStore } from '../../store/gameStore';
+
+export function TitleScreenOverlay() {
+  const [confirmRestart, setConfirmRestart] = useState(false);
+  const hasExistingSave = useGameStore((s) => s.hasExistingSave);
+  const stage = useGameStore((s) => s.stage);
+  const maxStageReached = useGameStore((s) => s.maxStageReached);
+  const zoneName = useGameStore((s) => s.zoneName);
+  const hero = useGameStore((s) => s.party[0]);
+  const gold = useGameStore((s) => s.gold);
+  const startGameFromTitle = useGameStore((s) => s.startGameFromTitle);
+  const resetNewGame = useGameStore((s) => s.resetNewGame);
+
+  const showContinue = hasExistingSave || hero.level > 1 || maxStageReached > 1 || gold > 0;
+
+  return (
+    <div className="title-screen-overlay" role="dialog" aria-modal="true" aria-label="遊戲主選單">
+      <div className="title-screen-card glass-panel-gold">
+        <div className="title-screen-badge">3D LOW-POLY IDLE RPG</div>
+        <h1 className="title-screen-heading">⚔️ 羅德放置 3D</h1>
+        <p className="title-screen-sub">
+          大劍戰士羅德的浮空島遠征・翠綠森林 → 灼熱沙漠 → 永凍冰原
+        </p>
+
+        {showContinue && (
+          <div className="title-save-summary">
+            <div className="title-save-row">
+              <span>目前進度</span>
+              <strong>
+                {zoneName}・第 {stage} 關（最高 #{maxStageReached}）
+              </strong>
+            </div>
+            <div className="title-save-row">
+              <span>冒險者狀態</span>
+              <strong>
+                {hero.name} Lv.{hero.level} · 💰 {formatNum(gold)}
+              </strong>
+            </div>
+          </div>
+        )}
+
+        <div className="title-menu-actions">
+          <button
+            type="button"
+            className="title-btn-primary"
+            onClick={startGameFromTitle}
+          >
+            {showContinue ? '⚔️ 繼續冒險' : '⚔️ 開始遊戲'}
+          </button>
+
+          {!confirmRestart ? (
+            <button
+              type="button"
+              className="title-btn-secondary"
+              onClick={() => setConfirmRestart(true)}
+            >
+              🔄 重新開始遊戲
+            </button>
+          ) : (
+            <div className="title-restart-confirm">
+              <div className="title-restart-warn">
+                ⚠️ 確定要清除目前存檔，從 Lv.1 第 1 關重新開始嗎？此操作無法復原。
+              </div>
+              <div className="title-restart-btns">
+                <button
+                  type="button"
+                  className="hud-btn"
+                  onClick={() => setConfirmRestart(false)}
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  className="hud-btn hud-btn-danger"
+                  onClick={() => {
+                    setConfirmRestart(false);
+                    resetNewGame();
+                  }}
+                >
+                  確認重新開始
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -10,7 +10,7 @@ import {
 import { formatNum } from '../../shared/format';
 import type { HeroUpgrades } from '../../shared/types';
 import { useGameStore } from '../../store/gameStore';
-import { UPGRADE_META, computeBulkUpgrade, getUpgradeCost } from './heroData';
+import { UPGRADE_META, computeBulkUpgrade, getUpgradeCost, getUpgradeMaxLevel } from './heroData';
 
 export function useHoldRepeat(onTick: () => void, disabled: boolean) {
   const onTickRef = useRef(onTick);
@@ -120,10 +120,13 @@ export function UpgradeRow({
   onSingleUpgrade,
   onBulkUpgrade,
 }: UpgradeRowProps) {
+  const maxLv = getUpgradeMaxLevel(upgradeKey);
+  const isMaxed = level >= maxLv;
+  const remainingCap = Number.isFinite(maxLv) ? Math.max(0, maxLv - level) : 10;
   const cost = getUpgradeCost(level);
-  const canAffordSingle = gold >= cost;
-  const bulk = isSmartActive ? computeBulkUpgrade(level, gold, 10) : null;
-  const bulkDisabled = !bulk || bulk.count === 0;
+  const canAffordSingle = !isMaxed && gold >= cost;
+  const bulk = isSmartActive && !isMaxed ? computeBulkUpgrade(level, gold, Math.min(10, remainingCap)) : null;
+  const bulkDisabled = isMaxed || !bulk || bulk.count === 0;
 
   const singleHoldProps = useHoldRepeat(
     useCallback(() => onSingleUpgrade(upgradeKey), [onSingleUpgrade, upgradeKey]),
@@ -142,7 +145,11 @@ export function UpgradeRow({
     <div className={`upgrade-row ${isSmartActive ? 'has-smart-bulk' : ''}`}>
       <div className="upgrade-row-info">
         <div className="upgrade-row-title">
-          {label} <span className="upgrade-row-lv">Lv.{level}</span>
+          {label}{' '}
+          <span className="upgrade-row-lv">
+            Lv.{level}
+            {isMaxed ? ' (MAX)' : ''}
+          </span>
         </div>
         <div className="upgrade-row-desc">{desc}</div>
       </div>
@@ -166,8 +173,8 @@ export function UpgradeRow({
           disabled={!canAffordSingle}
           {...singleHoldProps}
         >
-          <span className="upgrade-btn-main">強化 +1</span>
-          <span className="upgrade-btn-cost">💰 {formatNum(cost)}</span>
+          <span className="upgrade-btn-main">{isMaxed ? '已達上限' : '強化 +1'}</span>
+          <span className="upgrade-btn-cost">{isMaxed ? 'MAX' : `💰 ${formatNum(cost)}`}</span>
         </button>
       </div>
     </div>

@@ -146,7 +146,12 @@ export function BattleScene() {
 
       <WeatherSystem weather={weather} biome={biome} />
 
-      <FloatingIsland biome={biome} combatPhase={combatPhase} phaseProgress={phaseProgress} />
+      <FloatingIsland
+        biome={biome}
+        weather={weather}
+        combatPhase={combatPhase}
+        phaseProgress={phaseProgress}
+      />
 
       <HeroModel
         weaponRarity={weaponRarity}

@@ -91,10 +91,12 @@ export function HeroModel({
 
     // Skill animations take priority over normal attack
     const skillElapsed = now - lastSkillAt;
+    const isWarCry =
+      lastSkillAt > 0 && lastSkillId === 'war_cry' && skillElapsed >= 0 && skillElapsed < 650;
     const isHeavyCleave =
       lastSkillAt > 0 && lastSkillId === 'heavy_cleave' && skillElapsed >= 0 && skillElapsed < 580;
     const isWhirlwind =
-      lastSkillAt > 0 && lastSkillId === 'whirlwind' && skillElapsed >= 0 && skillElapsed < 640;
+      lastSkillAt > 0 && lastSkillId === 'whirlwind' && skillElapsed >= 0 && skillElapsed < 1000;
     const atkElapsed = now - lastAttackAt;
     const isNormalAttack = lastAttackAt > 0 && atkElapsed >= 0 && atkElapsed < 480;
 
@@ -158,6 +160,42 @@ export function HeroModel({
         armRotY = -0.14;
         armRotZ = -0.2;
       }
+    } else if (isWarCry) {
+      // 650ms full War Cry roar animation: raise greatsword skyward, lean chest back, bellow with cape surging
+      const p = skillElapsed / 650;
+      if (p < 0.28) {
+        const up = p / 0.28;
+        const easeOut = 1 - (1 - up) * (1 - up);
+        offsetY = easeOut * 0.14;
+        bodyRotX = 0.28 * easeOut;
+        armRotX = 0.25 + easeOut * 2.85;
+        armRotY = -0.15 * (1 - easeOut);
+        armRotZ = -0.18 + easeOut * 0.28;
+        capeRotX = -0.22 - easeOut * 0.65;
+        leftLegRotX = 0.18 * easeOut;
+        rightLegRotX = -0.18 * easeOut;
+      } else if (p < 0.76) {
+        const roarWave = Math.sin(((p - 0.28) / 0.48) * Math.PI * 5);
+        offsetY = 0.14 + roarWave * 0.03;
+        bodyRotX = 0.28 + roarWave * 0.05;
+        armRotX = 3.1 + roarWave * 0.08;
+        armRotY = 0;
+        armRotZ = 0.1;
+        capeRotX = -0.88 - Math.abs(roarWave) * 0.14;
+        leftLegRotX = 0.18;
+        rightLegRotX = -0.18;
+      } else {
+        const rec = (p - 0.76) / 0.24;
+        const inv = 1 - rec;
+        offsetY = 0.14 * inv;
+        bodyRotX = 0.28 * inv;
+        armRotX = 0.25 + 2.85 * inv;
+        armRotY = -0.15 * rec;
+        armRotZ = -0.18 * rec + 0.1 * inv;
+        capeRotX = -0.22 - 0.66 * inv;
+        leftLegRotX = 0.18 * inv;
+        rightLegRotX = -0.18 * inv;
+      }
     } else if (isHeavyCleave) {
       // 580ms: leap y + 1.5 to z = -0.5 (offsetZ = -2.7) and violently slam greatsword straight down
       const p = skillElapsed / 580;
@@ -199,24 +237,25 @@ export function HeroModel({
         rightLegRotX = -0.6 * inv;
       }
     } else if (isWhirlwind) {
-      // 640ms: dash to z = -0.4 (offsetZ = -2.6), extend greatsword wide horizontally, spin 720 deg (4*PI)
-      const p = skillElapsed / 640;
-      spinY = p * Math.PI * 4;
-      if (p < 0.18) {
-        const d = p / 0.18;
-        offsetZ = -2.6 * (1 - (1 - d) * (1 - d));
-      } else if (p < 0.80) {
-        offsetZ = -2.6;
+      // 1000ms slow, deliberate whirlwind spin (540 deg = 3*PI) so player clearly feels the sweeping greatsword arc
+      const p = skillElapsed / 1000;
+      const spinEase = p < 0.12 ? (p / 0.12) * 0.08 : 0.08 + ((p - 0.12) / 0.88) * 0.92;
+      spinY = spinEase * Math.PI * 3;
+      if (p < 0.16) {
+        const d = p / 0.16;
+        offsetZ = -2.55 * (1 - (1 - d) * (1 - d));
+      } else if (p < 0.82) {
+        offsetZ = -2.55;
       } else {
-        const r = (p - 0.80) / 0.20;
-        offsetZ = -2.6 * (1 - r);
+        const r = (p - 0.82) / 0.18;
+        offsetZ = -2.55 * (1 - r);
       }
-      offsetY = 0.18;
-      bodyRotX = -0.14;
-      armRotX = 0.15;
-      armRotY = -1.38;
-      armRotZ = 1.18;
-      capeRotX = -0.92;
+      offsetY = 0.2 + Math.sin(p * Math.PI) * 0.1;
+      bodyRotX = -0.16;
+      armRotX = 0.12;
+      armRotY = -1.42;
+      armRotZ = 1.22;
+      capeRotX = -0.95;
     } else if (isNormalAttack) {
       // 480ms: 0-90ms wind-up, 90-250ms dash forward 2.7 units (z = 2.2 -> -0.5) & 165-deg cleave, 250-480ms recoil hop back
       if (atkElapsed < 90) {

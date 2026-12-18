@@ -1,18 +1,118 @@
+import { useState } from 'react';
+import type { SkillId } from '../../shared/types';
 import { useGameStore } from '../../store/gameStore';
-import { SKILLS, SKILL_ORDER } from './skillsData';
+import { SKILLS, SKILL_ORDER, SKILL_SLOT_COUNT, isSkillUnlocked } from './skillsData';
 
 export function SkillsPanel() {
+  const heroLevel = useGameStore((s) => s.party[0].level);
   const skills = useGameStore((s) => s.skills);
+  const equippedSkillSlots = useGameStore((s) => s.equippedSkillSlots);
   const availableSkillPoints = useGameStore((s) => s.getAvailableSkillPoints());
   const upgradeSkill = useGameStore((s) => s.upgradeSkill);
+  const equipSkillToSlot = useGameStore((s) => s.equipSkillToSlot);
+  const unequipSkillSlot = useGameStore((s) => s.unequipSkillSlot);
+  const swapSkillSlots = useGameStore((s) => s.swapSkillSlots);
+
+  const [pickedSkill, setPickedSkill] = useState<SkillId | null>(null);
+  const [dragOverSlot, setDragOverSlot] = useState<number | null>(null);
+
+  const handleDropOnSlot = (slotIdx: number, e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragOverSlot(null);
+    const fromSlotRaw = e.dataTransfer.getData('text/rod-slot');
+    if (fromSlotRaw !== '') {
+      const fromSlot = Number(fromSlotRaw);
+      if (!Number.isNaN(fromSlot)) {
+        swapSkillSlots(fromSlot, slotIdx);
+        return;
+      }
+    }
+    const skillId = e.dataTransfer.getData('text/rod-skill') as SkillId;
+    if (skillId && skillId in SKILLS) {
+      equipSkillToSlot(skillId, slotIdx);
+      setPickedSkill(null);
+    }
+  };
+
+  const handleSlotClick = (slotIdx: number) => {
+    if (pickedSkill) {
+      equipSkillToSlot(pickedSkill, slotIdx);
+      setPickedSkill(null);
+    }
+  };
 
   return (
     <div className="tab-scroll-list">
+      <div className="skill-loadout-box">
+        <div className="skill-loadout-head">
+          <strong className="skill-loadout-title">🎯 主動技能配置欄（最多 3 招）</strong>
+          <span className="skill-loadout-hint">
+            {pickedSkill
+              ? `已選取【${SKILLS[pickedSkill].name}】，請點擊下方欄位放入`
+              : '拖曳技能卡片至欄位，或先點選技能再點欄位配置'}
+          </span>
+        </div>
+
+        <div className="skill-loadout-slots">
+          {Array.from({ length: SKILL_SLOT_COUNT }, (_, idx) => {
+            const slottedId = equippedSkillSlots[idx] ?? null;
+            const def = slottedId ? SKILLS[slottedId] : null;
+            const rt = slottedId ? skills[slottedId] : null;
+            return (
+              <div
+                key={idx}
+                className={`skill-slot-box ${slottedId ? 'filled' : 'empty'} ${dragOverSlot === idx ? 'drag-over' : ''} ${pickedSkill ? 'pick-target' : ''}`}
+                draggable={Boolean(slottedId)}
+                onDragStart={(e) => {
+                  if (!slottedId) return;
+                  e.dataTransfer.setData('text/rod-slot', String(idx));
+                  e.dataTransfer.setData('text/rod-skill', slottedId);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOverSlot(idx);
+                }}
+                onDragLeave={() => setDragOverSlot((prev) => (prev === idx ? null : prev))}
+                onDrop={(e) => handleDropOnSlot(idx, e)}
+                onClick={() => handleSlotClick(idx)}
+              >
+                <span className="skill-slot-index">槽位 {idx + 1}</span>
+                {def && rt ? (
+                  <>
+                    <div className="skill-slot-name-row">
+                      <span className="skill-slot-name">{def.name}</span>
+                      <span className="skill-slot-lv">Lv.{rt.level}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="skill-slot-remove"
+                      title="卸下技能"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        unequipSkillSlot(idx);
+                      }}
+                    >
+                      ×
+                    </button>
+                  </>
+                ) : (
+                  <span className="skill-slot-empty-label">
+                    {pickedSkill ? '點擊放入' : '空欄位'}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="skill-cards-grid">
         {SKILL_ORDER.map((id) => {
           const def = SKILLS[id];
           const rt = skills[id];
-          const canAllocate = availableSkillPoints > 0;
+          const unlocked = isSkillUnlocked(id, heroLevel);
+          const equippedIdx = equippedSkillSlots.indexOf(id);
+          const canAllocate = unlocked && availableSkillPoints > 0;
           const multPct = Math.round(
             (def.baseMultiplier + (rt.level - 1) * def.perLevelMultiplier) * 100,
           );
@@ -22,30 +122,55 @@ export function SkillsPanel() {
               : id === 'whirlwind'
                 ? `目前倍率：3 段 × ${multPct}% 攻擊力`
                 : `目前倍率：${multPct}% 攻擊力`;
+          const isPicked = pickedSkill === id;
+
           return (
-            <div key={id} className="skill-card">
+            <div
+              key={id}
+              className={`skill-card ${!unlocked ? 'is-locked' : ''} ${isPicked ? 'is-picked' : ''}`}
+              draggable={unlocked}
+              onDragStart={(e) => {
+                if (!unlocked) return;
+                e.dataTransfer.setData('text/rod-skill', id);
+              }}
+              onClick={() => {
+                if (!unlocked) return;
+                setPickedSkill((prev) => (prev === id ? null : id));
+              }}
+            >
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                  <strong style={{ color: '#fde68a' }}>{def.name}</strong>
-                  <span style={{ color: '#38bdf8', fontWeight: 700 }}>Lv.{rt.level}</span>
+                <div className="skill-card-title-row">
+                  <div className="skill-card-name-group">
+                    <strong className="skill-card-name">{def.name}</strong>
+                    {unlocked ? (
+                      <span className="skill-card-lv-inline">Lv.{rt.level}</span>
+                    ) : (
+                      <span className="skill-card-lock-chip">🔒 Lv.{def.unlockLevel} 解鎖</span>
+                    )}
+                  </div>
+                  {unlocked && equippedIdx !== -1 && (
+                    <span className="skill-equipped-badge">已配置 #{equippedIdx + 1}</span>
+                  )}
                 </div>
-                <p style={{ fontSize: 11.5, color: '#cbd5e1', lineHeight: 1.45 }}>
-                  {def.description}
-                </p>
-                <div style={{ fontSize: 11, color: '#7dd3fc', marginTop: 4, fontWeight: 600 }}>
-                  {scaledSummary}
-                </div>
-                <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 4 }}>
+                <p className="skill-card-desc">{def.description}</p>
+                <div className="skill-card-scaled">{scaledSummary}</div>
+                <div className="skill-card-meta">
                   冷卻時間：{def.cooldown} 秒
+                  {unlocked ? ' · 可拖曳或點擊配置至欄位' : ` · 角色達 Lv.${def.unlockLevel} 自動習得`}
                 </div>
               </div>
               <button
                 type="button"
                 className="hud-btn hud-btn-gold"
                 disabled={!canAllocate}
-                onClick={() => upgradeSkill(id)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  upgradeSkill(id);
+                }}
               >
-                分配 1 點（剩餘 {availableSkillPoints}）
+                {!unlocked
+                  ? `Lv.${def.unlockLevel} 解鎖`
+                  : `分配 1 點（剩餘 ${availableSkillPoints}）`}
               </button>
             </div>
           );
@@ -56,14 +181,27 @@ export function SkillsPanel() {
 }
 
 export function SkillActionBar() {
+  const heroLevel = useGameStore((s) => s.party[0].level);
   const skills = useGameStore((s) => s.skills);
+  const equippedSkillSlots = useGameStore((s) => s.equippedSkillSlots);
   const autoCastSkills = useGameStore((s) => s.autoCastSkills);
   const castSkill = useGameStore((s) => s.castSkill);
   const toggleAutoCast = useGameStore((s) => s.toggleAutoCast);
 
   return (
     <div className="skill-bar">
-      {SKILL_ORDER.map((id) => {
+      {Array.from({ length: SKILL_SLOT_COUNT }, (_, idx) => {
+        const id = equippedSkillSlots[idx] ?? null;
+        if (!id || !isSkillUnlocked(id, heroLevel)) {
+          return (
+            <div key={idx} className="skill-btn skill-btn-empty" aria-label={`空技能欄位 ${idx + 1}`}>
+              <span className="skill-btn-empty-txt">
+                {idx === 0 && heroLevel < SKILLS.heavy_cleave.unlockLevel ? 'Lv.2 解鎖' : '空欄'}
+              </span>
+            </div>
+          );
+        }
+
         const def = SKILLS[id];
         const rt = skills[id];
         const onCd = rt.cooldownRemaining > 0;
@@ -72,12 +210,13 @@ export function SkillActionBar() {
           : 0;
         return (
           <button
-            key={id}
+            key={idx}
             className={`skill-btn ${onCd ? 'on-cd' : ''}`}
             disabled={onCd}
             onClick={() => castSkill(id, true)}
             title={def.description}
           >
+            <span className="skill-btn-bg" aria-hidden="true" />
             {onCd && (
               <span
                 className="skill-cd-sweep"

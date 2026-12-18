@@ -5,9 +5,12 @@ import { computeHeroStats, getExpToNextLevel } from '../hero/heroData';
 import { ENEMY_SKILLS, createEnemyForStage } from '../enemies/enemyData';
 import { getBiomeForStage, getStageTier, getWeatherForStage } from '../world/worldData';
 import { RARITY_META, rollEquipmentDrop } from '../equipment/equipmentData';
+import { isSkillUnlocked } from '../skills/skillsData';
 import { playSfx } from '../audio';
 import {
   type CombatStoreSet,
+  autoUnlockSkillsOnLevelUp,
+  resolvePendingSkillHits,
   stepRespawningPhase,
   stepWalkingTransitionPhase,
 } from './combatPhases';
@@ -23,8 +26,8 @@ export function stepCombatSimulation(
   const now = performance.now();
   const clampedRaw = Math.min(rawDelta, 0.08);
 
-  // Pause combat while Offline Summary or Victory modal is open so player never gets killed behind a modal
-  if (s.offlineSummary !== null || s.showVictoryModal) {
+  // Pause combat while Title Screen, Offline Summary, or Victory modal is open
+  if (s.showTitleScreen || s.offlineSummary !== null || s.showVictoryModal) {
     return;
   }
 
@@ -86,16 +89,19 @@ export function stepCombatSimulation(
   // Boss battles are pure HP/survival RPG duels — bossTimer always remains 0
   const bossTimer = 0;
 
-  let vfxEvents = s.vfxEvents.filter((e) => now - e.createdAt < 1100);
+  let vfxEvents = s.vfxEvents.filter((e) => now - e.createdAt < 1200);
   let floatingDamages = s.floatingDamages.filter(
-    (d) => now - d.createdAt < (d.isKillCallout ? 1350 : 1000),
+    (d) => now - d.createdAt < (d.isKillCallout ? 1350 : d.isSkillCallout ? 1150 : 1000),
   );
   let bossClearBanner =
     s.bossClearBanner && now - s.bossClearBanner.createdAt < s.bossClearBanner.durationMs
       ? s.bossClearBanner
       : null;
 
-  let heroAttackAcc = s.heroAttackAcc + dt;
+  const heroActionLockRemaining = Math.max(0, s.heroActionLockRemaining - clampedRaw);
+  const heroLocked = heroActionLockRemaining > 0;
+
+  let heroAttackAcc = heroLocked ? s.heroAttackAcc : s.heroAttackAcc + dt;
   let enemyAttackAcc = s.enemyAttackAcc + dt;
   const heroInterval = 1 / Math.max(0.5, stats.aspd);
 
@@ -112,20 +118,46 @@ export function stepCombatSimulation(
     now - s.activeEnemySkillAt < 1400 ? s.activeEnemySkillName : null;
   let activeEnemySkillAt = s.activeEnemySkillAt;
 
+  // Step delayed multi-hit skill ticks (e.g. Whirlwind 2nd & 3rd hits)
+  const pendingRes = resolvePendingSkillHits(
+    s,
+    enemy,
+    stats,
+    dt,
+    now,
+    vfxEvents,
+    floatingDamages,
+    logs,
+  );
+  const pendingSkillHits = pendingRes.remainingHits;
+  lastEnemyHitAt = pendingRes.lastEnemyHitAt;
+  vfxEvents = pendingRes.vfxEvents;
+  floatingDamages = pendingRes.floatingDamages;
+  logs = pendingRes.logs;
+
   let enemyDied = enemy.hp <= 0;
 
-  // Auto-cast ready hero skill (skip if enemy already fell to a skill)
-  if (!enemyDied && s.autoCastSkills) {
-    const order: SkillId[] = ['war_cry', 'heavy_cleave', 'whirlwind'];
-    for (const sid of order) {
-      if (skills[sid].cooldownRemaining <= 0) {
+  // Auto-cast ready hero skill from equipped 3-slot bar (paused during War Cry action lock)
+  if (!enemyDied && !heroLocked && s.autoCastSkills) {
+    const preferredOrder: SkillId[] = ['war_cry', 'heavy_cleave', 'whirlwind'];
+    for (const sid of preferredOrder) {
+      if (
+        s.equippedSkillSlots.includes(sid) &&
+        isSkillUnlocked(sid, hero.level) &&
+        skills[sid].cooldownRemaining <= 0
+      ) {
         set({
           skills,
           warCryRemaining,
+          heroActionLockRemaining,
+          pendingSkillHits,
           bossTimer: 0,
           party: [{ ...hero, hp: heroHp }],
+          enemy,
+          lastEnemyHitAt,
           vfxEvents,
           floatingDamages,
+          logs,
         });
         get().castSkill(sid, false);
         return;
@@ -133,8 +165,8 @@ export function stepCombatSimulation(
     }
   }
 
-  // Hero melee normal attack
-  if (!enemyDied && heroAttackAcc >= heroInterval) {
+  // Hero melee normal attack (paused during War Cry action lock; normal crits do NOT shake camera)
+  if (!enemyDied && !heroLocked && heroAttackAcc >= heroInterval) {
     heroAttackAcc -= heroInterval;
     const isCrit = Math.random() < stats.critRate;
     const rawDmg = stats.atk * (0.92 + Math.random() * 0.16);
@@ -142,7 +174,6 @@ export function stepCombatSimulation(
     enemy.hp = Math.max(0, enemy.hp - dmg);
     lastAttackAt = now;
     lastEnemyHitAt = now;
-    if (isCrit) lastShakeAt = now;
 
     playSfx(isCrit ? 'crit' : 'slash', s.muted, s.biome);
     vfxEvents = [
@@ -181,7 +212,9 @@ export function stepCombatSimulation(
 
     if (useEnemySkill) {
       lastEnemySkillAt = now;
-      lastShakeAt = now;
+      if (now - lastShakeAt >= 600) {
+        lastShakeAt = now;
+      }
       activeEnemySkillName = `${enemy.name}・${skillDef.name}`;
       activeEnemySkillAt = now;
       playSfx('enemy_skill', s.muted, s.biome);
@@ -236,6 +269,8 @@ export function stepCombatSimulation(
         floatingDamages,
         heroAttackAcc: 0,
         enemyAttackAcc: 0,
+        heroActionLockRemaining: 0,
+        pendingSkillHits: [],
         footstepAcc: 0,
         logs: pushLog(logs, 'system', `☠️ 羅德遭 ${enemy.name} 擊倒！請強化屬性或穿戴裝備後再戰。`),
       });
@@ -287,10 +322,14 @@ export function stepCombatSimulation(
       nextLevel += 1;
       leveledUp = true;
     }
+    let equippedSkillSlots = s.equippedSkillSlots;
     if (leveledUp) {
       const levelsGained = nextLevel - hero.level;
       playSfx('level_up', s.muted, s.biome);
       logs = pushLog(logs, 'exp', `升級！羅德達到 Lv.${nextLevel}！（技能點 +${levelsGained}）`);
+      const unlockedRes = autoUnlockSkillsOnLevelUp(hero.level, nextLevel, equippedSkillSlots, logs);
+      equippedSkillSlots = unlockedRes.equippedSkillSlots;
+      logs = unlockedRes.logs;
     }
 
     const dropped = rollEquipmentDrop(s.stage, enemy.tier);
@@ -395,12 +434,15 @@ export function stepCombatSimulation(
       portalFlashed: false,
       enemyTelegraphing: false,
       hitStopRemaining: 0,
+      heroActionLockRemaining: 0,
+      pendingSkillHits: [],
       footstepAcc: 0,
       party: [updatedHero],
       gold: s.gold + goldGain,
       materials: s.materials + matGain,
       inventory,
       skills,
+      equippedSkillSlots,
       warCryRemaining,
       heroAttackAcc: 0,
       enemyAttackAcc: 0,
@@ -431,6 +473,8 @@ export function stepCombatSimulation(
     activeEnemySkillName,
     activeEnemySkillAt,
     hitStopRemaining,
+    heroActionLockRemaining,
+    pendingSkillHits,
     bossClearBanner,
     skills,
     warCryRemaining,
