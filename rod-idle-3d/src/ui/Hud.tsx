@@ -158,6 +158,8 @@ export function TopBar() {
   const zoneName = useGameStore((s) => s.zoneName);
   const weather = useGameStore((s) => s.weather);
   const weatherOverride = useGameStore((s) => s.weatherOverride);
+  const killsInStage = useGameStore((s) => s.killsInStage);
+  const enemyTier = useGameStore((s) => s.enemy.tier);
   const heroLevel = useGameStore((s) => s.party[0].level);
   const gold = useGameStore((s) => s.gold);
   const materials = useGameStore((s) => s.materials);
@@ -178,6 +180,13 @@ export function TopBar() {
           <span className="stage-pill">
             {zoneName} #{stage}
           </span>
+          {enemyTier === 'normal' && (
+            <div className="kill-pips top-pips-mobile" aria-label={`討伐進度 ${killsInStage}/5`}>
+              {[0, 1, 2, 3, 4].map((idx) => (
+                <span key={idx} className={`pip ${idx < killsInStage ? 'filled' : ''}`} />
+              ))}
+            </div>
+          )}
           <span className={`weather-pill weather-${weather}`} title={`目前天氣：${weatherMeta.label}`}>
             <span>{weatherMeta.icon}</span>
             <span className="weather-label">{weatherMeta.label}</span>
@@ -188,15 +197,13 @@ export function TopBar() {
           <button className="hud-btn hud-btn-gold" onClick={cycleSpeed} title="切換戰鬥倍速">
             {speed}x
           </button>
-          <button className="hud-btn" onClick={toggleMute} title="音效開關">
-            {muted ? '🔇' : '🔊'}
-          </button>
           <button
-            className="hud-btn"
+            className={`hud-btn ${debugOpen ? 'hud-btn-gold' : ''}`}
             onClick={() => setDebugOpen((v) => !v)}
-            title="預覽／除錯選單"
+            title="更多功能與預覽選單"
+            aria-label="展開功能選單"
           >
-            ⚙
+            ⋯
           </button>
         </div>
       </div>
@@ -225,7 +232,15 @@ export function TopBar() {
 
       {debugOpen && (
         <div className="debug-menu glass-panel-gold">
-          <div className="debug-menu-title">⚙ 預覽／除錯選單</div>
+          <div className="debug-menu-header">
+            <span className="debug-menu-title">⚙ 功能與預覽選單</span>
+            <button className="hud-btn" onClick={() => setDebugOpen(false)}>
+              ✕
+            </button>
+          </div>
+          <button className="hud-btn debug-sound-row" onClick={toggleMute}>
+            {muted ? '🔇 音效目前：關閉（點此開啟）' : '🔊 音效目前：開啟（點此靜音）'}
+          </button>
           <div className="debug-grid">
             {DEBUG_JUMPS.map((j) => (
               <button
@@ -284,7 +299,9 @@ export function EnemyHud() {
   const timerPct = Math.max(0, Math.min(100, (bossTimer / 30) * 100));
 
   return (
-    <div className={`enemy-hud ${enemy.tier !== 'normal' ? 'glass-panel-gold' : 'glass-panel'}`}>
+    <div
+      className={`enemy-hud ${enemy.tier !== 'normal' ? 'glass-panel-gold is-boss' : 'glass-panel is-normal'}`}
+    >
       <div className="enemy-header">
         <div className="enemy-title-group">
           {enemy.tier === 'major_boss' && <span className="tier-badge major">大 BOSS</span>}
@@ -292,13 +309,6 @@ export function EnemyHud() {
           <span className="enemy-name-text">{enemy.name}</span>
         </div>
         <div className="enemy-header-right">
-          {enemy.tier === 'normal' && (
-            <div className="kill-pips kill-pips-mobile" aria-label={`討伐進度 ${killsInStage}/5`}>
-              {[0, 1, 2, 3, 4].map((idx) => (
-                <span key={idx} className={`pip ${idx < killsInStage ? 'filled' : ''}`} />
-              ))}
-            </div>
-          )}
           <span className="enemy-hp-numbers">
             {formatNum(enemy.hp)} / {formatNum(enemy.maxHp)}
           </span>
@@ -421,54 +431,58 @@ function HeroTabDrawer() {
 
   return (
     <>
-      <div className="stats-summary-grid">
-        <div className="stat-card">
-          <span className="stat-card-label">攻擊力 ATK</span>
-          <span className="stat-card-value">{formatNum(stats.atk)}</span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-card-label">最大生命 HP</span>
-          <span className="stat-card-value">{formatNum(stats.maxHp)}</span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-card-label">防禦力 DEF</span>
-          <span className="stat-card-value">{formatNum(stats.def)}</span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-card-label">暴擊率 / 暴傷</span>
-          <span className="stat-card-value">
-            {Math.round(stats.critRate * 100)}% / {Math.round(stats.critDmg * 100)}%
-          </span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-card-label">攻速 ASPD</span>
-          <span className="stat-card-value">{stats.aspd.toFixed(2)}/s</span>
+      <div className="tab-sticky-top">
+        <div className="stats-summary-grid">
+          <div className="stat-card">
+            <span className="stat-card-label">攻擊力 ATK</span>
+            <span className="stat-card-value">{formatNum(stats.atk)}</span>
+          </div>
+          <div className="stat-card">
+            <span className="stat-card-label">最大生命 HP</span>
+            <span className="stat-card-value">{formatNum(stats.maxHp)}</span>
+          </div>
+          <div className="stat-card">
+            <span className="stat-card-label">防禦力 DEF</span>
+            <span className="stat-card-value">{formatNum(stats.def)}</span>
+          </div>
+          <div className="stat-card">
+            <span className="stat-card-label">暴擊率 / 暴傷</span>
+            <span className="stat-card-value">
+              {Math.round(stats.critRate * 100)}% / {Math.round(stats.critDmg * 100)}%
+            </span>
+          </div>
+          <div className="stat-card">
+            <span className="stat-card-label">攻速 ASPD</span>
+            <span className="stat-card-value">{stats.aspd.toFixed(2)}/s</span>
+          </div>
         </div>
       </div>
 
-      <div className="upgrade-list">
-        {UPGRADE_META.map((u) => {
-          const lv = hero.upgrades[u.key];
-          const cost = getUpgradeCost(lv);
-          const canAfford = gold >= cost;
-          return (
-            <div key={u.key} className="upgrade-row">
-              <div>
-                <div style={{ fontWeight: 700 }}>
-                  {u.label} <span style={{ color: '#fbbf24' }}>Lv.{lv}</span>
+      <div className="tab-scroll-list">
+        <div className="upgrade-list">
+          {UPGRADE_META.map((u) => {
+            const lv = hero.upgrades[u.key];
+            const cost = getUpgradeCost(lv);
+            const canAfford = gold >= cost;
+            return (
+              <div key={u.key} className="upgrade-row">
+                <div>
+                  <div style={{ fontWeight: 700 }}>
+                    {u.label} <span style={{ color: '#fbbf24' }}>Lv.{lv}</span>
+                  </div>
+                  <div style={{ fontSize: 11, color: '#94a3b8' }}>{u.desc}</div>
                 </div>
-                <div style={{ fontSize: 11, color: '#94a3b8' }}>{u.desc}</div>
+                <button
+                  className="hud-btn hud-btn-gold"
+                  disabled={!canAfford}
+                  onClick={() => upgradeStat(u.key)}
+                >
+                  💰 {formatNum(cost)}
+                </button>
               </div>
-              <button
-                className="hud-btn hud-btn-gold"
-                disabled={!canAfford}
-                onClick={() => upgradeStat(u.key)}
-              >
-                💰 {formatNum(cost)}
-              </button>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
     </>
   );
@@ -486,128 +500,132 @@ function ItemsTabDrawer() {
 
   return (
     <>
-      <div className="equip-slots-grid">
-        {slots.map((slot) => {
-          const item = equipped[slot];
-          const color = item ? RARITY_META[item.rarity].color : 'rgba(148,163,184,0.28)';
-          return (
-            <div
-              key={slot}
-              className="equip-slot-card"
-              style={{
-                borderColor: color,
-                boxShadow: item ? `0 0 12px ${color}24` : undefined,
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#94a3b8' }}>
-                <span>{SLOT_LABELS[slot]}</span>
-                {item && (
-                  <span style={{ color, fontWeight: 700 }}>
-                    {RARITY_META[item.rarity].label}
-                  </span>
+      <div className="tab-sticky-top">
+        <div className="equip-slots-grid">
+          {slots.map((slot) => {
+            const item = equipped[slot];
+            const color = item ? RARITY_META[item.rarity].color : 'rgba(148,163,184,0.28)';
+            return (
+              <div
+                key={slot}
+                className="equip-slot-card"
+                style={{
+                  borderColor: color,
+                  boxShadow: item ? `0 0 12px ${color}24` : undefined,
+                }}
+              >
+                <div className="equip-slot-top">
+                  <span>{SLOT_LABELS[slot]}</span>
+                  {item && (
+                    <span style={{ color, fontWeight: 700 }}>
+                      {RARITY_META[item.rarity].label}
+                    </span>
+                  )}
+                </div>
+                {item ? (
+                  <div className="equip-slot-body">
+                    <div
+                      className="equip-icon-frame"
+                      style={{
+                        borderColor: color,
+                        boxShadow: `0 0 12px ${color}66, inset 0 0 6px ${color}33`,
+                      }}
+                    >
+                      <img
+                        className="equip-icon-img"
+                        src={item.icon || getEquipmentIcon(item.biome, item.slot)}
+                        alt={item.name}
+                      />
+                    </div>
+                    <div className="equip-slot-info">
+                      <div className="equip-item-name" style={{ color }}>
+                        {item.name}
+                      </div>
+                      <div className="equip-item-stats">{formatItemStats(item)}</div>
+                      <div className="equip-item-power">戰力 {formatNum(item.powerScore)}</div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="equip-slot-body">
+                    <div className="equip-icon-empty" aria-hidden="true">
+                      {SLOT_EMPTY_ICONS[slot]}
+                    </div>
+                    <div style={{ color: '#64748b', fontSize: 11 }}>未裝備</div>
+                  </div>
                 )}
               </div>
-              {item ? (
-                <div className="equip-slot-body">
-                  <div
-                    className="equip-icon-frame"
-                    style={{
-                      borderColor: color,
-                      boxShadow: `0 0 12px ${color}66, inset 0 0 6px ${color}33`,
-                    }}
-                  >
-                    <img
-                      className="equip-icon-img"
-                      src={item.icon || getEquipmentIcon(item.biome, item.slot)}
-                      alt={item.name}
-                    />
-                  </div>
-                  <div className="equip-slot-info">
-                    <div className="equip-item-name" style={{ color }}>
-                      {item.name}
-                    </div>
-                    <div className="equip-item-stats">{formatItemStats(item)}</div>
-                    <div className="equip-item-power">戰力 {item.powerScore}</div>
-                  </div>
-                </div>
-              ) : (
-                <div className="equip-slot-body">
-                  <div className="equip-icon-empty" aria-hidden="true">
-                    {SLOT_EMPTY_ICONS[slot]}
-                  </div>
-                  <div style={{ color: '#64748b', fontSize: 12 }}>尚未裝備</div>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
 
-      <div className="inv-toolbar">
-        <span style={{ fontSize: 12, color: '#94a3b8' }}>背包裝備（{inventory.length}/40）</span>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button className="hud-btn hud-btn-gold" onClick={autoEquipBest}>
-            一鍵裝備最強
-          </button>
-          <button className="hud-btn hud-btn-danger" onClick={dismantleAllLower}>
-            分解低戰力
-          </button>
+        <div className="inv-toolbar">
+          <span style={{ fontSize: 12, color: '#94a3b8' }}>背包裝備（{inventory.length}/40）</span>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button className="hud-btn hud-btn-gold" onClick={autoEquipBest}>
+              ⚡ 一鍵裝備最強
+            </button>
+            <button className="hud-btn hud-btn-danger" onClick={dismantleAllLower}>
+              ♻️ 分解低戰力
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="inv-list">
-        {inventory.length === 0 ? (
-          <div style={{ fontSize: 12, color: '#64748b', textAlign: 'center', padding: 12 }}>
-            尚無閒置裝備，擊敗魔物或鍛造可獲得新裝備。
-          </div>
-        ) : (
-          inventory.map((item) => {
-            const meta = RARITY_META[item.rarity];
-            return (
-              <div
-                key={item.uid}
-                className="inv-item-row"
-                style={{ borderLeftColor: meta.color }}
-              >
-                <div className="inv-item-main">
-                  <div
-                    className="equip-icon-frame"
-                    style={{
-                      borderColor: meta.color,
-                      boxShadow: `0 0 10px ${meta.color}55, inset 0 0 5px ${meta.color}2a`,
-                    }}
-                  >
-                    <img
-                      className="equip-icon-img"
-                      src={item.icon || getEquipmentIcon(item.biome, item.slot)}
-                      alt={item.name}
-                    />
-                  </div>
-                  <div className="inv-item-info">
-                    <div className="inv-item-title" style={{ color: meta.color }}>
-                      <span>
-                        [{SLOT_LABELS[item.slot]}] {item.name}
-                      </span>
-                      <span className="equip-item-power">(戰力 {item.powerScore})</span>
+      <div className="tab-scroll-list">
+        <div className="inv-list">
+          {inventory.length === 0 ? (
+            <div style={{ fontSize: 12, color: '#64748b', textAlign: 'center', padding: 18 }}>
+              尚無閒置裝備，擊敗魔物或鍛造可獲得新裝備。
+            </div>
+          ) : (
+            inventory.map((item) => {
+              const meta = RARITY_META[item.rarity];
+              return (
+                <div
+                  key={item.uid}
+                  className="inv-item-row"
+                  style={{ borderLeftColor: meta.color }}
+                >
+                  <div className="inv-item-main">
+                    <div
+                      className="equip-icon-frame"
+                      style={{
+                        borderColor: meta.color,
+                        boxShadow: `0 0 10px ${meta.color}55, inset 0 0 5px ${meta.color}2a`,
+                      }}
+                    >
+                      <img
+                        className="equip-icon-img"
+                        src={item.icon || getEquipmentIcon(item.biome, item.slot)}
+                        alt={item.name}
+                      />
                     </div>
-                    <div className="equip-item-stats">{formatItemStats(item)}</div>
+                    <div className="inv-item-info">
+                      <div className="inv-item-title" style={{ color: meta.color }}>
+                        <span>
+                          [{SLOT_LABELS[item.slot]}] {item.name}
+                        </span>
+                        <span className="equip-item-power">(戰力 {formatNum(item.powerScore)})</span>
+                      </div>
+                      <div className="equip-item-stats">{formatItemStats(item)}</div>
+                    </div>
+                  </div>
+                  <div className="inv-item-actions">
+                    <button className="hud-btn hud-btn-gold" onClick={() => equipItem(item.uid)}>
+                      裝備
+                    </button>
+                    <button
+                      className="hud-btn hud-btn-danger"
+                      onClick={() => dismantleItem(item.uid)}
+                    >
+                      分解
+                    </button>
                   </div>
                 </div>
-                <div className="inv-item-actions">
-                  <button className="hud-btn hud-btn-gold" onClick={() => equipItem(item.uid)}>
-                    裝備
-                  </button>
-                  <button
-                    className="hud-btn hud-btn-danger"
-                    onClick={() => dismantleItem(item.uid)}
-                  >
-                    分解
-                  </button>
-                </div>
-              </div>
-            );
-          })
-        )}
+              );
+            })
+          )}
+        </div>
       </div>
     </>
   );
@@ -619,7 +637,8 @@ function SkillsTabDrawer() {
   const upgradeSkill = useGameStore((s) => s.upgradeSkill);
 
   return (
-    <div className="skill-cards-grid">
+    <div className="tab-scroll-list">
+      <div className="skill-cards-grid">
       {SKILL_ORDER.map((id) => {
         const def = SKILLS[id];
         const rt = skills[id];
@@ -657,6 +676,7 @@ function SkillsTabDrawer() {
           </div>
         );
       })}
+      </div>
     </div>
   );
 }
@@ -667,7 +687,8 @@ function CraftTabDrawer() {
   const craftRecipe = useGameStore((s) => s.craftRecipe);
 
   return (
-    <div className="recipe-grid">
+    <div className="tab-scroll-list">
+      <div className="recipe-grid">
       {CRAFT_RECIPES.map((recipe) => {
         const meta = RARITY_META[recipe.rarity];
         const canAfford = gold >= recipe.goldCost && materials >= recipe.materialCost;
@@ -721,6 +742,7 @@ function CraftTabDrawer() {
           </div>
         );
       })}
+      </div>
     </div>
   );
 }
@@ -750,33 +772,35 @@ function HomeTabDrawer() {
 
   return (
     <>
-      <div className="save-box">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <strong style={{ fontSize: 12.5 }}>💾 存檔碼管理（Base64）</strong>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button className="hud-btn hud-btn-gold" onClick={handleExport}>
-              匯出存檔碼
-            </button>
-            <button className="hud-btn" onClick={handleImport}>
-              匯入存檔碼
-            </button>
+      <div className="tab-sticky-top">
+        <div className="save-box">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+            <strong style={{ fontSize: 12.5 }}>💾 存檔碼管理（Base64）</strong>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button className="hud-btn hud-btn-gold" onClick={handleExport}>
+                匯出存檔碼
+              </button>
+              <button className="hud-btn" onClick={handleImport}>
+                匯入存檔碼
+              </button>
+            </div>
           </div>
+          <textarea
+            id="save-code-input"
+            name="saveCode"
+            className="save-textarea"
+            value={saveCode}
+            onChange={(e) => setSaveCode(e.target.value)}
+            placeholder="點擊「匯出存檔碼」產生備份，或貼上存檔碼後點「匯入存檔碼」..."
+          />
+          {saveMsg && <div style={{ fontSize: 11.5, color: '#fde68a' }}>{saveMsg}</div>}
         </div>
-        <textarea
-          id="save-code-input"
-          name="saveCode"
-          className="save-textarea"
-          value={saveCode}
-          onChange={(e) => setSaveCode(e.target.value)}
-          placeholder="點擊「匯出存檔碼」產生備份，或貼上存檔碼後點「匯入存檔碼」..."
-        />
-        {saveMsg && <div style={{ fontSize: 11.5, color: '#fde68a' }}>{saveMsg}</div>}
-      </div>
-
-      <div>
-        <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: '#cbd5e1' }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: '#cbd5e1' }}>
           完整戰鬥紀錄
         </div>
+      </div>
+
+      <div className="tab-scroll-list">
         <div className="full-log-box">
           {logs.map((entry) => (
             <div key={entry.id} className={`log-entry ${entry.category}`}>
@@ -792,6 +816,12 @@ function HomeTabDrawer() {
 export function TabDrawer() {
   const activeTab = useGameStore((s) => s.activeTab);
   const setTab = useGameStore((s) => s.setTab);
+  const gold = useGameStore((s) => s.gold);
+  const materials = useGameStore((s) => s.materials);
+  const combatPhase = useGameStore((s) => s.combatPhase);
+  const stage = useGameStore((s) => s.stage);
+  const retreatToSafeFarm = useGameStore((s) => s.retreatToSafeFarm);
+  const retryCurrentStage = useGameStore((s) => s.retryCurrentStage);
 
   if (!activeTab) return null;
 
@@ -800,11 +830,43 @@ export function TabDrawer() {
   return (
     <section className="drawer-panel glass-panel-gold">
       <div className="drawer-header">
-        <span>{title}面板</span>
-        <button className="hud-btn" onClick={() => setTab(null)}>
-          ✕ 收合
+        <div className="drawer-header-left">
+          <span className="drawer-title">{title}面板</span>
+          <span className="drawer-live-wallet">
+            💰 {formatNum(gold)} · 💎 {formatNum(materials)}
+          </span>
+        </div>
+        <button className="hud-btn drawer-close-btn" onClick={() => setTab(null)}>
+          ✕ 關閉
         </button>
       </div>
+
+      {combatPhase === 'defeated' && (
+        <div className="drawer-defeat-bar">
+          <span>☠️ 戰敗強化中</span>
+          <div className="defeat-compact-actions">
+            <button
+              className="hud-btn defeat-compact-retry"
+              onClick={() => {
+                setTab(null);
+                retryCurrentStage();
+              }}
+            >
+              ⚔️ 滿血再戰 (#{stage})
+            </button>
+            <button
+              className="hud-btn defeat-compact-retreat"
+              onClick={() => {
+                setTab(null);
+                retreatToSafeFarm();
+              }}
+            >
+              🔄 安全農怪
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="drawer-body">
         {activeTab === 'hero' && <HeroTabDrawer />}
         {activeTab === 'items' && <ItemsTabDrawer />}

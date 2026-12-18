@@ -1902,3 +1902,375 @@ body,
     gap: 8px;
   }
 }
+
+/* ==========================================================================
+   V3 Mobile Native Frameless Top HUD & Full-Screen App-Style Tab Sheets
+   ========================================================================== */
+
+.top-pips-mobile {
+  display: none;
+}
+
+.debug-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.debug-sound-row {
+  width: 100%;
+  text-align: center;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+/* Shared Drawer Sticky Header + Independent Scrollable List */
+.drawer-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.drawer-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.drawer-live-wallet {
+  font-size: 12px;
+  font-weight: 700;
+  color: #e2e8f0;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  white-space: nowrap;
+}
+
+.drawer-close-btn {
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.drawer-defeat-bar {
+  display: none;
+}
+
+.drawer-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 10px 14px;
+  gap: 10px;
+}
+
+.tab-sticky-top {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tab-scroll-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+}
+
+.equip-slot-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.full-log-box {
+  max-height: none;
+  overflow-y: visible;
+}
+
+/* Mobile-Native Overhaul (<= 640px) */
+@media (max-width: 640px) {
+  /* Hide top HUD when full-screen tab sheet is active */
+  .top-hud-wrap.drawer-open-hide-mobile {
+    display: none;
+  }
+
+  /* 1. Frameless Mobile-Native Top HUD */
+  .hud-layer {
+    padding: 0;
+  }
+
+  .top-hud-wrap {
+    width: 100%;
+    padding: max(6px, env(safe-area-inset-top)) 10px 8px;
+    gap: 4px;
+    background: linear-gradient(
+      180deg,
+      rgba(9, 13, 24, 0.76) 0%,
+      rgba(9, 13, 24, 0.42) 68%,
+      rgba(9, 13, 24, 0) 100%
+    );
+  }
+
+  .top-bar {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    padding: 0;
+    gap: 3px;
+    border-radius: 0;
+  }
+
+  .top-zone-group {
+    gap: 6px;
+  }
+
+  .stage-pill {
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid rgba(251, 191, 36, 0.48);
+    padding: 2px 8px;
+    font-size: 11.5px;
+    backdrop-filter: blur(6px);
+  }
+
+  .top-pips-mobile {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .top-pips-mobile .pip {
+    width: 6.5px;
+    height: 6.5px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  }
+
+  .weather-pill {
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    padding: 1px 6px;
+    font-size: 12px;
+  }
+
+  .top-actions-mobile .hud-btn {
+    background: rgba(15, 23, 42, 0.68);
+    backdrop-filter: blur(6px);
+    padding: 3px 9px;
+    font-size: 12px;
+    border-radius: 999px;
+  }
+
+  .debug-menu {
+    max-width: calc(100vw - 20px);
+    max-height: calc(100dvh - 110px);
+    overflow-y: auto;
+    background: rgba(12, 16, 28, 0.95);
+    z-index: 45;
+  }
+
+  /* Frameless floating resource micro-row */
+  .top-row-resources {
+    border-top: none;
+    padding-top: 0;
+    justify-content: flex-start;
+    gap: 10px;
+    font-size: 11px;
+    color: #f8fafc;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.9);
+  }
+
+  /* Slim cinematic floating Enemy HP bar (frameless on normal mobs!) */
+  .enemy-hud.is-normal {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    padding: 2px 2px 0;
+    gap: 3px;
+  }
+
+  .enemy-hud.is-normal .enemy-name-text,
+  .enemy-hud.is-normal .enemy-hp-numbers {
+    text-shadow: 0 1px 5px rgba(0, 0, 0, 0.95), 0 0 2px rgba(0, 0, 0, 0.95);
+  }
+
+  .enemy-hud.is-normal .bar-track {
+    height: 7px;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  }
+
+  .enemy-hud.is-boss {
+    padding: 5px 9px;
+    border-radius: 10px;
+    background: rgba(15, 20, 32, 0.74);
+  }
+
+  .walking-banner-pill {
+    top: 98px;
+  }
+
+  /* 2. Full-Screen App-Style Tab Sheet (above fixed bottom 5-tab bar) */
+  .bottom-hud-wrap.has-drawer {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 42;
+    padding: 0;
+    gap: 0;
+    background: linear-gradient(180deg, #0b101d 0%, #0f172a 100%);
+    pointer-events: auto;
+  }
+
+  .bottom-hud-wrap.has-drawer .drawer-panel {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    height: auto;
+    width: 100%;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    padding-top: env(safe-area-inset-top);
+    animation: none;
+  }
+
+  .bottom-hud-wrap.has-drawer .drawer-header {
+    padding: 10px 12px;
+    background: rgba(15, 23, 42, 0.92);
+    border-bottom: 1px solid rgba(251, 191, 36, 0.28);
+  }
+
+  .bottom-hud-wrap.has-drawer .drawer-body {
+    padding: 10px 12px 8px;
+    gap: 8px;
+  }
+
+  /* Hide hero bars & skills when full-screen sheet is open so 5-tab nav stays compact at bottom */
+  .bottom-hud-wrap.has-drawer .bottom-dock {
+    border-radius: 0;
+    background: rgba(11, 15, 25, 0.98);
+    border-top: 1px solid rgba(251, 191, 36, 0.28);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.45);
+  }
+
+  .bottom-hud-wrap.has-drawer .hero-skill-row {
+    display: none;
+  }
+
+  /* Embedded defeat bar inside full-screen sheet (replaces floating compact banner) */
+  .drawer-defeat-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 12px;
+    background: linear-gradient(135deg, rgba(127, 29, 29, 0.92), rgba(69, 10, 10, 0.92));
+    border-bottom: 1px solid rgba(251, 113, 133, 0.55);
+    color: #ffe4e6;
+    font-size: 12px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+
+  .defeat-compact-banner {
+    display: none;
+  }
+
+  /* Compact 3-column Equipped Slots on Mobile (keeps huge scroll room for backpack!) */
+  .equip-slots-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 6px;
+  }
+
+  .equip-slot-card {
+    padding: 6px;
+    gap: 4px;
+  }
+
+  .equip-slot-top {
+    font-size: 10px;
+  }
+
+  .equip-slot-body {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 4px;
+  }
+
+  .equip-slot-card .equip-icon-frame,
+  .equip-slot-card .equip-icon-empty {
+    width: 38px;
+    height: 38px;
+    font-size: 18px;
+  }
+
+  .equip-slot-card .equip-item-name {
+    font-size: 10.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .equip-slot-card .equip-item-stats {
+    display: none;
+  }
+
+  .equip-slot-card .equip-item-power {
+    font-size: 10px;
+  }
+
+  .inv-toolbar {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: rgba(30, 41, 59, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+  }
+
+  /* Compact Hero stats grid on mobile */
+  .stats-summary-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .stat-card {
+    padding: 6px 7px;
+  }
+
+  .stat-card-label {
+    font-size: 10px;
+  }
+
+  .stat-card-value {
+    font-size: 12px;
+  }
+
+  .save-textarea {
+    min-height: 46px;
+  }
+}
