@@ -1,11 +1,11 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { createCombatSlice } from '../modules/combat';
-import { createCraftingSlice } from '../modules/crafting';
-import { createEquipmentSlice } from '../modules/equipment';
-import { createHeroSlice } from '../modules/hero';
-import { createSaveSlice, rehydrateGameState } from '../modules/save';
-import { createSkillsSlice } from '../modules/skills';
+import { createCombatSlice } from '../modules/combat/combatSlice';
+import { createCraftingSlice } from '../modules/crafting/craftingSlice';
+import { createEquipmentSlice } from '../modules/equipment/equipmentSlice';
+import { createHeroSlice } from '../modules/hero/heroSlice';
+import { createSaveSlice, rehydrateGameState } from '../modules/save/saveSlice';
+import { createSkillsSlice } from '../modules/skills/skillsSlice';
 import type { GameState } from '../shared/types';
 
 export type { GameState };

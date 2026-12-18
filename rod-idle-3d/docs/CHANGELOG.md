@@ -12,6 +12,17 @@
 
 ---
 
+## [v5.0.1] 2026-12-18 — 修復模組化重構後的循環依賴初始化錯誤與漏載裝備彈窗 CSS
+- **改動重點**：
+  - 修復 `store/gameStore.ts` 與各純邏輯／Slice 檔透過 barrel `index.ts` 跨模組引入所造成的 **9 條循環依賴**（導致啟動時拋出 `ReferenceError: Cannot access 'createCombatSlice' before initialization`）。
+  - 所有 `*Slice.ts`、`*Data.ts`、`combatSimulation.ts`、`combatPhases.ts` 與 `gameStore.ts` 改為直接引入對應純資料／純 Slice 檔，徹底切斷 Store 層與 React/Three.js UI 元件的循環引用（循環依賴降為 `0`）。
+  - 補上 `src/main.tsx` 遺漏載入的 `src/modules/equipment/equipmentModals.css`（裝備詳情與一鍵分解彈窗樣式）。
+- **影響模組**：`store/gameStore.ts`、`main.tsx`、`combat`、`crafting`、`save`、`skills`
+- **驗證結果**：循環依賴檢查 `0` 條、Store 載入與戰鬥模擬測試 PASS、`npm run build`（`tsc -b && vite build`）零錯誤通過。
+- **交接備註**：**`gameStore.ts` 與任何 `*Slice.ts` / `*Data.ts` 嚴禁透過模組 barrel `index.ts` 引入其他模組**（因 `index.ts` 會 re-export 依賴 `useGameStore` 的 `.tsx` 元件，必觸發循環依賴 TDZ 崩潰）。
+
+---
+
 ## [v5.0] 2026-12-18 — 一功能一模組架構重構與 AI 交接守則建立
 - **改動重點**：
   - 將全專案破千行巨型單檔（`index.css` 2,721 行、`CombatVfx.tsx` 2,274 行、`Hud.tsx` 1,636 行、`gameStore.ts` 1,350 行、`audio.ts` 1,286 行等）重構為 **10 大領域模組**（`health`、`hero`、`equipment`、`skills`、`crafting`、`enemies`、`world`、`combat`、`save`、`audio`）＋ `shared/` 共用層。

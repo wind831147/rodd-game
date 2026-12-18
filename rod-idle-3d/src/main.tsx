@@ -11,6 +11,7 @@ import './modules/world/world.css';
 import './modules/health/health.css';
 import './modules/hero/hero.css';
 import './modules/equipment/equipment.css';
+import './modules/equipment/equipmentModals.css';
 import './modules/skills/skills.css';
 import './modules/crafting/crafting.css';
 import './modules/combat/combat.css';

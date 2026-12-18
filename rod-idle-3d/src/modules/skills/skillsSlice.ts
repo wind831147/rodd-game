@@ -1,6 +1,6 @@
 import type { FloatingDamage, GameSlice, SkillId, SkillRuntime } from '../../shared/types';
 import { nextId, pushLog } from '../../shared/format';
-import { computeHeroStats } from '../hero';
+import { computeHeroStats } from '../hero/heroData';
 import { playSfx } from '../audio';
 import { INITIAL_SKILLS, SKILLS } from './skillsData';
 

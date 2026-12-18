@@ -1,10 +1,10 @@
 import type { CombatPhase, GameState, HeroState, SkillId, SkillRuntime } from '../../shared/types';
 import { nextId, pushLog } from '../../shared/format';
-import { computeHeroRegen, computeMitigatedDamage } from '../health';
-import { computeHeroStats, getExpToNextLevel } from '../hero';
-import { ENEMY_SKILLS, createEnemyForStage } from '../enemies';
-import { getBiomeForStage, getStageTier, getWeatherForStage } from '../world';
-import { RARITY_META, rollEquipmentDrop } from '../equipment';
+import { computeHeroRegen, computeMitigatedDamage } from '../health/healthMath';
+import { computeHeroStats, getExpToNextLevel } from '../hero/heroData';
+import { ENEMY_SKILLS, createEnemyForStage } from '../enemies/enemyData';
+import { getBiomeForStage, getStageTier, getWeatherForStage } from '../world/worldData';
+import { RARITY_META, rollEquipmentDrop } from '../equipment/equipmentData';
 import { playSfx } from '../audio';
 import {
   type CombatStoreSet,

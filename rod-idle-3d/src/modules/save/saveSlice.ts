@@ -1,7 +1,7 @@
-import { INITIAL_EQUIPPED, normalizeItem } from '../equipment';
-import { getExpToNextLevel } from '../hero';
-import { createEnemyForStage } from '../enemies';
-import { getBiomeForStage, getWeatherForStage } from '../world';
+import { INITIAL_EQUIPPED, normalizeItem } from '../equipment/equipmentData';
+import { getExpToNextLevel } from '../hero/heroData';
+import { createEnemyForStage } from '../enemies/enemyData';
+import { getBiomeForStage, getWeatherForStage } from '../world/worldData';
 import { pushLog } from '../../shared/format';
 import type {
   EquipmentItem,

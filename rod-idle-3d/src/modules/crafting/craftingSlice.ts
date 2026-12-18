@@ -1,5 +1,5 @@
 import { playSfx } from '../audio';
-import { RARITY_META } from '../equipment';
+import { RARITY_META } from '../equipment/equipmentData';
 import { pushLog } from '../../shared/format';
 import type { GameSlice } from '../../shared/types';
 import { CRAFT_RECIPES, craftEquipment } from './craftingData';

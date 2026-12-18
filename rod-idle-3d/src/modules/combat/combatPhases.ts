@@ -1,6 +1,6 @@
 import type { GameState } from '../../shared/types';
 import { nextId } from '../../shared/format';
-import { createEnemyForStage } from '../enemies';
+import { createEnemyForStage } from '../enemies/enemyData';
 import { playSfx } from '../audio';
 
 export type CombatStoreSet = (

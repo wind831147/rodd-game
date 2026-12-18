@@ -14,9 +14,9 @@ import type {
   WeatherType,
 } from '../../shared/types';
 import { pushLog } from '../../shared/format';
-import { computeHeroStats } from '../hero';
-import { createEnemyForStage } from '../enemies';
-import { getBiomeForStage, getStageTier, getWeatherForStage } from '../world';
+import { computeHeroStats } from '../hero/heroData';
+import { createEnemyForStage } from '../enemies/enemyData';
+import { getBiomeForStage, getStageTier, getWeatherForStage } from '../world/worldData';
 import { playSfx } from '../audio';
 import { stepCombatSimulation } from './combatSimulation';
 

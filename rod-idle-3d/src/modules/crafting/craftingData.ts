@@ -1,5 +1,5 @@
-import { BIOMES } from '../world';
-import { createEquipmentItem } from '../equipment';
+import { BIOMES } from '../world/worldData';
+import { createEquipmentItem } from '../equipment/equipmentData';
 import type { CraftRecipe, EquipmentItem } from '../../shared/types';
 
 export const CRAFT_RECIPES: CraftRecipe[] = [
