@@ -17,6 +17,7 @@ import {
   getUpgradeHardCap,
   getUpgradeMaxLevel,
 } from './heroData';
+import { WeaponPreviewModal } from './WeaponPreviewModal';
 
 export function useHoldRepeat(onTick: () => void, disabled: boolean) {
   const onTickRef = useRef(onTick);
@@ -199,6 +200,7 @@ export function UpgradeRow({
 
 export function HeroPanel() {
   const [lastUpgradedKey, setLastUpgradedKey] = useState<keyof HeroUpgrades | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const hero = useGameStore((s) => s.party[0]);
   const gold = useGameStore((s) => s.gold);
   const getHeroStats = useGameStore((s) => s.getHeroStats);
@@ -252,6 +254,20 @@ export function HeroPanel() {
         <div className="upgrade-hold-tip">
           💡 能力強化上限隨角色等級 1:1 開放（目前上限 Lv.{hero.level}）・長按可連續強化
         </div>
+        {import.meta.env.DEV && (
+          <div className="hero-preview-launch-row">
+            <span className="hero-preview-launch-text">
+              🧪 原型預覽：單手劍／雙手劍（雙手舉肩前）／大鎚（不影響戰鬥）
+            </span>
+            <button
+              type="button"
+              className="hud-btn hero-preview-launch-btn"
+              onClick={() => setPreviewOpen(true)}
+            >
+              🗡️ 武器動作預覽
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="tab-scroll-list">
@@ -272,6 +288,10 @@ export function HeroPanel() {
           ))}
         </div>
       </div>
+
+      {import.meta.env.DEV && (
+        <WeaponPreviewModal open={previewOpen} onClose={() => setPreviewOpen(false)} />
+      )}
     </>
   );
 }

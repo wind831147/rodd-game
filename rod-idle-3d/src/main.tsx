@@ -10,6 +10,7 @@ import './shared/styles/shell.css';
 import './modules/world/world.css';
 import './modules/health/health.css';
 import './modules/hero/hero.css';
+import './modules/hero/weaponPreview.css';
 import './modules/equipment/equipment.css';
 import './modules/equipment/equipmentModals.css';
 import './modules/skills/skills.css';

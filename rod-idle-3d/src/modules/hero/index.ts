@@ -11,3 +11,4 @@ export {
 export { createHeroSlice, type HeroSlice } from './heroSlice';
 export { HeroPanel, UpgradeRow, useHoldRepeat } from './HeroPanel';
 export { HeroModel, type HeroModelProps } from './HeroModel';
+export { WeaponPreviewModal } from './WeaponPreviewModal';
