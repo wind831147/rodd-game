@@ -12,10 +12,7 @@ import { MAX_OFFLINE_SECONDS, computeOfflineRatePreview } from './saveData';
 import './save.css';
 
 export function HomeSavePanel() {
-  const [saveCode, setSaveCode] = useState('');
-  const [saveMsg, setSaveMsg] = useState('');
   const [idleCardOpen, setIdleCardOpen] = useState(false);
-  const [saveCardOpen, setSaveCardOpen] = useState(false);
   const [homeLogFilter, setHomeLogFilter] = useState<'all' | LogCategory>('all');
   const [autoScroll, setAutoScroll] = useState(true);
   const logScrollRef = useRef<HTMLDivElement | null>(null);
@@ -26,8 +23,6 @@ export function HomeSavePanel() {
   const equipped = useGameStore((s) => s.equipped);
   const equippedSkillSlots = useGameStore((s) => s.equippedSkillSlots);
   const logs = useGameStore((s) => s.logs);
-  const exportSaveCode = useGameStore((s) => s.exportSaveCode);
-  const importSaveCode = useGameStore((s) => s.importSaveCode);
 
   const idleRate = useMemo(
     () =>
@@ -55,7 +50,7 @@ export function HomeSavePanel() {
       programmaticScrollRef.current = false;
     });
     return () => cancelAnimationFrame(rafId);
-  }, [autoScroll, orderedLogs, idleCardOpen, saveCardOpen]);
+  }, [autoScroll, orderedLogs, idleCardOpen]);
 
   const handleLogScroll = () => {
     const el = logScrollRef.current;
@@ -66,22 +61,6 @@ export function HomeSavePanel() {
     } else if (distanceFromBottom <= 8) {
       if (!autoScroll) setAutoScroll(true);
     }
-  };
-
-  const handleExport = () => {
-    const code = exportSaveCode();
-    setSaveCode(code);
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(code).catch(() => {});
-      setSaveMsg('已產生並複製 Base64 存檔碼！');
-    } else {
-      setSaveMsg('已產生 Base64 存檔碼，請手動複製。');
-    }
-  };
-
-  const handleImport = () => {
-    const ok = importSaveCode(saveCode);
-    setSaveMsg(ok ? '存檔匯入成功！' : '存檔碼格式錯誤，請確認後再試。');
   };
 
   const activeFilterLabel =
@@ -136,43 +115,6 @@ export function HomeSavePanel() {
               <div className="idle-rate-hint">
                 關閉瀏覽器、切分頁或手機鎖屏超過 1 分鐘自動累計，並連動「一鍵分解」自動保留高戰力裝備。
               </div>
-            </>
-          )}
-        </div>
-
-        <div className={`save-box ${saveCardOpen ? 'is-open' : 'is-collapsed'}`}>
-          <button
-            type="button"
-            className="home-accordion-toggle"
-            aria-expanded={saveCardOpen}
-            onClick={() => setSaveCardOpen((v) => !v)}
-          >
-            <span className="home-accordion-title">
-              <strong>💾 存檔碼管理（Base64）</strong>
-              {!saveCardOpen && <span className="home-accordion-summary">匯出 / 匯入備份</span>}
-            </span>
-            <span className="home-accordion-chevron">{saveCardOpen ? '▴' : '▾'}</span>
-          </button>
-
-          {saveCardOpen && (
-            <>
-              <div className="save-box-actions">
-                <button type="button" className="hud-btn hud-btn-gold" onClick={handleExport}>
-                  匯出存檔碼
-                </button>
-                <button type="button" className="hud-btn" onClick={handleImport}>
-                  匯入存檔碼
-                </button>
-              </div>
-              <textarea
-                id="save-code-input"
-                name="saveCode"
-                className="save-textarea"
-                value={saveCode}
-                onChange={(e) => setSaveCode(e.target.value)}
-                placeholder="點擊「匯出存檔碼」產生備份，或貼上存檔碼後點「匯入存檔碼」..."
-              />
-              {saveMsg && <div className="save-box-msg">{saveMsg}</div>}
             </>
           )}
         </div>

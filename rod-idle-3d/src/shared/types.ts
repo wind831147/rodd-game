@@ -312,6 +312,7 @@ export interface GameState {
   lastSavedAt: number;
   offlineSummary: OfflineSummary | null;
   showTitleScreen: boolean;
+  showSaveModal: boolean;
   hasExistingSave: boolean;
 
   getHeroStats: () => HeroStats;
@@ -347,6 +348,9 @@ export interface GameState {
   craftRecipe: (recipeId: string) => EquipmentItem | null;
 
   startGameFromTitle: () => void;
+  returnToTitle: () => void;
+  openSaveModal: () => void;
+  closeSaveModal: () => void;
   resetNewGame: () => void;
   claimOfflineSummary: () => void;
   checkOfflineProgress: () => void;

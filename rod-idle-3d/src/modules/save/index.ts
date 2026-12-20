@@ -14,5 +14,6 @@ export {
 } from './saveData';
 export { createSaveSlice, rehydrateGameState, type SaveSlice } from './saveSlice';
 export { HomeSavePanel, OfflineAndVictoryModals } from './SaveAndModals';
+export { SaveTransferModal } from './SaveTransferModal';
 export { TitleScreenOverlay } from './TitleScreenOverlay';
 export { useOfflineLifecycle } from './useOfflineLifecycle';

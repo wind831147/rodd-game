@@ -23,7 +23,8 @@ const DEBUG_JUMPS: { stage: number; label: string }[] = [
 ];
 
 export function TopBar() {
-  const [debugOpen, setDebugOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [previewToolsOpen, setPreviewToolsOpen] = useState(false);
   const stage = useGameStore((s) => s.stage);
   const zoneName = useGameStore((s) => s.zoneName);
   const weather = useGameStore((s) => s.weather);
@@ -37,11 +38,14 @@ export function TopBar() {
   const muted = useGameStore((s) => s.muted);
   const cycleSpeed = useGameStore((s) => s.cycleSpeed);
   const toggleMute = useGameStore((s) => s.toggleMute);
+  const returnToTitle = useGameStore((s) => s.returnToTitle);
+  const openSaveModal = useGameStore((s) => s.openSaveModal);
   const debugJumpStage = useGameStore((s) => s.debugJumpStage);
   const debugGrantResources = useGameStore((s) => s.debugGrantResources);
   const debugSetWeather = useGameStore((s) => s.debugSetWeather);
 
   const weatherMeta = WEATHER_META[weather];
+  const closeMenu = () => setMenuOpen(false);
 
   return (
     <header className="top-bar glass-panel-gold">
@@ -68,10 +72,12 @@ export function TopBar() {
             {speed}x
           </button>
           <button
-            className={`hud-btn ${debugOpen ? 'hud-btn-gold' : ''}`}
-            onClick={() => setDebugOpen((v) => !v)}
-            title="更多功能與預覽選單"
+            type="button"
+            className={`hud-btn ${menuOpen ? 'hud-btn-gold' : ''}`}
+            onClick={() => setMenuOpen((v) => !v)}
+            title="系統與功能選單"
             aria-label="展開功能選單"
+            aria-expanded={menuOpen}
           >
             ⋯
           </button>
@@ -92,59 +98,103 @@ export function TopBar() {
           {muted ? '🔇' : '🔊'}
         </button>
         <button
-          className="hud-btn"
-          onClick={() => setDebugOpen((v) => !v)}
-          title="預覽／除錯選單"
+          type="button"
+          className={`hud-btn ${menuOpen ? 'hud-btn-gold' : ''}`}
+          onClick={() => setMenuOpen((v) => !v)}
+          title="系統與功能選單"
+          aria-label="展開功能選單"
+          aria-expanded={menuOpen}
         >
-          ⚙
+          ⋯
         </button>
       </div>
 
-      {debugOpen && (
-        <div className="debug-menu glass-panel-gold">
+      {menuOpen && (
+        <div className="debug-menu glass-panel-gold" role="menu" aria-label="系統選單">
           <div className="debug-menu-header">
-            <span className="debug-menu-title">⚙ 功能與預覽選單</span>
-            <button className="hud-btn" onClick={() => setDebugOpen(false)}>
+            <span className="debug-menu-title">⋯ 系統選單</span>
+            <button type="button" className="hud-btn" onClick={closeMenu} aria-label="關閉選單">
               ✕
             </button>
           </div>
-          <button className="hud-btn debug-sound-row" onClick={toggleMute}>
-            {muted ? '🔇 音效目前：關閉（點此開啟）' : '🔊 音效目前：開啟（點此靜音）'}
-          </button>
-          <div className="debug-grid">
-            {DEBUG_JUMPS.map((j) => (
-              <button
-                key={j.stage}
-                className="hud-btn"
-                onClick={() => {
-                  debugJumpStage(j.stage);
-                  setDebugOpen(false);
-                }}
-              >
-                {j.label}
-              </button>
-            ))}
-          </div>
 
-          <div className="debug-section-label">🌦 天氣預覽</div>
-          <div className="debug-weather-grid">
-            {DEBUG_WEATHERS.map((w) => (
-              <button
-                key={w.value ?? 'auto'}
-                className={`hud-btn ${weatherOverride === w.value ? 'hud-btn-gold' : ''}`}
-                onClick={() => debugSetWeather(w.value)}
-              >
-                {w.label}
-              </button>
-            ))}
+          <div className="menu-system-actions">
+            <button
+              type="button"
+              className="hud-btn menu-action-row"
+              onClick={() => {
+                closeMenu();
+                returnToTitle();
+              }}
+            >
+              🏠 回到目錄
+            </button>
+            <button
+              type="button"
+              className="hud-btn hud-btn-gold menu-action-row"
+              onClick={() => {
+                closeMenu();
+                openSaveModal();
+              }}
+            >
+              💾 存檔備份／還原
+            </button>
+            <button type="button" className="hud-btn menu-action-row" onClick={toggleMute}>
+              {muted ? '🔇 音效：關閉（點此開啟）' : '🔊 音效：開啟（點此靜音）'}
+            </button>
           </div>
 
           <button
-            className="hud-btn hud-btn-gold"
-            onClick={() => debugGrantResources(100000, 50)}
+            type="button"
+            className="menu-preview-toggle"
+            aria-expanded={previewToolsOpen}
+            onClick={() => setPreviewToolsOpen((v) => !v)}
           >
-            +100K 金幣 / +50 素材
+            <span>🔧 預覽與除錯工具</span>
+            <span>{previewToolsOpen ? '▴' : '▾'}</span>
           </button>
+
+          {previewToolsOpen && (
+            <div className="menu-preview-body">
+              <div className="debug-grid">
+                {DEBUG_JUMPS.map((j) => (
+                  <button
+                    key={j.stage}
+                    type="button"
+                    className="hud-btn"
+                    onClick={() => {
+                      debugJumpStage(j.stage);
+                      closeMenu();
+                    }}
+                  >
+                    {j.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="debug-section-label">🌦 天氣預覽</div>
+              <div className="debug-weather-grid">
+                {DEBUG_WEATHERS.map((w) => (
+                  <button
+                    key={w.value ?? 'auto'}
+                    type="button"
+                    className={`hud-btn ${weatherOverride === w.value ? 'hud-btn-gold' : ''}`}
+                    onClick={() => debugSetWeather(w.value)}
+                  >
+                    {w.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className="hud-btn hud-btn-gold"
+                onClick={() => debugGrantResources(100000, 50)}
+              >
+                +100K 金幣 / +50 素材
+              </button>
+            </div>
+          )}
         </div>
       )}
     </header>

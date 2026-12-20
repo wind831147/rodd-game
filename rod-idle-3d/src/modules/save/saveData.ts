@@ -34,7 +34,9 @@ export interface SavePayload {
   party: HeroState[];
   equipped?: Record<EquipSlot, EquipmentItem | null>;
   inventory?: EquipmentItem[];
+  dismantleRarities?: Record<Rarity, boolean>;
   skills?: Record<SkillId, SkillRuntime>;
+  equippedSkillSlots?: (SkillId | null)[];
   gold?: number;
   materials?: number;
   clearedFinalBoss?: boolean;

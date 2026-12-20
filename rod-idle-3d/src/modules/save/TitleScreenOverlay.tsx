@@ -12,6 +12,7 @@ export function TitleScreenOverlay() {
   const gold = useGameStore((s) => s.gold);
   const offlineSummary = useGameStore((s) => s.offlineSummary);
   const startGameFromTitle = useGameStore((s) => s.startGameFromTitle);
+  const openSaveModal = useGameStore((s) => s.openSaveModal);
   const resetNewGame = useGameStore((s) => s.resetNewGame);
 
   const showContinue = hasExistingSave || hero.level > 1 || maxStageReached > 1 || gold > 0;
@@ -54,6 +55,14 @@ export function TitleScreenOverlay() {
             onClick={startGameFromTitle}
           >
             {showContinue ? '⚔️ 繼續冒險' : '⚔️ 開始遊戲'}
+          </button>
+
+          <button
+            type="button"
+            className="title-btn-transfer"
+            onClick={openSaveModal}
+          >
+            💾 存檔備份／還原
           </button>
 
           {!confirmRestart ? (

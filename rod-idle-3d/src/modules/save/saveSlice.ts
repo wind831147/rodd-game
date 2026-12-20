@@ -31,10 +31,14 @@ export interface SaveSlice {
   lastSavedAt: number;
   offlineSummary: OfflineSummary | null;
   showTitleScreen: boolean;
+  showSaveModal: boolean;
   hasExistingSave: boolean;
   clearedFinalBoss: boolean;
   showVictoryModal: boolean;
   startGameFromTitle: () => void;
+  returnToTitle: () => void;
+  openSaveModal: () => void;
+  closeSaveModal: () => void;
   resetNewGame: () => void;
   claimOfflineSummary: () => void;
   checkOfflineProgress: () => void;
@@ -48,6 +52,7 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
   lastSavedAt: Date.now(),
   offlineSummary: null,
   showTitleScreen: true,
+  showSaveModal: false,
   hasExistingSave: false,
   clearedFinalBoss: false,
   showVictoryModal: false,
@@ -57,8 +62,33 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
     playSfx('button', s.muted, s.biome);
     set({
       showTitleScreen: false,
+      showSaveModal: false,
       lastSavedAt: s.offlineSummary ? s.lastSavedAt : Date.now(),
     });
+  },
+
+  returnToTitle: () => {
+    const s = get();
+    playSfx('button', s.muted, s.biome);
+    set({
+      showTitleScreen: true,
+      showSaveModal: false,
+      activeTab: null,
+      hasExistingSave: true,
+      lastSavedAt: Date.now(),
+    });
+  },
+
+  openSaveModal: () => {
+    const s = get();
+    playSfx('button', s.muted, s.biome);
+    set({ showSaveModal: true });
+  },
+
+  closeSaveModal: () => {
+    const s = get();
+    playSfx('button', s.muted, s.biome);
+    set({ showSaveModal: false });
   },
 
   resetNewGame: () => {
@@ -140,6 +170,7 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       offlineSummary: null,
       hasExistingSave: false,
       showTitleScreen: false,
+      showSaveModal: false,
       lastSavedAt: Date.now(),
       logs: [
         {
@@ -237,7 +268,9 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       party: s.party,
       equipped: s.equipped,
       inventory: s.inventory,
+      dismantleRarities: s.dismantleRarities,
       skills: s.skills,
+      equippedSkillSlots: s.equippedSkillSlots,
       gold: s.gold,
       materials: s.materials,
       clearedFinalBoss: s.clearedFinalBoss,
@@ -249,9 +282,11 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
     const decoded = decodeSavePayload(code);
     if (!decoded) return false;
 
+    const s = get();
     const biome = getBiomeForStage(decoded.stage);
     const eq = decoded.equipped ?? INITIAL_EQUIPPED;
     const heroLv = decoded.party?.[0]?.level ?? 1;
+    playSfx('upgrade', s.muted, biome.id);
     set({
       stage: decoded.stage,
       maxStageReached: decoded.maxStageReached ?? decoded.stage,
@@ -277,17 +312,23 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
         accessory: normalizeItem(eq.accessory),
       },
       inventory: (decoded.inventory ?? []).map((i: EquipmentItem) => normalizeItem(i)!),
+      dismantleRarities: decoded.dismantleRarities
+        ? { ...DEFAULT_DISMANTLE_RARITIES, ...decoded.dismantleRarities }
+        : { ...DEFAULT_DISMANTLE_RARITIES },
       skills: decoded.skills ?? {
         heavy_cleave: { ...FALLBACK_SKILLS.heavy_cleave },
         whirlwind: { ...FALLBACK_SKILLS.whirlwind },
         war_cry: { ...FALLBACK_SKILLS.war_cry },
       },
-      equippedSkillSlots: normalizeEquippedSkillSlots(undefined, heroLv),
+      equippedSkillSlots: normalizeEquippedSkillSlots(decoded.equippedSkillSlots, heroLv),
       gold: decoded.gold ?? 0,
       materials: decoded.materials ?? 0,
       clearedFinalBoss: Boolean(decoded.clearedFinalBoss),
+      offlineSummary: null,
+      showVictoryModal: false,
+      activeTab: null,
       hasExistingSave: true,
-      logs: pushLog(get().logs, 'system', `存檔碼匯入成功！已回到第 ${decoded.stage} 關。`),
+      logs: pushLog(s.logs, 'system', `存檔碼匯入成功！已回到第 ${decoded.stage} 關。`),
       lastSavedAt: Date.now(),
     });
     return true;

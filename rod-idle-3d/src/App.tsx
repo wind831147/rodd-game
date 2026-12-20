@@ -1,7 +1,12 @@
 import { BattleScene, CompactBattleLog, DefeatOverlay } from './modules/combat';
 import { DevMonsterInspector } from './modules/enemies';
 import { EnemyHpHud } from './modules/health';
-import { OfflineAndVictoryModals, TitleScreenOverlay, useOfflineLifecycle } from './modules/save';
+import {
+  OfflineAndVictoryModals,
+  SaveTransferModal,
+  TitleScreenOverlay,
+  useOfflineLifecycle,
+} from './modules/save';
 import { TopBar, WorldBanners } from './modules/world';
 import { BottomDock, TabDrawer } from './shared/ui/AppShellHud';
 import { useGameStore } from './store/gameStore';
@@ -41,6 +46,7 @@ export default function App() {
         </>
       )}
 
+      <SaveTransferModal />
       {import.meta.env.DEV && <DevMonsterInspector />}
     </>
   );

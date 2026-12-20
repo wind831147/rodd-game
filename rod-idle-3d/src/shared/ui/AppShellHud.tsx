@@ -22,7 +22,7 @@ import { HeroVitalBars } from '../../modules/health';
 const TABS: { id: NavTab; label: string; drawerTitle?: string }[] = [
   { id: 'hero', label: '角色' },
   { id: 'items', label: '裝備' },
-  { id: 'home', label: '紀錄', drawerTitle: '💾 存檔與紀錄' },
+  { id: 'home', label: '紀錄', drawerTitle: '📜 冒險紀錄' },
   { id: 'skills', label: '技能' },
   { id: 'craft', label: '製作' },
 ];

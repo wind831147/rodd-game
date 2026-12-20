@@ -26,8 +26,8 @@ export function stepCombatSimulation(
   const now = performance.now();
   const clampedRaw = Math.min(rawDelta, 0.08);
 
-  // Pause combat while Title Screen, Offline Summary, or Victory modal is open
-  if (s.showTitleScreen || s.offlineSummary !== null || s.showVictoryModal) {
+  // Pause combat while Title Screen, Save Transfer, Offline Summary, or Victory modal is open
+  if (s.showTitleScreen || s.showSaveModal || s.offlineSummary !== null || s.showVictoryModal) {
     return;
   }
 

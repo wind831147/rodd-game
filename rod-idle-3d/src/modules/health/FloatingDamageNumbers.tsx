@@ -211,13 +211,14 @@ function FloatingDamageItem({ item }: { item: FloatingDamage }) {
 export function FloatingDamageNumbers({ floatingDamages }: FloatingDamageNumbersProps) {
   const activeTab = useGameStore((s) => s.activeTab);
   const showTitleScreen = useGameStore((s) => s.showTitleScreen);
+  const showSaveModal = useGameStore((s) => s.showSaveModal);
   const hasOfflineModal = useGameStore((s) => s.offlineSummary !== null);
 
   useEffect(() => {
     ensureFloatKeyframes();
   }, []);
 
-  if (activeTab !== null || showTitleScreen || hasOfflineModal) {
+  if (activeTab !== null || showTitleScreen || showSaveModal || hasOfflineModal) {
     return null;
   }
 

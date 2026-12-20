@@ -50,43 +50,152 @@
   flex-shrink: 0;
 }
 
-.save-box {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border-radius: 9px;
-  background: rgba(30, 41, 59, 0.62);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-}
-
-.save-box.is-collapsed,
 .idle-rate-card.is-collapsed {
   padding: 7px 10px;
 }
 
-.save-box-actions {
-  display: flex;
-  gap: 6px;
-}
-
-.save-box-msg {
-  font-size: 11.5px;
-  color: #fde68a;
-}
-
 .save-textarea {
   width: 100%;
-  min-height: 58px;
+  min-height: 62px;
   resize: vertical;
-  border-radius: 7px;
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  background: rgba(15, 23, 42, 0.85);
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(15, 23, 42, 0.88);
   color: #e2e8f0;
-  padding: 6px 8px;
+  padding: 8px 10px;
   font-size: 11.5px;
   font-family: monospace;
   user-select: text;
+}
+
+.save-modal-backdrop {
+  z-index: 65;
+}
+
+.save-transfer-card {
+  text-align: left;
+  gap: 12px;
+  padding: 16px;
+}
+
+.save-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.save-modal-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.save-modal-close {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.save-modal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.save-modal-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.save-modal-label {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #f1f5f9;
+}
+
+.save-modal-link-btn {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.save-modal-link-btn:hover {
+  color: #fde68a;
+}
+
+.save-modal-mini-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.save-modal-chip-btn {
+  padding: 3px 9px;
+  font-size: 11.5px;
+}
+
+.save-modal-big-btn {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 13.5px;
+  font-weight: 800;
+  text-align: center;
+  touch-action: manipulation;
+}
+
+.save-modal-big-btn.is-copied {
+  background: rgba(22, 163, 74, 0.28);
+  border-color: rgba(74, 222, 128, 0.65);
+  color: #bbf7d0;
+}
+
+.save-modal-readonly {
+  min-height: 54px;
+  max-height: 92px;
+  color: #cbd5e1;
+}
+
+.save-modal-hint {
+  font-size: 11.5px;
+  color: #fde68a;
+  line-height: 1.4;
+}
+
+.save-modal-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.save-modal-preview.is-valid {
+  background: rgba(22, 163, 74, 0.16);
+  border: 1px solid rgba(74, 222, 128, 0.42);
+  color: #bbf7d0;
+}
+
+.save-modal-preview.is-valid span {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.save-modal-preview.is-invalid {
+  background: rgba(185, 28, 28, 0.2);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fecaca;
 }
 
 .home-log-section {

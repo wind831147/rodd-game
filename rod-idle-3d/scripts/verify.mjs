@@ -554,6 +554,85 @@ try {
     stWalking.combatPhase === 'walking' && stWalking.weather === 'sunny' && stWalking.pendingWeather !== null,
     `Weather stays locked until portal flash (phase=${stWalking.combatPhase}, weather=${stWalking.weather}, pending=${stWalking.pendingWeather})`,
   );
+
+  // V7.5 Return-to-Title, Save Modal Pause & Base64 Backward-Compat checks
+  useGameStore.setState({
+    showTitleScreen: false,
+    showSaveModal: false,
+    activeTab: 'home',
+    combatPhase: 'fighting',
+    enemy: { ...createEnemyForStage(5, 0), hp: 99999, maxHp: 99999 },
+    heroAttackAcc: 5,
+    heroActionLockRemaining: 0,
+    hitStopRemaining: 0,
+  });
+  useGameStore.getState().returnToTitle();
+  const stAfterTitle = useGameStore.getState();
+  const hpOnTitle = stAfterTitle.enemy.hp;
+  for (let i = 0; i < 10; i++) useGameStore.getState().stepSimulation(0.05);
+  assert(
+    stAfterTitle.showTitleScreen === true &&
+      stAfterTitle.activeTab === null &&
+      useGameStore.getState().enemy.hp === hpOnTitle,
+    'returnToTitle shows TitleScreenOverlay, closes drawer, and pauses combat simulation',
+  );
+
+  useGameStore.getState().startGameFromTitle();
+  useGameStore.getState().openSaveModal();
+  const hpOnSaveModal = useGameStore.getState().enemy.hp;
+  for (let i = 0; i < 10; i++) useGameStore.getState().stepSimulation(0.05);
+  assert(
+    useGameStore.getState().showSaveModal === true &&
+      useGameStore.getState().enemy.hp === hpOnSaveModal,
+    'openSaveModal pauses combat simulation cleanly',
+  );
+  useGameStore.getState().closeSaveModal();
+  assert(
+    useGameStore.getState().showSaveModal === false,
+    'closeSaveModal closes SaveTransferModal cleanly',
+  );
+
+  useGameStore.setState((s) => ({
+    stage: 27,
+    maxStageReached: 33,
+    gold: 54321,
+    materials: 88,
+    party: [{ ...s.party[0], level: 25 }],
+    equippedSkillSlots: ['war_cry', 'heavy_cleave', null],
+    dismantleRarities: { common: true, rare: true, epic: false, legendary: false },
+  }));
+  const exportedCode = useGameStore.getState().exportSaveCode();
+  useGameStore.getState().resetNewGame();
+  const importedOk = useGameStore.getState().importSaveCode(exportedCode);
+  const stRestored = useGameStore.getState();
+  assert(
+    importedOk &&
+      stRestored.stage === 27 &&
+      stRestored.maxStageReached === 33 &&
+      stRestored.gold === 54321 &&
+      stRestored.equippedSkillSlots[0] === 'war_cry' &&
+      stRestored.dismantleRarities.rare === true,
+    'Base64 exportSaveCode -> importSaveCode round-trip restores full state',
+  );
+
+  const legacyPayload = {
+    stage: 12,
+    maxStageReached: 15,
+    party: [stRestored.party[0]],
+    gold: 7777,
+    materials: 12,
+  };
+  const legacyCode = btoa(unescape(encodeURIComponent(JSON.stringify(legacyPayload))));
+  const legacyOk = useGameStore.getState().importSaveCode(legacyCode);
+  const stLegacy = useGameStore.getState();
+  assert(
+    legacyOk && stLegacy.stage === 12 && stLegacy.gold === 7777 && stLegacy.dismantleRarities.common === true,
+    'Legacy Base64 save code without optional fields imports cleanly',
+  );
+  assert(
+    storage.has('rod-idle-3d-save-v2'),
+    'localStorage persistence key remains rod-idle-3d-save-v2',
+  );
 } finally {
   await server.close();
 }

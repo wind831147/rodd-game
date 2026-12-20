@@ -12,6 +12,18 @@
 
 ---
 
+## [v7.5] 2026-12-20 — 右上角「⋯」系統選單升級、回到目錄暫停與單手存檔備份／還原彈窗
+- **改動重點**：
+  - **右上角「⋯」系統選單與「回到目錄」**：桌機與手機右上角按鈕圖示統一為 `⋯`，選單置頂提供「🏠 回到目錄」、「💾 存檔備份／還原」與音效開關，並將原本跳關／天氣／+資源收折至預設閉合的「🔧 預覽與除錯工具 ▾」。點擊「🏠 回到目錄」（`returnToTitle`）會無損保留進度、收起抽屜、更新 `lastSavedAt` 並切換回 `TitleScreenOverlay` 暫停戰鬥模擬。
+  - **單手友善 `SaveTransferModal` 存檔備份／還原彈窗**：新建獨立元件 `src/modules/save/SaveTransferModal.tsx` 掛載於 `App.tsx` 最外層，支援從遊戲內「⋯」選單與封面主目錄同步開啟；採上方「📋 複製存檔碼」（附成功回饋與可展開唯讀框降級備援）＋下方「還原存檔」（附 `📋 貼上` 快捷鈕、輸入時即時解碼預覽區域／關卡／等級／金幣與格式防呆提示）。開啟彈窗期間自動暫停戰鬥模擬並隱藏 3D 傷害浮字。
+  - **聚焦「📜 冒險紀錄」分頁**：移除 `HomeSavePanel` 原有 Base64 存檔碼卡片，將抽屜標題由 `💾 存檔與紀錄` 更新為 `📜 冒險紀錄`，維持離線效率卡預設收合精簡列以保留最大完整戰鬥紀錄可視高度。
+  - **存檔向下相容強化**：嚴格保留 `localStorage` 鍵名 `rod-idle-3d-save-v2` 與既有 Base64 編解碼相容性，新匯出選擇性附帶 `equippedSkillSlots` 與 `dismantleRarities`，舊版不含此兩欄的存檔碼仍可安全回退預設值還原。
+- **影響模組**：`src/shared/{types.ts,ui/AppShellHud.tsx}`、`src/modules/save/{saveData.ts,saveSlice.ts,SaveTransferModal.tsx,SaveAndModals.tsx,TitleScreenOverlay.tsx,save.css,titleScreen.css,index.ts}`、`src/modules/world/{WorldTopHud.tsx,world.css}`、`src/modules/combat/combatSimulation.ts`、`src/modules/health/FloatingDamageNumbers.tsx`、`src/App.tsx`、`scripts/verify.mjs`、`docs/{HANDOFF,CHANGELOG}.md`
+- **驗證結果**：`npm --prefix rod-idle-3d run build`（PASS，零 TS 錯誤）、`npm --prefix rod-idle-3d run verify`（PASS，0 循環依賴、全 CSS 載入、全檔案 `< 500 行`、V7.5 回到目錄／存檔彈窗暫停／新舊 Base64 往返斷言與 150 關雙重回歸全數通過）。
+- **交接備註**：`showSaveModal` 為純介面執行期狀態，未寫入 `gameStore.ts` 的 `partialize`；`SaveTransferModal` 與 `TopBar` 僅透過 Zustand 動作解耦，避免 `modules/world` 與 `modules/save` 產生跨模組循環依賴。
+
+---
+
 ## [v7.4] 2026-12-20 — 完整戰鬥紀錄手機視窗自適應、聊天室自動捲動與 6 大分類優化
 - **改動重點**：
   - **手機版視窗自適應與預設收合卡片**：`HomeSavePanel` 上方「離線與背景掛機效率」與「存檔碼管理（Base64）」改為預設收合的精簡單行標題列（附關鍵摘要，點擊展開），讓下方「完整戰鬥紀錄」自動撐滿剩餘視窗高度、嚴格貼齊底部導覽列內獨立捲動不超出。
