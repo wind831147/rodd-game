@@ -1,15 +1,8 @@
 import { useState } from 'react';
-import type { BiomeId, LogCategory } from '../../shared/types';
+import type { BiomeId } from '../../shared/types';
+import { LOG_FILTER_OPTIONS, matchesLogFilter } from '../../shared/format';
 import { BIOMES } from '../world/worldData';
 import { useGameStore } from '../../store/gameStore';
-
-const LOG_FILTERS: { id: 'all' | LogCategory; label: string }[] = [
-  { id: 'all', label: '全部' },
-  { id: 'combat', label: '戰鬥' },
-  { id: 'skill', label: '技能' },
-  { id: 'loot', label: '掉寶' },
-  { id: 'system', label: '系統' },
-];
 
 export function CompactBattleLog() {
   const [collapsed, setCollapsed] = useState(
@@ -20,8 +13,7 @@ export function CompactBattleLog() {
   const logFilter = useGameStore((s) => s.logFilter);
   const setLogFilter = useGameStore((s) => s.setLogFilter);
 
-  const filtered =
-    logFilter === 'all' ? logs : logs.filter((entry) => entry.category === logFilter);
+  const filtered = logs.filter((entry) => matchesLogFilter(entry, logFilter));
 
   return (
     <aside
@@ -43,7 +35,7 @@ export function CompactBattleLog() {
       {!collapsed && (
         <>
           <div className="log-filters">
-            {LOG_FILTERS.map((f) => (
+            {LOG_FILTER_OPTIONS.map((f) => (
               <button
                 key={f.id}
                 className={`filter-chip ${logFilter === f.id ? 'active' : ''}`}

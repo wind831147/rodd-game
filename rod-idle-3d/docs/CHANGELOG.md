@@ -12,6 +12,19 @@
 
 ---
 
+## [v7.4] 2026-12-20 — 完整戰鬥紀錄手機視窗自適應、聊天室自動捲動與 6 大分類優化
+- **改動重點**：
+  - **手機版視窗自適應與預設收合卡片**：`HomeSavePanel` 上方「離線與背景掛機效率」與「存檔碼管理（Base64）」改為預設收合的精簡單行標題列（附關鍵摘要，點擊展開），讓下方「完整戰鬥紀錄」自動撐滿剩餘視窗高度、嚴格貼齊底部導覽列內獨立捲動不超出。
+  - **聊天室模式與「自動捲動最新」勾選項**：完整戰鬥紀錄改為由舊到新（最新在最底）排列，標題列新增「自動捲動最新」勾選項（預設勾選）；有新紀錄或切換分類／展開卡片時自動捲至最底，手動往上滑看舊紀錄時自動暫停跟隨，滑回底部或重新勾選即恢復。
+  - **6 大分類與「經驗值」涵蓋規則**：於 `src/shared/format.ts` 統一提供 `LOG_FILTER_OPTIONS`（所有、戰鬥、技能、掉寶、經驗值、系統）與 `matchesLogFilter`；切換「經驗值」時自動涵蓋升級通知、擊敗怪物獲得經驗與離線領取經驗，不額外洗版。
+  - **200 筆上限與主畫面小紀錄框同步**：`pushLog` 保留上限由 60 筆提高至 200 筆；`CompactBattleLog` 同步補齊 6 大分類並與完整戰鬥紀錄維持各自獨立的篩選狀態。
+  - **樣式模組拆檔**：將啟動封面樣式自 `save.css` 拆出至 `src/modules/save/titleScreen.css` 並於 `src/main.tsx` 匯入，維持所有單檔 `< 500 行`。
+- **影響模組**：`src/shared/format.ts`、`src/modules/save/{SaveAndModals.tsx,save.css,titleScreen.css}`、`src/modules/combat/BattleLogAndDefeat.tsx`、`src/main.tsx`、`docs/{HANDOFF,CHANGELOG}.md`
+- **驗證結果**：`npm --prefix rod-idle-3d run build`（PASS，零 TS 錯誤）、`npm --prefix rod-idle-3d run verify`（PASS，0 循環依賴、全 CSS 載入、所有檔案 `< 500 行` 與 150 關雙重回歸全數通過）。
+- **交接備註**：`HomeSavePanel` 的 `homeLogFilter` 為面板區域狀態，與全域 store 的 `logFilter`（供 `CompactBattleLog` 使用）故意分離互不干擾；若未來新增獲得經驗的系統日誌，請確保訊息包含「經驗」字樣或直接使用 `'exp'` 分類即可自動命中 `matchesLogFilter`。
+
+---
+
 ## [v7.3] 2026-12-18 — 試玩回饋全方位體驗優化（技能 +1/+5 長按、分解保護、過門換天氣、火山焦木與 3D/HUD 可讀性）
 - **改動重點**：
   - **技能頁重構與長按連升**：移除「最多 3 招」與「槽位 1/2/3」贅字；升級鈕改為橫排雙格 `升級 +1` / `升級 +5` 並新增 `upgradeSkillBulk` 與穩重長按連升（400ms 首發 / 240ms 連點，`touch-action: none`）；剩餘技能點移至面板左下角顯示。

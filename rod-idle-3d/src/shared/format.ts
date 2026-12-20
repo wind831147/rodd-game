@@ -2,6 +2,28 @@ import type { BattleLogEntry, EquipmentItem, LogCategory } from './types';
 
 let seqId = 1;
 
+export const MAX_BATTLE_LOGS = 200;
+
+export const LOG_FILTER_OPTIONS: { id: 'all' | LogCategory; label: string }[] = [
+  { id: 'all', label: '所有' },
+  { id: 'combat', label: '戰鬥' },
+  { id: 'skill', label: '技能' },
+  { id: 'loot', label: '掉寶' },
+  { id: 'exp', label: '經驗值' },
+  { id: 'system', label: '系統' },
+];
+
+export function matchesLogFilter(
+  entry: BattleLogEntry,
+  filter: 'all' | LogCategory,
+): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'exp') {
+    return entry.category === 'exp' || entry.message.includes('經驗');
+  }
+  return entry.category === filter;
+}
+
 export function nextId(): number {
   return seqId++;
 }
@@ -11,7 +33,7 @@ export function pushLog(
   category: LogCategory,
   message: string,
 ): BattleLogEntry[] {
-  return [{ id: nextId(), category, message }, ...logs.slice(0, 59)];
+  return [{ id: nextId(), category, message }, ...logs.slice(0, MAX_BATTLE_LOGS - 1)];
 }
 
 export function formatNum(n: number): string {
