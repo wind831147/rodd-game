@@ -27,6 +27,18 @@ const FALLBACK_SKILLS: Record<SkillId, SkillRuntime> = {
   war_cry: { ...INITIAL_SKILLS.war_cry },
 };
 
+function clampPartyHpToRecomputedMax(
+  party: GameState['party'],
+  equipped: GameState['equipped'],
+  warCryLevel: number,
+): GameState['party'] {
+  if (!party?.[0]) return party;
+  const hero = party[0];
+  const recomputed = computeHeroStats(hero, equipped, false, warCryLevel);
+  const nextHp = hero.hp > 0 ? Math.max(1, Math.min(hero.hp, recomputed.maxHp)) : 0;
+  return [{ ...hero, hp: nextHp }, ...party.slice(1)];
+}
+
 export interface SaveSlice {
   lastSavedAt: number;
   offlineSummary: OfflineSummary | null;
@@ -285,7 +297,22 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
     const s = get();
     const biome = getBiomeForStage(decoded.stage);
     const eq = decoded.equipped ?? INITIAL_EQUIPPED;
-    const heroLv = decoded.party?.[0]?.level ?? 1;
+    const normalizedEquipped = {
+      weapon: normalizeItem(eq.weapon),
+      armor: normalizeItem(eq.armor),
+      accessory: normalizeItem(eq.accessory),
+    };
+    const nextSkills = decoded.skills ?? {
+      heavy_cleave: { ...FALLBACK_SKILLS.heavy_cleave },
+      whirlwind: { ...FALLBACK_SKILLS.whirlwind },
+      war_cry: { ...FALLBACK_SKILLS.war_cry },
+    };
+    const clampedParty = clampPartyHpToRecomputedMax(
+      decoded.party,
+      normalizedEquipped,
+      nextSkills.war_cry?.level ?? 1,
+    );
+    const heroLv = clampedParty?.[0]?.level ?? 1;
     playSfx('upgrade', s.muted, biome.id);
     set({
       stage: decoded.stage,
@@ -305,21 +332,13 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       heroActionLockRemaining: 0,
       pendingSkillHits: [],
       footstepAcc: 0,
-      party: decoded.party,
-      equipped: {
-        weapon: normalizeItem(eq.weapon),
-        armor: normalizeItem(eq.armor),
-        accessory: normalizeItem(eq.accessory),
-      },
+      party: clampedParty,
+      equipped: normalizedEquipped,
       inventory: (decoded.inventory ?? []).map((i: EquipmentItem) => normalizeItem(i)!),
       dismantleRarities: decoded.dismantleRarities
         ? { ...DEFAULT_DISMANTLE_RARITIES, ...decoded.dismantleRarities }
         : { ...DEFAULT_DISMANTLE_RARITIES },
-      skills: decoded.skills ?? {
-        heavy_cleave: { ...FALLBACK_SKILLS.heavy_cleave },
-        whirlwind: { ...FALLBACK_SKILLS.whirlwind },
-        war_cry: { ...FALLBACK_SKILLS.war_cry },
-      },
+      skills: nextSkills,
       equippedSkillSlots: normalizeEquippedSkillSlots(decoded.equippedSkillSlots, heroLv),
       gold: decoded.gold ?? 0,
       materials: decoded.materials ?? 0,
@@ -364,6 +383,11 @@ export function rehydrateGameState(state: GameState | undefined): void {
     accessory: normalizeItem(state.equipped.accessory),
   };
   state.inventory = state.inventory.map((i) => normalizeItem(i)!);
+  state.party = clampPartyHpToRecomputedMax(
+    state.party,
+    state.equipped,
+    state.skills?.war_cry?.level ?? 1,
+  );
 
   const elapsed = Math.floor((Date.now() - (state.lastSavedAt || Date.now())) / 1000);
   if (elapsed >= MIN_OFFLINE_SECONDS && state.party?.[0]) {

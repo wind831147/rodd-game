@@ -12,6 +12,57 @@
 
 ---
 
+## V7.7（2026-12-20）— 防血剛需重構、150 關三重檢定與四段平滑花費曲線
+- **改動重點**：
+  - **根治防血 ROI 倒掛（免費基礎血防轉移至金幣強化＋提高相對減傷斜率）**：
+    - `healthMath.ts` 維持純跨數量級相對減傷公式 `rawAtk / (rawAtk + def * K)`，將 `DEF_MITIGATION_K` 由 `0.85` 提升至 **`1.45`**（1M 對 1M 為 `408,163`，落於 `350k–600k` 紅線內），放大「點防 vs 跳過防禦」的實傷落差（均衡承傷 `48%–52%` vs 偏科輸出 `62%–71%`）。
+    - `heroData.ts` 將角色升級免費贈送的 `baseHp / baseDef` 改為新手線性緩衝（`125 + (lv-1)*44`、`2.5 + (lv-1)*1.8`），並等價拉升 `hpUpgradeBonus`（`63 × 1.053^(u-1)`）與 `defUpgradeBonus`（`2.95 × 1.053^(u-1)`），使金幣強化自 S30 起佔角色本體血防 `85%–97%`；微收斂暴擊成長（每級 `+1.25%` 暴率、`+2.6%` 暴傷上限 `250%`）避免純輸出靠壓縮 TTK 抵銷防血價值。
+    - `enemyData.ts` 配合 `K=1.45` 等比校準怪物攻擊（基數 `3.1 → 3.5`、`atkScale 1.0298^s`、`midAtkHump` 移至 `s=58`、`tierAtkMult 0.89 / 0.945`），讓均衡玩家維持黃金血線壓力與 14/14 TTK／Regen 達標，同時對不點防血的玻璃大砲形成剛性門檻。
+  - **四段平滑金幣花費（保留 S150 流派分化＋解除無盡 151+ 鎖死）**：`getUpgradeCost` 第三段（Lv.36–75）由 `1.265` 平滑至 **`1.218`**，並新增無盡第四段（Lv.76+）底數 **`1.155`**；使 S150 `balanced_active`（`61/60/60/49/48`）與 `dps_focused`（`62.2/46.8/46.8/49/48`）保留 `-13.2` 級防血分化，且無盡 Lv.72 / 80 / 90 單級花費由 V7.6 `220 / 535 / 1,120` 隻一般怪降至 **`57 / 77 / 118` 隻**（`3.8×–9.5×` 紓緩）。
+  - **升級 `scripts/verify.mjs` 為 150 關三重自動化模擬**：新增 `'glass_cannon'` 第 3 條紅線（同裝同技、全金幣投攻／暴／速且略過 `hpLevel/defLevel`），強制斷言必死於 **S20–S40** 之間，與 `'idle'`（S5–S10）及 `'active'`（順通 S150）構成三重防回歸鐵壁。
+  - **修正 `playtest_bot.mjs` 偏科輸出控制器並匯出 `glassCannonS30` 存檔碼**：`dps_focused` 正常推關期真正存錢買輸出（不再把餘錢自動倒進防血），撞王戰敗退關後才動態拉高防血追趕比率（`0.20` 起每次 `+0.11`、上限 `0.76`），並自動匯出 S30 偏科存檔碼供 Track 2 瀏覽器實機驗證。
+- **影響模組（涉及檔案）**：`src/modules/health/healthMath.ts`、`src/modules/hero/heroData.ts`、`src/modules/enemies/enemyData.ts`、`scripts/verify.mjs`、`.agents/skills/rod-playtest-telemetry/{SKILL.md,scripts/playtest_bot.mjs}`、`docs/{BALANCE,HANDOFF,CHANGELOG}.md`
+- **驗證結果**：
+  - `npm --prefix rod-idle-3d run build`：**PASS**（`tsc -b && vite build` 零錯誤、`6.89s`）。
+  - `npm --prefix rod-idle-3d run verify`：**ALL CHECKS PASSED**（0 循環依賴、全 CSS 載入、全檔案 `< 500 行`；三重回歸：`idle` 死於 **S7 Lv.9**、`glass_cannon` 死於 **S20 Lv.19**、`active` 順通 S150 Lv.74，S30 `47.1%` / S50 `23.7%` / S80 `61.2%` / S100 `41.4%` / S130 `72.2%` / S150 `37.6%`・`33.5s`）。
+  - **Helium High Track 1（5 種子 `101..505` V7.6 → V7.7 對照）**：
+    - **0 / 7 防血 ROI 倒掛**（V7.6 為 5/7 倒掛）：全 7 大 Boss `dps_focused` 血線均明顯低於 `balanced_active`（S30 `22.4% vs 67.0%`、S50 `2.5% vs 51.0%`、S80 `16.3% vs 66.2%`、S100 `1.4% vs 45.2%`、S150 `5.8% vs 33.7%`）。
+    - `balanced_active`：`100%` 零死通關，14/14 TTK 與 14/14 `Regen/InDPS%` 全數達標，S150 `33.7% [26.0%]`。
+    - `dps_focused`：`100%` 通關，平均 `7.8` 死 / `279s` 農怪補防（最差種子 `361s < 600s`），S150 維持 `-13.2` 級防血分化。
+    - `drops_only_no_craft`：`100%` 通關，平均 `0.8` 死（4/5 種子零死）、`54s` 農怪。
+  - **Helium Medium Track 2（瀏覽器實機 `http://localhost:5173/`｜0 Console / Page 錯誤）**：
+    - S30 低防純輸出（`hp:1/def:1`、`HP 1,937 / DEF 65`）遭古樹青苔魔像【大地震擊】`446` 傷實機陣亡觸發戰敗畫面 → 退關將生命／防禦升至 `Lv.20`（`HP 5,450 / DEF 224`）→ 再戰技傷降至 `324`、以 `83.5%` 血線擊破通關。
+    - V7.7 均衡存檔 S50（`56.2%`）、S80（`75.3%`）、S100（通關進冰原）、S150（`18.6%` 驚險擊破永凍冰晶巨龍並觸發破關彈窗）全數通過。
+- **交接備註**：
+  - `verify.mjs` 已永久鎖定三條模擬紅線（`idle` S5–S10、`glass_cannon` S20–S40、`active` 150 關），後續任何平衡改動請務必維持三線齊過且 `dps_focused` 無 ROI 倒掛。
+  - 既有老存檔若原本均衡強化，讀檔後總坦度幾乎無痛銜接；若原本跳過防血強化，讀檔後會自動鉗制血量並反映新防血檢定門檻。
+
+---
+
+## V7.6（2026-12-20）— 全階段數值再平衡與 Helium 雙軌試玩遙測 Skill
+- **改動重點**：
+  - **建立 `rod-playtest-telemetry` 雙軌真實引擎試玩 Skill**：新增 `.agents/skills/rod-playtest-telemetry/SKILL.md` 與 CWD 無關之實機引擎測試腳本 `scripts/playtest_bot.mjs`（以確定性 `mulberry32` PRNG + 模擬 `performance.now()` 驅動真實 `useGameStore`，涵蓋 4 流派 `idle_no_upgrade / balanced_active / dps_focused / drops_only_no_craft`、14 個關鍵檢核點、`--out / --compare` 改前改後對照與 S50/S80/S100/S150 真實 Base64 存檔碼輸出），並登錄於 `AGENTS.md` 與 `HANDOFF.md`，確立 Helium High（Track 1 實機遙測）與 Helium Medium（Track 2 實機瀏覽器試玩）雙軌驗證 SOP。
+  - **防血裝備與相對減傷瘦身**：`healthMath.ts` 將 `DEF_MITIGATION_K` 由 `1.15` 調整為 **`0.85`**（1M 對 1M 減傷後 `540,541`，全段 `Mit/Raw%` 穩落 `57%–67%`）；`equipmentData.ts` 將 `EQUIP_STAGE_SCALE_BASE` 由 `1.041` 調為 **`1.0372`**，下修護甲（`hpBonus 105→80`、`defBonus 4.6→3.8`）與飾品（`hpBonus 55→44`）固定防血，並將 `%` 詞條差異化（武器 `atkPct 0.78×`、護甲 `hpPct/defPct 0.48×`、飾品 `atkPct 0.40× / hpPct 0.26×`），大幅收斂中後期防血膨脹。
+  - **自然回血大幅下調消除中段無傷站樁**：`heroData.ts` 自然回血由 `2.2% maxHp/s（min 2）` 下調至 **`0.7% maxHp/s（min 1）`**，實機 `Regen/InDPS%` 由改版前 `108%–470%` 降至 `26%–43%`，徹底根治 S10–S130 全程 `93%–98%` 滿血站樁問題。
+  - **攻速、體質成長與三段式金幣花費節奏放緩**：`aspdLevel` 硬上限由 `30` 擴充至 **`48`**、每級步進由 `+0.05` 調整為 **`+0.03`**（仍於 `2.45 次/秒` 達頂，改為橫跨三區至 S112–S129 漸進成長）；調整 `levelScale` 至 `1.053`、`baseHp/baseDef` 斜率與三項金幣強化曲線（`atk 1.054`、`hp 46×1.051`、`def 2.2×1.051`）；`getUpgradeCost` 改為三段平滑金幣曲線（`1.108 / 1.185 / 1.265`），使 S50–S150 `UpCap%` 維持 `79%–87%`。
+  - **怪物血攻曲線修順與終極王離群壓平**：`enemyData.ts` 重校血量（`hpScale 1.0365^s`、`midMaturityHump 1.24`、Major `2.45×` / Mega `3.85×`）與攻擊（`atkScale 1.0292^s`、`earlyAtkRamp`、`atkPowerRamp`、`midAtkHump 0.34`、Major `0.935×` / Mega `0.875×`），並修平 S100 烈陽斯芬克斯（`baseAtk 10.8`、技倍 `2.12×`）與 S150 永凍冰晶巨龍（`baseAtk 11.2`、攻間 `2.3s`、技倍 `2.15×`）尖刺，消除改版前「S10–S130 無傷站樁 → S150 突發暴斃」斷層。
+  - **舊存檔裝備自動遷移與血量鉗制**：抽出確定性 `computeEquipmentStats(stage, slot, rarity)` 供 `createEquipmentItem` 與 `normalizeItem` 共用，載入／匯入舊存檔時無條件依 `(stageFound, slot, rarity)` 重算裝備數值與 `powerScore`；`saveSlice.ts` 新增 `clampPartyHpToRecomputedMax` 於 `rehydrateGameState` 與 `importSaveCode` 鉗制存活血量至 `[1, maxHp]`。
+  - **自動化驗證 `scripts/verify.mjs` 強化**：改用實裝 `ENEMY_SKILLS` 敵方技能倍率與貼近實戰落後裝進度，輸出 S10/30/50/80/100/130/150 七大 Boss 檢核表，並新增 Major Boss（`30–78%`）與 Mega Boss（`15–58%`）`MinHP%` 血線壓力斷言，以及舊存檔裝備降階遷移與血量鉗制斷言。
+- **影響模組（涉及檔案）**：`.agents/skills/rod-playtest-telemetry/{SKILL.md,scripts/playtest_bot.mjs}`、`AGENTS.md`、`src/modules/health/healthMath.ts`、`src/modules/hero/heroData.ts`、`src/modules/equipment/equipmentData.ts`、`src/modules/save/saveSlice.ts`、`src/modules/enemies/enemyData.ts`、`scripts/verify.mjs`、`docs/{BALANCE,HANDOFF,CHANGELOG}.md`
+- **驗證結果**：
+  - `npm --prefix rod-idle-3d run build`：**PASS**（`tsc -b && vite build` 零錯誤）。
+  - `npm --prefix rod-idle-3d run verify`：**ALL CHECKS PASSED**（0 循環依賴、全 CSS 載入、全檔案 `< 500 行`；無強化第 6 關 Lv.8 陣亡；積極玩家 Lv.72 通關 150 關，S30 `51.7%` / S50 `32.4%` / S80 `64.8%` / S100 `35.4%` / S130 `70.2%` / S150 `40.6%`・`35.5s`・體質 `46/58/50%`；舊裝備自動遷移與血量鉗制斷言全數通過）。
+  - **Helium 5 種子（`101..505`）4 流派實機遙測改前 → 改後摘要**：
+    - `idle_no_upgrade`：`0% → 0%`（改後 5/5 陣亡於 S6.0・Lv.8，落於 S5–S10 紅線內）。
+    - `balanced_active`：`100% → 100%`（Lv.74、0 死 / 0 退關）；`Regen/InDPS%` 由 `108–470%` 降至 `26–43%`；Major Boss `MinHP%` 由 `93–96%` 修正為 `53.5–62.1%`（`19.1–27.2s`）、Mega Boss 由 S50/100 `93–94%` 與 S150 暴跌 `18.2% [6.5%]` 修正為全段平順 `36.8–42.4%`（S150 `39.4% [27.4%]`・`37.4s`）；ASPD 平順爬升 `1.19 → 1.80 → 2.18 → 2.33 → 2.45`。
+    - `dps_focused`：`100% → 100%`（Lv.74、0 死）；前中期 Boss 擊殺更快（S30 `20.2s`、S50 `29.1s`、S80 `24.8s`），血線最差 `25.9–30.6%` 呈現高輸出高風險差異。
+    - `drops_only_no_craft`：**`20% → 100%`**（5/5 全通關；平均死亡 `10.8 → 1.4`、退關 `10.0 → 1.2`、農怪耗時 `1014s → 58s`）。
+- **交接備註**：
+  - `getUpgradeCost` 於強化等級 `Lv.35` 以上採 `1.265^lv` 陡峭成長，在 S1–S150 主線內可完美將 `UpCap%` 控制在 `79%–87%`（且使 S150 `balanced_active` 與 `dps_focused` 強化等級略趨收斂）；但若未來深度開發 **`151+` 無盡輪迴**，請持續觀察高強化等級（如 `Lv.65+` 需百萬級、`Lv.72` 約 `12.2M` 金幣）之升級花費成長，視無盡金幣產出評估是否新增第 4 段緩和指數。
+  - 之後凡調整戰鬥、英雄、裝備、鍛造或敵人公式，請先閱讀 `.agents/skills/rod-playtest-telemetry/SKILL.md` 執行改前／改後雙軌遙測對照。
+
+---
+
 ## [v7.5] 2026-12-20 — 右上角「⋯」系統選單升級、回到目錄暫停與單手存檔備份／還原彈窗
 - **改動重點**：
   - **右上角「⋯」系統選單與「回到目錄」**：桌機與手機右上角按鈕圖示統一為 `⋯`，選單置頂提供「🏠 回到目錄」、「💾 存檔備份／還原」與音效開關，並將原本跳關／天氣／+資源收折至預設閉合的「🔧 預覽與除錯工具 ▾」。點擊「🏠 回到目錄」（`returnToTitle`）會無損保留進度、收起抽屜、更新 `lastSavedAt` 並切換回 `TitleScreenOverlay` 暫停戰鬥模擬。

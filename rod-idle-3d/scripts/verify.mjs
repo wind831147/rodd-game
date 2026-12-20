@@ -121,12 +121,14 @@ try {
   const { useGameStore } = await server.ssrLoadModule('/src/store/gameStore.ts');
   const { computeHeroStats, getExpToNextLevel, getUpgradeCost, getUpgradeMaxLevel } =
     await server.ssrLoadModule('/src/modules/hero/heroData.ts');
-  const { createEnemyForStage } = await server.ssrLoadModule('/src/modules/enemies/enemyData.ts');
+  const { createEnemyForStage, ENEMY_SKILLS } = await server.ssrLoadModule(
+    '/src/modules/enemies/enemyData.ts',
+  );
   const { computeHeroRegen, computeMitigatedDamage } = await server.ssrLoadModule(
     '/src/modules/health/healthMath.ts',
   );
   const { SKILLS, getSkillMaxLevel } = await server.ssrLoadModule('/src/modules/skills/skillsData.ts');
-  const { createEquipmentItem, normalizeItem } = await server.ssrLoadModule(
+  const { createEquipmentItem, computeEquipmentStats, normalizeItem } = await server.ssrLoadModule(
     '/src/modules/equipment/equipmentData.ts',
   );
   const { CRAFT_RECIPES, getRecipeDynamicCost, getRecipeEffectiveStage } = await server.ssrLoadModule(
@@ -226,6 +228,36 @@ try {
     `Legacy equipment auto-migrates percent affixes and relative icon path (atkPct=${legacyItem?.atkPct})`,
   );
 
+  const overpoweredLegacyArmor = normalizeItem({
+    uid: 'legacy_armor_overpowered',
+    name: '舊版超模冰甲',
+    slot: 'armor',
+    rarity: 'legendary',
+    biome: 'icefield',
+    icon: './icons/icefield_armor.jpg',
+    stageFound: 150,
+    atkBonus: 0,
+    hpBonus: 199999,
+    defBonus: 9999,
+    atkPct: 0,
+    hpPct: 0.47,
+    defPct: 0.47,
+    critBonus: 0,
+    powerScore: 999999,
+  });
+  const expectedArmor150 = computeEquipmentStats(150, 'armor', 'legendary');
+  assert(
+    overpoweredLegacyArmor &&
+      overpoweredLegacyArmor.hpBonus === expectedArmor150.hpBonus &&
+      overpoweredLegacyArmor.defBonus === expectedArmor150.defBonus &&
+      overpoweredLegacyArmor.hpPct === expectedArmor150.hpPct &&
+      overpoweredLegacyArmor.defPct === expectedArmor150.defPct &&
+      overpoweredLegacyArmor.powerScore === expectedArmor150.powerScore &&
+      overpoweredLegacyArmor.hpPct < 0.3 &&
+      overpoweredLegacyArmor.defPct < 0.3,
+    `normalizeItem recalculates legacy overpowered armor stats down to formula (hpPct=${overpoweredLegacyArmor?.hpPct}, defPct=${overpoweredLegacyArmor?.defPct})`,
+  );
+
   const highMit = computeMitigatedDamage(1_000_000, 1_000_000);
   assert(
     highMit > 350_000 && highMit < 600_000,
@@ -293,8 +325,36 @@ try {
     `claimOfflineSummary credits rewards cleanly (gold=${stClaimed.gold})`,
   );
 
-  // 150-stage dual balance simulation
-  function runSim(activePlayer) {
+  // 150-stage 3-way balance simulation (idle / glass_cannon / balanced active)
+  const CHECKPOINT_STAGES = new Set([10, 30, 50, 80, 100, 130, 150]);
+  const EMPTY_EQUIPPED = { weapon: null, armor: null, accessory: null };
+  const UPGRADE_KEYS = ['atkLevel', 'hpLevel', 'defLevel', 'critLevel', 'aspdLevel'];
+  const GLASS_CANNON_KEYS = ['atkLevel', 'critLevel', 'aspdLevel'];
+
+  function getRealisticGearSpec(stage, slot) {
+    // Realistic active progression: gear lags ~4-6 stages early and ~6-10 stages late,
+    // matching actual drop/craft cadence (Forest rare/epic -> Desert epic -> Icefield epic/legendary)
+    const lag = stage >= 105 ? 9 : stage >= 55 ? 6 : 4;
+    const gearStage = Math.max(1, stage - lag);
+    const biome = gearStage <= 50 ? 'forest' : gearStage <= 100 ? 'desert' : 'icefield';
+    let rarity = 'common';
+    if (stage >= 125) {
+      rarity = slot === 'accessory' ? 'epic' : 'legendary';
+    } else if (stage >= 105) {
+      rarity = slot === 'weapon' ? 'legendary' : 'epic';
+    } else if (stage >= 55) {
+      rarity = slot === 'accessory' ? 'rare' : 'epic';
+    } else if (stage >= 25) {
+      rarity = slot === 'accessory' ? 'epic' : 'rare';
+    } else if (stage >= 10) {
+      rarity = slot === 'accessory' ? 'common' : 'rare';
+    }
+    return { gearStage, biome, rarity };
+  }
+
+  function runSim(mode) {
+    const isActiveLike = mode === 'active' || mode === 'glass_cannon';
+    const allowedUpgradeKeys = mode === 'glass_cannon' ? GLASS_CANNON_KEYS : UPGRADE_KEYS;
     let stage = 1;
     let level = 1;
     let exp = 0;
@@ -308,27 +368,26 @@ try {
     };
 
     let diedAt = null;
-    let stage150Ttk = 0;
-    let stage150MitDmg = 0;
-    let stage150BodyShare = 0;
+    const checkpoints = {};
 
     while (stage <= 150) {
-      if (activePlayer) {
-        const biome = stage <= 50 ? 'forest' : stage <= 100 ? 'desert' : 'icefield';
-        const rarity =
-          stage >= 90 ? 'legendary' : stage >= 40 ? 'epic' : stage >= 10 ? 'rare' : 'common';
-        for (const slot of ['weapon', 'armor', 'accessory']) {
-          const cand = createEquipmentItem(stage, biome, slot, rarity);
-          if (!equipped[slot] || cand.powerScore > equipped[slot].powerScore) {
-            equipped[slot] = cand;
+      if (isActiveLike) {
+        // Refresh gear at realistic drop/craft milestones (every ~8 stages + craft unlocks)
+        const shouldRefreshGear =
+          stage === 1 || stage === 10 || stage === 25 || stage === 55 || stage === 105 || stage === 125 || stage % 8 === 0;
+        if (shouldRefreshGear) {
+          for (const slot of ['weapon', 'armor', 'accessory']) {
+            const { gearStage, biome, rarity } = getRealisticGearSpec(stage, slot);
+            const cand = createEquipmentItem(gearStage, biome, slot, rarity);
+            if (!equipped[slot] || cand.powerScore > equipped[slot].powerScore * 1.05) {
+              equipped[slot] = cand;
+            }
           }
         }
         let bought = true;
         while (bought) {
           bought = false;
-          const keys = ['atkLevel', 'hpLevel', 'defLevel', 'critLevel', 'aspdLevel'].sort(
-            (a, b) => upgrades[a] - upgrades[b],
-          );
+          const keys = [...allowedUpgradeKeys].sort((a, b) => upgrades[a] - upgrades[b]);
           for (const k of keys) {
             if (upgrades[k] >= getUpgradeMaxLevel(k, level)) continue;
             const c = getUpgradeCost(upgrades[k]);
@@ -357,25 +416,42 @@ try {
       }
 
       const waves = stage % 10 === 0 ? 1 : 5;
+      const heroStartObj = {
+        id: 'hero_rod',
+        name: '羅德',
+        role: 'greatsword_warrior',
+        level,
+        exp,
+        hp: 1,
+        upgrades,
+      };
+      let heroHp = computeHeroStats(heroStartObj, equipped, false, skills.war_cry.level).maxHp;
+
       for (let w = 0; w < waves; w++) {
         const enemy = createEnemyForStage(stage, w);
+        const skillDef = ENEMY_SKILLS[enemy.id];
+        const enemySkillMult = skillDef ? skillDef.multiplier : 1.6;
         const heroObj = {
           id: 'hero_rod',
           name: '羅德',
           role: 'greatsword_warrior',
           level,
           exp,
-          hp: 1,
+          hp: heroHp,
           upgrades,
         };
-        let heroHp = computeHeroStats(heroObj, equipped, false, skills.war_cry.level).maxHp;
+        const baseSt = computeHeroStats(heroObj, equipped, false, skills.war_cry.level);
+        const bodySt = computeHeroStats(heroObj, EMPTY_EQUIPPED, false, skills.war_cry.level);
+        let minHpPct = (heroHp / Math.max(1, baseSt.maxHp)) * 100;
+        let maxMitDmg = 0;
+
         let warCryRem = 0;
         let lockRem = 0;
         let hAcc = 0;
         let eAcc = 0;
         let eCnt = 0;
         const cds = { heavy_cleave: 0, whirlwind: 0, war_cry: 0 };
-        const dt = 0.1;
+        const dt = 0.05;
         let t = 0;
 
         while (enemy.hp > 0 && heroHp > 0 && t < 240) {
@@ -426,10 +502,12 @@ try {
             eAcc -= enemy.attackInterval;
             eCnt += 1;
             const cadence = enemy.tier === 'normal' ? 3 : 2;
-            const mult = eCnt % cadence === 0 ? 1.55 : 1.0;
+            const mult = eCnt % cadence === 0 ? enemySkillMult : 1.0;
             const dmgTaken = computeMitigatedDamage(enemy.atk * mult, st.def);
-            if (stage === 150) stage150MitDmg = Math.max(stage150MitDmg, dmgTaken);
+            maxMitDmg = Math.max(maxMitDmg, dmgTaken);
             heroHp -= dmgTaken;
+            const pct = (Math.max(0, heroHp) / Math.max(1, st.maxHp)) * 100;
+            if (pct < minHpPct) minHpPct = pct;
           }
         }
 
@@ -437,20 +515,40 @@ try {
           diedAt = stage;
           break;
         }
-        if (stage === 150) {
-          stage150Ttk = t;
-          const lvScale = Math.pow(1.052, level - 1);
-          const bAtk = (11 + (level - 1) * 1.4) * lvScale;
-          const uAtk = (upgrades.atkLevel - 1) * 7.2 * Math.pow(1.056, upgrades.atkLevel - 1);
-          const eAtk = (equipped.weapon?.atkBonus || 0) + (equipped.accessory?.atkBonus || 0);
-          stage150BodyShare = (bAtk + uAtk) / Math.max(1, bAtk + uAtk + eAtk);
+
+        if (mode === 'active' && CHECKPOINT_STAGES.has(stage)) {
+          const mitNormal = computeMitigatedDamage(enemy.atk, baseSt.def);
+          const mitSkill = computeMitigatedDamage(enemy.atk * enemySkillMult, baseSt.def);
+          const upSum = UPGRADE_KEYS.reduce((acc, k) => acc + upgrades[k], 0);
+          const capSum = UPGRADE_KEYS.reduce((acc, k) => acc + getUpgradeMaxLevel(k, level), 0);
+          checkpoints[stage] = {
+            stage,
+            level,
+            upCapPct: (upSum / Math.max(1, capSum)) * 100,
+            aspd: baseSt.aspd,
+            mitRatioPct: (mitNormal / Math.max(1, enemy.atk)) * 100,
+            hitPctHp: (mitNormal / Math.max(1, baseSt.maxHp)) * 100,
+            skillPctHp: (mitSkill / Math.max(1, baseSt.maxHp)) * 100,
+            minHpPct,
+            ttkSec: t,
+            maxMitDmg,
+            atkBodyShare: bodySt.atk / Math.max(1, baseSt.atk),
+            defBodyShare: bodySt.def / Math.max(1, baseSt.def),
+            hpBodyShare: bodySt.maxHp / Math.max(1, baseSt.maxHp),
+          };
         }
+
         gold += enemy.goldReward;
         exp += enemy.expReward;
+        let leveledUp = false;
         while (exp >= getExpToNextLevel(level)) {
           exp -= getExpToNextLevel(level);
           level += 1;
+          leveledUp = true;
         }
+        const postHero = { ...heroObj, level, exp };
+        const postSt = computeHeroStats(postHero, equipped, false, skills.war_cry.level);
+        heroHp = leveledUp ? postSt.maxHp : Math.min(postSt.maxHp, heroHp + postSt.maxHp * 0.08);
       }
       if (diedAt !== null) break;
       stage += 1;
@@ -460,33 +558,69 @@ try {
       diedAt,
       finalStage: stage - 1,
       finalLevel: level,
-      stage150Ttk,
-      stage150MitDmg,
-      stage150BodyShare,
+      checkpoints,
     };
   }
 
-  const idleRes = runSim(false);
-  const activeRes = runSim(true);
+  const idleRes = runSim('idle');
+  const glassRes = runSim('glass_cannon');
+  const activeRes = runSim('active');
+
+  console.log('\n--- Active Player Boss Checkpoint Summary (Realistic Sim) ---');
+  console.log(
+    '| Stage | Lv | UpCap% | ASPD | Mit/Raw% | Hit%/Skill% HP | MinHP% | TTK | Body% (A/D/H) |',
+  );
+  console.log('| ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | --- |');
+  for (const st of [10, 30, 50, 80, 100, 130, 150]) {
+    const cp = activeRes.checkpoints[st];
+    if (!cp) continue;
+    const bodyStr = `${Math.round(cp.atkBodyShare * 100)}/${Math.round(cp.defBodyShare * 100)}/${Math.round(cp.hpBodyShare * 100)}%`;
+    console.log(
+      `| S${st} | ${cp.level} | ${Math.round(cp.upCapPct)}% | ${cp.aspd.toFixed(2)} | ${cp.mitRatioPct.toFixed(1)}% | ${cp.hitPctHp.toFixed(1)}% / ${cp.skillPctHp.toFixed(1)}% | ${cp.minHpPct.toFixed(1)}% | ${cp.ttkSec.toFixed(1)}s | ${bodyStr} |`,
+    );
+  }
+  console.log('');
+
   assert(
     !idleRes.cleared && idleRes.diedAt >= 5 && idleRes.diedAt <= 10,
     `No-upgrade idle player dies at stage #${idleRes.diedAt} (Lv.${idleRes.finalLevel})`,
   );
   assert(
+    !glassRes.cleared && glassRes.diedAt >= 20 && glassRes.diedAt <= 40,
+    `Glass-cannon (no HP/DEF upgrades) player dies at stage #${glassRes.diedAt} (Lv.${glassRes.finalLevel}, required S20..S40)`,
+  );
+  assert(
     activeRes.cleared && activeRes.finalStage === 150,
     `Active player clears all 150 stages smoothly (final Lv.${activeRes.finalLevel})`,
   );
+
+  for (const st of [30, 80, 130]) {
+    const cp = activeRes.checkpoints[st];
+    assert(
+      cp && cp.minHpPct >= 30 && cp.minHpPct <= 78,
+      `Major Boss S${st} applies real HP pressure (${cp?.minHpPct.toFixed(1)}% in 30%..78%, no >82% facetanking)`,
+    );
+  }
+  for (const st of [50, 100, 150]) {
+    const cp = activeRes.checkpoints[st];
+    assert(
+      cp && cp.minHpPct >= 15 && cp.minHpPct <= 58,
+      `Mega Boss S${st} creates thrilling HP duel (${cp?.minHpPct.toFixed(1)}% in 15%..58%)`,
+    );
+  }
+
+  const cp150 = activeRes.checkpoints[150];
   assert(
-    activeRes.stage150BodyShare >= 0.35,
-    `Stage 150 hero+upgrade share stays balanced (${Math.round(activeRes.stage150BodyShare * 100)}% >= 35%)`,
+    cp150 && cp150.atkBodyShare >= 0.38 && cp150.hpBodyShare >= 0.4,
+    `Stage 150 hero+upgrade share stays balanced (ATK ${Math.round((cp150?.atkBodyShare ?? 0) * 100)}%, HP ${Math.round((cp150?.hpBodyShare ?? 0) * 100)}%)`,
   );
   assert(
-    activeRes.stage150Ttk >= 20 && activeRes.stage150Ttk <= 55,
-    `Stage 150 Mega Boss TTK fits RO rhythm (${activeRes.stage150Ttk.toFixed(1)}s)`,
+    cp150 && cp150.ttkSec >= 24 && cp150.ttkSec <= 50,
+    `Stage 150 Mega Boss TTK fits RO rhythm (${cp150?.ttkSec.toFixed(1)}s)`,
   );
   assert(
-    activeRes.stage150MitDmg > 10,
-    `Stage 150 Mega Boss deals meaningful mitigated damage (${activeRes.stage150MitDmg})`,
+    cp150 && cp150.maxMitDmg > 10,
+    `Stage 150 Mega Boss deals meaningful mitigated damage (${cp150?.maxMitDmg})`,
   );
   // Enemy 3D Rig & R3F Zero-Leakage Guardrails
   const enemyModelSrc = fs.readFileSync(path.join(root, 'modules/enemies/EnemyModel.tsx'), 'utf8');
@@ -618,16 +752,21 @@ try {
   const legacyPayload = {
     stage: 12,
     maxStageReached: 15,
-    party: [stRestored.party[0]],
+    party: [{ ...stRestored.party[0], hp: 99_999_999 }],
     gold: 7777,
     materials: 12,
   };
   const legacyCode = btoa(unescape(encodeURIComponent(JSON.stringify(legacyPayload))));
   const legacyOk = useGameStore.getState().importSaveCode(legacyCode);
   const stLegacy = useGameStore.getState();
+  const legacyMaxHp = stLegacy.getHeroStats().maxHp;
   assert(
-    legacyOk && stLegacy.stage === 12 && stLegacy.gold === 7777 && stLegacy.dismantleRarities.common === true,
-    'Legacy Base64 save code without optional fields imports cleanly',
+    legacyOk &&
+      stLegacy.stage === 12 &&
+      stLegacy.gold === 7777 &&
+      stLegacy.dismantleRarities.common === true &&
+      stLegacy.party[0].hp === legacyMaxHp,
+    `Legacy Base64 save code imports cleanly & clamps HP to recomputed maxHp (${stLegacy.party[0].hp}/${legacyMaxHp})`,
   );
   assert(
     storage.has('rod-idle-3d-save-v2'),

@@ -1,35 +1,37 @@
 # 《羅德放置 3D》數值公式、RO 節奏與平衡基準（BALANCE）
 
 > **用途**：紀錄本專案核心數學公式、RO 戰鬥節奏目標、新技能／新內容的比例原則與 150 關回歸驗收紅線。  
-> **修改鐵律**：任何動到英雄、怪物、裝備、技能或經驗公式的改動，完成後**必須執行 `npm run verify`** 確認 150 關雙重模擬通過。
+> **修改鐵律**：任何動到英雄、怪物、裝備、技能或經驗公式的改動，完成後**必須執行 `npm run verify`** 確認 150 關三重模擬（無強化／玻璃大砲／均衡積極）通過。
 
 ---
 
 ## 1. 核心數值公式總表
 
-### 1.1 主角屬性與攻速（`modules/hero/heroData.ts`）
-- **基礎攻速**：**`1.04 次/秒`**（參考 RO 剛轉職單手劍士手感），每級攻速強化 `+0.05`，硬上限 **`2.45 次/秒`**（戰吼期間 `×1.25`，上限 `3.10`）。
-- **乘區協同公式（V7 核心架構）**：
-  - 角色等級基礎倍率：`levelScale = 1.052 ^ (level - 1)`，構成穩定基礎體質：
+### 1.1 主角屬性、攻速與減傷（`modules/hero/heroData.ts`、`modules/health/healthMath.ts`）
+- **基礎攻速**：**`1.04 次/秒`**（參考 RO 剛轉職單手劍士手感），每級攻速強化 **`+0.03`**（`min(2.45, 1.04 + (aspdLevel - 1) × 0.03)`），硬上限 **`2.45 次/秒`**（約於 S110–S130 達頂；戰吼期間 `×1.25`，上限 `3.10`）。
+- **乘區協同公式（V7.7 防血剛需版）**：
+  - 角色等級基礎值（攻擊維持 `levelScale = 1.053^(level - 1)`；免費基礎血防改採純線性新手緩衝，S20 後自然退場讓金幣強化佔中後期本體坦度 `85%–97%`）：
     - `baseAtk = (11 + (level - 1) × 1.4) × levelScale`
-    - `baseHp = (125 + (level - 1) × 14) × levelScale`
-    - `baseDef = (2.5 + (level - 1) × 0.55) × levelScale`
+    - `baseHp = 125 + (level - 1) × 44`
+    - `baseDef = 2.5 + (level - 1) × 1.8`
   - 金幣屬性強化成長：
-    - 攻擊強化：`+(atkLevel - 1) × 7.2 × 1.056^(atkLevel - 1)`
-    - 生命強化：`+(hpLevel - 1) × 62 × 1.056^(hpLevel - 1)`
-    - 防禦強化：`+(defLevel - 1) × 2.6 × 1.056^(defLevel - 1)`
-    - 暴擊強化：暴率 `min(75%, 8% + (critLevel - 1) × 1.4% + equipCrit)`；暴傷 `min(260%, 155% + (critLevel - 1) × 3%)`
+    - 攻擊強化：`+(atkLevel - 1) × 7.2 × 1.0535^(atkLevel - 1)`
+    - 生命強化：`+(hpLevel - 1) × 63 × 1.053^(hpLevel - 1)`
+    - 防禦強化：`+(defLevel - 1) × 2.95 × 1.053^(defLevel - 1)`
+    - 暴擊強化：暴率 `min(75%, 8% + (critLevel - 1) × 1.25% + equipCrit)`；暴傷 `min(250%, 155% + (critLevel - 1) × 2.6%)`
   - 合併裝備固定值後乘以裝備百分比乘區：
     - `atk = round((baseAtk + atkUpg + equipAtk) × (1 + equipAtkPct))`（戰吼啟動時再乘 `1 + warCryBonus`）
     - `maxHp = round((baseHp + hpUpg + equipHp) × (1 + equipHpPct))`
     - `def = round((baseDef + defUpg + equipDef) × (1 + equipDefPct))`
 - **強化上限 1:1 角色等級牽制（`getUpgradeMaxLevel(key, heroLevel)`）**：
-  - 5 項能力強化皆受 **`hero.level`** 1:1 牽制（例：Lv.25 最多點到 Lv.25）；`critLevel` 額外硬上限 **`49`**、`aspdLevel` 硬上限 **`30`**；達硬上限顯示 `MAX`、達角色等級上限顯示 `需升級解鎖`。
-- **強化金幣花費**：`cost(lv) = round(18 × 1.108^lv + lv × 10)`（與怪物金幣掉落 `1.052^stage` 對齊）。
-- **自然回血**：`regen = max(2, round(maxHp × 0.022))` / 秒。
+  - 5 項能力強化皆受 **`hero.level`** 1:1 牽制（例：Lv.25 最多點到 Lv.25）；`critLevel` 額外硬上限 **`49`**、`aspdLevel` 硬上限 **`48`**；達硬上限顯示 `MAX`、達角色等級上限顯示 `需升級解鎖`。
+- **四段式平滑強化金幣花費（`getUpgradeCost`）**：
+  - `cost(lv) = round(18 × 1.108^t1 × 1.185^t2 × 1.218^t3 × 1.155^t4 + lv × 10)`（`t1: ≤18`、`t2: 19–35`、`t3: 36–75`、`t4: >75`）
+  - 貼合 RO 升級趨緩節奏，讓 S60–S150 維持約 `83%–90%` 強化飽和度並保留 S150 流派配點分化（`balanced_active` vs `dps_focused` 差距 `-13.2` 級防血），同時大幅紓緩 `151+` 無盡輪迴成本（Lv.72 / 80 / 90 僅需 `57 / 77 / 118` 隻一般怪，較 V7.6 降低 `3.8×–9.5×`）。
+- **自然回血**：`regen = max(1, round(maxHp × 0.007))` / 秒（`0.7% maxHp/s`，杜絕自然回血大於怪物輸出的中段無傷站樁）。
 - **相對抗衡百分比減傷（`modules/health/healthMath.ts`）**：
-  - `mitigated = max(1, round(rawAtk × (rawAtk / (rawAtk + def × 1.15))))`
-  - 跨任意數量級恆定有效（當 `def × 1.15 == rawAtk` 時穩減 `50%`），杜絕線性減法的「1 滴血不死身 vs 秒殺」二元化。
+  - `DEF_MITIGATION_K = 1.45`：`mitigated = max(1, round(rawAtk × (rawAtk / (rawAtk + def × 1.45))))`
+  - 跨任意數量級恆定有效（1M 對 1M 減傷後為 `408,163`，落於 `350k–600k` 比例紅線內），並拉開「均衡點防（`Mit/Raw% ≈ 48%–52%`）」與「略過防血純輸出（`Mit/Raw% ≈ 62%–71%`）」的實傷差距，徹底杜絕防血 ROI 倒掛。
 
 ### 1.2 RO 四段陡峭經驗曲線（`getExpToNextLevel`）
 | 等級區間 | 階段定位 | 單級成長公比 |
@@ -40,33 +42,57 @@
 | `Lv.81+` | 高等經典 RO 練功長尾 | `1.36` |
 
 ### 1.3 裝備雙詞條、掉寶與動態製作（`modules/equipment/`、`modules/crafting/`）
-- **裝備固定值關卡縮放**：`scale = 1.041 ^ (stage - 1)`（與角色體質同步，杜絕後期 99% 裝備單核化）。
+- **裝備固定值關卡縮放**：`EQUIP_STAGE_SCALE_BASE = 1.0372`（`scale = 1.0372 ^ (stage - 1)`，同步套用於 `computeEquipmentStats` 與 `computeEquipmentPowerScore`，與角色體質同步、杜絕後期裝備單核化）。
 - **品質倍率（`RARITY_META`）**：普通 `1.0` ／ 精良 `1.45` ／ 史詩 `2.15` ／ 傳說 `3.20`。
-- **裝備百分比詞條（`computeEquipmentPercentBonuses`）**：依品質基數（`6% / 12% / 20% / 32%`）× `0.25 + ln(1 + stage/18) × 0.55` 計算：
-  - 大劍：`atkBonus` + `atkPct` + `critBonus`
-  - 護甲：`hpBonus`、`defBonus` + `hpPct`、`defPct`
-  - 飾品：`atkBonus`、`hpBonus` + `atkPct` / `hpPct`（55% 係數）+ `critBonus`
-  - 舊存檔裝備於 `normalizeItem` 自動依 `(stageFound, slot, rarity)` 補齊百分比並重算 `powerScore`。
+- **裝備固定值與差異化百分比詞條（`computeEquipmentStats`、`computeEquipmentPercentBonuses`）**：
+  - 百分比基數 `basePct = RARITY_PCT_BASE[rarity] × (0.25 + ln(1 + stage/18) × 0.55)`（品質基數 `6% / 12% / 20% / 32%`），並依部位差異化收斂防血詞條：
+    - 大劍：`atkBonus`（`11 × scale × mult`，最低 `5`）+ `atkPct`（**`basePct × 0.78`**）+ `critBonus`
+    - 護甲：`hpBonus`（`80 × scale × mult`，最低 `28`）、`defBonus`（`3.8 × scale × mult`，最低 `3`）+ `hpPct`、`defPct`（皆為 **`basePct × 0.48`**，S150 傳說約 `+23% HP / +23% DEF`）
+    - 飾品：`atkBonus`（`5.5 × scale × mult`，最低 `3`）、`hpBonus`（`44 × scale × mult`，最低 `16`）+ `atkPct`（**`basePct × 0.40`**）／`hpPct`（**`basePct × 0.26`**，S150 傳說約 `+12% HP`）+ `critBonus`
+  - **舊存檔裝備確定性自動遷移（`normalizeItem`）**：載入存檔或匯入 Base64 存檔碼時，一律呼叫 `computeEquipmentStats(stageFound, slot, rarity)` 無條件重算全數固定值、`%` 詞條與 `powerScore`（保留 `uid/name/biome/stageFound` 並修正 `/icons/` → `./icons/`），並由 `saveSlice.ts` 執行 `clampPartyHpToRecomputedMax` 將存活角色血量鉗制於 `[1, maxHp]`，確保舊存檔平滑套用新平衡且不殘留超標數值。
 - **動態製作費用與無盡延伸（`getRecipeEffectiveStage`、`getRecipeDynamicCost`）**：
   - 森林（50）／沙漠（100）維持生態區關卡上限；永凍冰原（`icefield`）於 `151+` 無盡輪迴自動隨 `maxStageReached` 延伸，金幣與素材費用隨有效關卡動態計算。
 
 ---
 
-## 2. RO 戰鬥節奏與 150 關雙重模擬驗收紅線
+## 2. RO 戰鬥節奏與 150 關三重模擬驗收紅線
 
 ### 2.1 目標擊殺時間（TTK）
 - **一般小怪**：前期 `4–6s` → 中期 `7–11s` → 後期 `10–15s`（保留俐落揮劍節奏，不秒殺也不刮痧）。
 - **每 10 關大 Boss**：`18–30s`（無時間倒數，純血量與坦度對決）。
 - **每 50 關終極大 Boss**：`28–45s`。
 
-### 2.2 150 關雙重自動化模擬與防失衡紅線（由 `npm run verify` 強制檢查）
+### 2.2 150 關三重自動化模擬與防失衡紅線（由 `npm run verify` 強制檢查）
 1. **無強化純掛機玩家（Idle No-Upgrade）**：
-   - 必須在 **第 `5 ~ 10` 關之間陣亡**（現行基準：第 10 關陣亡，Lv.12）。
+   - 必須在 **第 `5 ~ 10` 關之間陣亡**（現行基準：第 **`7`** 關陣亡，Lv.9）。
    - 目的：確保強化、換裝與技能投資具備真實意義，不能靠純掛機白嫖通關。
-2. **積極強化玩家（Active Player）**：
-   - 隨關卡穿戴對應裝備、於 1:1 角色等級上限內投資金幣屬性、於 `1 + floor(Lv/2)` 上限內分配技能點，必須能**零斷層順暢通關全 150 關**（現行基準：Lv.74 通關，第 150 關終極大王 TTK `40.1s`、減傷後承傷 `55,206`、基礎＋強化佔比 `58%`）。
-3. **151+ 無盡輪迴漸增壓力**：
-   - 怪物自第 151 關起附加 `1.016^(stage - 150)` 血量與攻擊無盡遞增因子，略快於純裝備成長，須靠練等解鎖上限＋鍛造推進。
+2. **不點防血玻璃大砲（Glass-Cannon No HP/DEF，V7.7 新增第 3 條硬紅線）**：
+   - 穿戴與積極玩家相同的階段裝備與技能配點，但將全部金幣集中投資於 `atkLevel / critLevel / aspdLevel`、完全略過 `hpLevel / defLevel`。
+   - 必須在 **第 `20 ~ 40` 關之間陣亡**（現行基準：第 **`20`** 關大王陣亡，Lv.19）。
+   - 目的：永久鎖死「生命／防禦強化為過王剛需」，杜絕純輸出靠壓縮 TTK 逃避防血投資的 ROI 倒掛。
+3. **積極強化玩家（Active Player）**：
+   - 隨關卡穿戴貼近實戰落後的對應裝備、於 1:1 角色等級上限內均衡投資 5 項金幣屬性、於 `1 + floor(Lv/2)` 上限內分配技能點，並套用實裝 `ENEMY_SKILLS` 敵方技能倍率，必須能**零斷層順暢通關全 150 關**（`verify.mjs` 現行基準：**Lv.74** 結算；實機引擎 5 種子 `balanced_active` 為 **Lv.74** 零死通關）。
+   - **Boss 血線壓力防站樁紅線**：`verify.mjs` 強制驗證 Major Boss（S30 / S80 / S130）最低血量比例 **`MinHP%` ∈ `30% – 78%`**（禁止 `>82%` 無傷站樁）、Mega Boss（S50 / S100 / S150）**`MinHP%` ∈ `15% – 58%`**，並檢查 S150 體質佔比（`ATK ≥ 38%`、`HP ≥ 40%`）、TTK（`24–50s`）及舊存檔裝備遷移／血量鉗制。
+
+   **現行 `npm run verify` 七大 Boss 檢核基準表（V7.7，S10 – S150）**：
+
+   | 關卡 | Lv | UpCap% | ASPD | Mit/Raw% | 普攻 / 技能佔 HP | MinHP% | TTK | 體質佔比 (A/D/H) |
+   | ---: | ---: | ---: | ---: | ---: | :---: | ---: | ---: | :---: |
+   | **S10** | 12 | 50% | 1.19 | 51.4% | 3.1% / 7.5% | 75.4% | 18.3s | 74 / 84 / 82% |
+   | **S30** | 25 | 64% | 1.49 | 54.5% | 3.8% / 9.3% | 47.1% | 26.5s | 79 / 89 / 82% |
+   | **S50** | 34 | 78% | 1.79 | 53.3% | 3.6% / 10.1% | 23.7% | 37.1s | 76 / 89 / 81% |
+   | **S80** | 47 | 85% | 2.21 | 49.1% | 2.9% / 7.6% | 61.2% | 23.3s | 70 / 80 / 75% |
+   | **S100** | 55 | 88% | 2.39 | 48.9% | 2.9% / 8.4% | 41.4% | 34.3s | 68 / 78 / 72% |
+   | **S130** | 65 | 91% | 2.45 | 48.3% | 2.7% / 7.2% | 72.2% | 18.9s | 51 / 63 / 55% |
+   | **S150** | 72 | 90% | 2.45 | 51.5% | 3.0% / 8.8% | 37.6% | 33.5s | 48 / 59 / 52% |
+
+4. **雙軌真實引擎多流派遙測基準（`.agents/skills/rod-playtest-telemetry/`，5 種子 `101..505`，V7.7）**：
+   - `idle_no_upgrade`：`0%` 通關，於 **S7.0（Lv.9）** 陣亡。
+   - `balanced_active`：**`100%`** 通關（Lv.74、0 死 / 0 退關），14/14 關卡 TTK（一般 `7.2–11.0s` / Major `19.9–24.2s` / Mega `30.9–36.7s`）與 `Regen/InDPS%`（`27%–66%`）全數達標，S150 終極王 `33.7% [26.0%]`。
+   - `dps_focused`：**`100%`** 通關（Lv.74.2、平均 `7.8` 死 / `7.2` 退關 / `279s` 補防農怪），全 7 大 Boss `MinHP%` 均顯著低於 `balanced_active`（**0 / 7 防血 ROI 倒掛**，S30 `22.4% vs 67.0%`、S50 `2.5% vs 51.0%`、S150 `5.8% vs 33.7%`），且 S150 保留 `-13.2` 級防血之真實流派分化（`62.2/46.8/46.8` vs `61.0/60.0/60.0`）。
+   - `drops_only_no_craft`：**`100%`** 通關（Lv.74.2、平均 `0.8` 死、4/5 種子零死、平均農怪 `54s`）。
+5. **151+ 無盡輪迴漸增壓力**：
+   - 怪物自第 151 關起附加 `1.016^(stage - 150)` 血量與攻擊無盡遞增因子，搭配 `getUpgradeCost` 第 4 段（`lv > 75` 底數 `1.155`）維持可推進的長線農怪節奏（Lv.72 / 80 / 90 約 `57 / 77 / 118` 隻一般怪）。
 
 ---
 

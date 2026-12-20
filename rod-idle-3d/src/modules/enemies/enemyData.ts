@@ -16,12 +16,12 @@ export const ENEMY_SKILLS: Record<EnemyModelId, EnemySkillDef> = {
   desert_mummy: { name: '冥砂咒縛', multiplier: 1.6, vfxType: 'enemy_dark_slash', color: '#38bdf8' },
   desert_beetle: { name: '黃金衝角', multiplier: 1.65, vfxType: 'enemy_slam', color: '#f59e0b' },
   boss_sand_pharaoh: { name: '法老烈日射線', multiplier: 1.95, vfxType: 'enemy_solar', color: '#fbbf24' },
-  mega_sun_sphinx: { name: '天陽審判・熔岩爆', multiplier: 2.2, vfxType: 'enemy_solar', color: '#f97316' },
+  mega_sun_sphinx: { name: '天陽審判・熔岩爆', multiplier: 2.12, vfxType: 'enemy_solar', color: '#f97316' },
   ice_wisp: { name: '極寒冰錐', multiplier: 1.6, vfxType: 'enemy_frost', color: '#67e8f9' },
   ice_yeti: { name: '雪崩重擊', multiplier: 1.7, vfxType: 'enemy_slam', color: '#bae6fd' },
   ice_knight: { name: '霜刃十字斬', multiplier: 1.7, vfxType: 'enemy_dark_slash', color: '#38bdf8' },
   boss_frost_giant: { name: '冰川碎地擊', multiplier: 2.0, vfxType: 'enemy_frost', color: '#0ea5e9' },
-  mega_frost_dragon: { name: '永凍龍息・極光吐息', multiplier: 2.25, vfxType: 'enemy_frost', color: '#22d3ee' },
+  mega_frost_dragon: { name: '永凍龍息・極光吐息', multiplier: 2.15, vfxType: 'enemy_frost', color: '#22d3ee' },
 };
 
 export const ENEMY_TEMPLATES: Record<EnemyModelId, EnemyTemplate> = {
@@ -133,7 +133,7 @@ export const ENEMY_TEMPLATES: Record<EnemyModelId, EnemyTemplate> = {
     biome: 'desert',
     tier: 'mega_boss',
     baseHp: 53,
-    baseAtk: 11.5,
+    baseAtk: 10.8,
     attackInterval: 2.3,
     goldWeight: 1.45,
     expWeight: 1.45,
@@ -190,8 +190,8 @@ export const ENEMY_TEMPLATES: Record<EnemyModelId, EnemyTemplate> = {
     biome: 'icefield',
     tier: 'mega_boss',
     baseHp: 53,
-    baseAtk: 12,
-    attackInterval: 2.2,
+    baseAtk: 11.2,
+    attackInterval: 2.3,
     goldWeight: 1.5,
     expWeight: 1.5,
   },
@@ -215,38 +215,41 @@ export function createEnemyForStage(stage: number, killIndex: number): ActiveEne
   const template = ENEMY_TEMPLATES[modelId];
   const s = safeStage - 1;
 
-  // Progressive TTK toughness + smooth gear/skill-maturity curve (early 4-6s -> mid 7-11s -> late 10-15s)
-  const stageToughness = 1 + s * 0.036;
-  const gearRamp = 1 + 28 * (1 - Math.exp(-s / 18)) * (1 - Math.exp(-s / 6.5));
-  // Smooth hump matching War Cry (Lv.21) + ASPD/Crit maturity (Stages 45-135)
-  const midMaturityHump = 1 + 2.35 * Math.exp(-Math.pow((s - 88) / 48, 2));
+  // Progressive TTK toughness + smooth gear/skill-maturity curve (early 4-7s -> mid 7-11s -> late 10-15s)
+  const stageToughness = 1 + s * 0.03;
+  const gearRamp = 1 + 42 * (1 - Math.exp(-s / 20)) * (1 - Math.exp(-s / 7.5));
+  // Gentle hump matching War Cry (Lv.21) + ASPD/Crit maturity without S80-S130 sponginess
+  const midMaturityHump = 1 + 1.24 * Math.exp(-Math.pow((s - 66) / 40, 2));
   const endlessStage = Math.max(0, safeStage - 150);
   const endlessHpMult = Math.pow(1.016, endlessStage);
   const endlessAtkMult = Math.pow(1.016, endlessStage);
 
-  const hpScale = Math.pow(1.045, s) * endlessHpMult;
-  const atkScale = Math.pow(1.0415, s) * endlessAtkMult;
+  const hpScale = Math.pow(1.0365, s) * endlessHpMult;
+  const atkScale = Math.pow(1.0298, s) * endlessAtkMult;
   const goldScale = Math.pow(1.052, s);
   // Flatter expScale than hpScale to reinforce classic RO-style steep leveling progression
   const expScale = Math.pow(1.084, s);
 
-  const tierHpMult = tier === 'mega_boss' ? 2.95 : tier === 'major_boss' ? 2.15 : 1.0;
-  // Gentle early ATK so No-Upgrade players fall around Stage 6-10 while Bosses stay intense HP duels
-  const earlyAtkRamp = 0.48 + 0.52 * Math.min(1, s / 8);
-  const atkPowerRamp = 1 + 2.4 * (1 - Math.exp(-s / 24));
-  const tierAtkMult = tier === 'mega_boss' ? 1.38 : tier === 'major_boss' ? 1.24 : 1.0;
+  const tierHpMult = tier === 'mega_boss' ? 3.85 : tier === 'major_boss' ? 2.45 : 1.0;
+  // Gentle early ATK so No-Upgrade players fall around Stage 6-8 while all 3 biomes stay intense HP duels
+  const earlyAtkRamp = 0.135 + 0.865 * Math.pow(Math.min(1, s / 10.2), 1.5);
+  const atkPowerRamp = 1 + 2.85 * (1 - Math.exp(-s / 24));
+  const midAtkHump = 1 + 0.34 * Math.exp(-Math.pow((s - 58) / 38, 2));
+  const tierAtkMult = tier === 'mega_boss' ? 0.89 : tier === 'major_boss' ? 0.945 : 1.0;
   const tierGoldMult = tier === 'mega_boss' ? 42 : tier === 'major_boss' ? 14 : 1;
   const tierExpMult = tier === 'mega_boss' ? 24 : tier === 'major_boss' ? 9 : 1;
 
   const maxHp = Math.max(
     40,
     Math.round(
-      template.baseHp * 2.55 * gearRamp * midMaturityHump * stageToughness * hpScale * tierHpMult,
+      template.baseHp * 2.02 * gearRamp * midMaturityHump * stageToughness * hpScale * tierHpMult,
     ),
   );
   const atk = Math.max(
     3,
-    Math.round(template.baseAtk * 2.02 * earlyAtkRamp * atkPowerRamp * atkScale * tierAtkMult),
+    Math.round(
+      template.baseAtk * 3.5 * earlyAtkRamp * atkPowerRamp * midAtkHump * atkScale * tierAtkMult,
+    ),
   );
   const goldReward = Math.max(
     10,

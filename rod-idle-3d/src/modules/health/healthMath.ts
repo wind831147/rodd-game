@@ -1,4 +1,4 @@
-export const DEF_MITIGATION_K = 1.15;
+export const DEF_MITIGATION_K = 1.45;
 
 export function computeMitigatedDamage(rawAtk: number, def: number): number {
   const safeAtk = Math.max(1, rawAtk);
