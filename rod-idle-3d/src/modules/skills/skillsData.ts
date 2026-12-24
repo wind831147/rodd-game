@@ -8,6 +8,7 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   heavy_cleave: {
     id: 'heavy_cleave',
     name: '重劈斬',
+    icon: './icons/skills/heavy_cleave.jpg',
     description: '高舉大劍奮力劈下，造成巨額金色刀光斬擊傷害。',
     unlockLevel: 2,
     cooldown: 6,
@@ -17,6 +18,7 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   whirlwind: {
     id: 'whirlwind',
     name: '旋風斬',
+    icon: './icons/skills/whirlwind.jpg',
     description: '迴旋揮舞大劍，對敵人造成 3 段連擊刀氣傷害。',
     unlockLevel: 11,
     cooldown: 9,
@@ -26,6 +28,7 @@ export const SKILLS: Record<SkillId, SkillDef> = {
   war_cry: {
     id: 'war_cry',
     name: '戰吼',
+    icon: './icons/skills/war_cry.jpg',
     description: '高舉大劍仰天咆哮，8 秒內大幅提升攻擊力與攻速 +25%。',
     unlockLevel: 21,
     cooldown: 16,

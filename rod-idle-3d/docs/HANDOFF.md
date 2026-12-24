@@ -1,6 +1,6 @@
 # 《羅德放置 3D》AI 交接現況總覽（HANDOFF）
 
-> **最後更新**：2026-12-24（V7.9 Lv.2 技能手動學習與配置兩段引導）
+> **最後更新**：2026-12-24（V7.10 霓虹符文 2D 技能圖示系統與 ARPG 正方冷卻按鈕）
 > **線上正式網址**：https://wind831147.github.io/rodd-game/
 > **GitHub 倉庫**：https://github.com/wind831147/rodd-game
 
@@ -49,7 +49,7 @@
 | `modules/health/` | 減傷回血公式、主角血條、怪物／Boss 浮空血條、3D 飄浮傷害與擊倒飛字 |
 | `modules/hero/` | RO 升級曲線、人物 Slice、長按／智慧 `+10` 面板、零分配動作解算器（`heroCombatPose.ts`）與可動頭／左臂 3D 大劍戰士 |
 | `modules/equipment/` | 掉寶與分解公式、裝備 Slice、左右分欄裝備欄、詳情與品質分解彈窗 |
-| `modules/skills/` | 技能定義、技能點與免費重置 Slice、配點面板、清晰冷卻列、程式化月牙／星芒／旋風／戰吼 VFX |
+| `modules/skills/` | 技能定義（含 `./icons/skills/*.jpg` 圖示路徑）、技能點與免費重置 Slice、配點面板（卡片與配置欄縮圖）、ARPG 正方純圖示冷卻列（`skillIcons.css`）、程式化月牙／星芒／旋風／戰吼 VFX |
 | `modules/crafting/` | 9 種配方與生態區上限、鍛造 Slice、製作面板 |
 | `modules/enemies/` | 15 種怪物資料、風格動作編排（`enemyChoreography.ts`）、六大體型可動骨架（`enemyRig.ts`）、分區 Low-Poly 模型（`Forest/Desert/IcefieldEnemyMeshes`）、R3F 隔離容器（`EnemyModel`）、雙邊檢視列（`DevMonsterInspector`）與 6 種敵方技能特效 |
 | `modules/world/` | 生態區與天氣規則、浮空島與傳送門、4 大 3D 天氣、無框頂部列與通關橫幅 |

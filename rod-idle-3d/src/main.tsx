@@ -15,6 +15,7 @@ import './modules/equipment/equipment.css';
 import './modules/equipment/equipmentModals.css';
 import './modules/skills/skills.css';
 import './modules/skills/skillGuide.css';
+import './modules/skills/skillIcons.css';
 import './modules/crafting/crafting.css';
 import './modules/combat/combat.css';
 import './modules/save/save.css';

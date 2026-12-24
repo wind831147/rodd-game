@@ -121,6 +121,7 @@ export interface EquipmentItem {
 export interface SkillDef {
   id: SkillId;
   name: string;
+  icon: string;
   description: string;
   unlockLevel: number;
   cooldown: number;

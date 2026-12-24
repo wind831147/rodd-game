@@ -144,9 +144,17 @@ export function SkillsPanel() {
                 >
                   {def && rt ? (
                     <>
-                      <div className="skill-slot-name-row">
-                        <span className="skill-slot-name">{def.name}</span>
-                        <span className="skill-slot-lv">Lv.{rt.level}</span>
+                      <div className="skill-slot-filled-body">
+                        <img
+                          className="skill-slot-icon"
+                          src={def.icon}
+                          alt={def.name}
+                          draggable={false}
+                        />
+                        <div className="skill-slot-text-col">
+                          <span className="skill-slot-name">{def.name}</span>
+                          <span className="skill-slot-lv">Lv.{rt.level}</span>
+                        </div>
                       </div>
                       <button
                         type="button"
@@ -208,33 +216,41 @@ export function SkillsPanel() {
                   setPickedSkill((prev) => (prev === id ? null : id));
                 }}
               >
-                <div>
-                  <div className="skill-card-title-row">
-                    <div className="skill-card-name-group">
-                      <strong className="skill-card-name">{def.name}</strong>
-                      {learned ? (
-                        <span className="skill-card-lv-inline">
-                          Lv.{rt.level}/{maxSkillLv}
-                        </span>
-                      ) : learnable ? (
-                        <span className="skill-card-learn-chip">✨ 可學習</span>
-                      ) : (
-                        <span className="skill-card-lock-chip">🔒 Lv.{def.unlockLevel} 解鎖</span>
+                <div className="skill-card-head">
+                  <img
+                    className="skill-card-icon"
+                    src={def.icon}
+                    alt={def.name}
+                    draggable={false}
+                  />
+                  <div className="skill-card-body">
+                    <div className="skill-card-title-row">
+                      <div className="skill-card-name-group">
+                        <strong className="skill-card-name">{def.name}</strong>
+                        {learned ? (
+                          <span className="skill-card-lv-inline">
+                            Lv.{rt.level}/{maxSkillLv}
+                          </span>
+                        ) : learnable ? (
+                          <span className="skill-card-learn-chip">✨ 可學習</span>
+                        ) : (
+                          <span className="skill-card-lock-chip">🔒 Lv.{def.unlockLevel} 解鎖</span>
+                        )}
+                      </div>
+                      {learned && equippedIdx !== -1 && (
+                        <span className="skill-equipped-badge">已配置</span>
                       )}
                     </div>
-                    {learned && equippedIdx !== -1 && (
-                      <span className="skill-equipped-badge">已配置</span>
-                    )}
-                  </div>
-                  <p className="skill-card-desc">{def.description}</p>
-                  <div className="skill-card-scaled">{scaledSummary}</div>
-                  <div className="skill-card-meta">
-                    主動技能 · 冷卻 {def.cooldown} 秒
-                    {learned
-                      ? ' · 可拖曳或點擊配置'
-                      : learnable
-                        ? ' · 點擊下方按鈕免費學習'
-                        : ` · 角色 Lv.${def.unlockLevel} 解鎖學習`}
+                    <p className="skill-card-desc">{def.description}</p>
+                    <div className="skill-card-scaled">{scaledSummary}</div>
+                    <div className="skill-card-meta">
+                      主動技能 · 冷卻 {def.cooldown} 秒
+                      {learned
+                        ? ' · 可拖曳或點擊配置'
+                        : learnable
+                          ? ' · 點擊下方按鈕免費學習'
+                          : ` · 角色 Lv.${def.unlockLevel} 解鎖學習`}
+                    </div>
                   </div>
                 </div>
 
@@ -367,12 +383,13 @@ export function SkillActionBar() {
         return (
           <button
             key={idx}
-            className={`skill-btn ${onCd ? 'on-cd' : ''}`}
+            className={`skill-btn skill-btn-icon-mode ${onCd ? 'on-cd' : ''}`}
             disabled={onCd}
             onClick={() => castSkill(id, true)}
-            title={def.description}
+            aria-label={`${def.name} Lv.${rt.level}`}
+            title={`${def.name} Lv.${rt.level}：${def.description}`}
           >
-            <span className="skill-btn-bg" aria-hidden="true" />
+            <img className="skill-btn-img" src={def.icon} alt="" draggable={false} />
             {onCd && (
               <span
                 className="skill-cd-sweep"
@@ -380,11 +397,10 @@ export function SkillActionBar() {
                 aria-hidden="true"
               />
             )}
-            <span className="skill-btn-name">{def.name}</span>
             {onCd ? (
               <span className="skill-btn-cd">{rt.cooldownRemaining.toFixed(1)}s</span>
             ) : (
-              <span className="skill-btn-lv">Lv.{rt.level}</span>
+              <span className="skill-btn-lv-corner">Lv.{rt.level}</span>
             )}
           </button>
         );

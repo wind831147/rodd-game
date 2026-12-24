@@ -12,6 +12,22 @@
 
 ---
 
+## V7.10（2026-12-24）— 霓虹符文魔導 2D 技能圖示系統與 ARPG 正方冷卻按鈕
+- **改動重點**：
+  - **建立專案專屬 2D 技能作圖 Skill（`arcane-rune-icon-forge`）**：於 `.agents/skills/arcane-rune-icon-forge/` 鎖定風格 10（霓虹符文魔導光效）之黑曜石底、動作意象優先構圖、6 大語意色票與 GitHub Pages `./icons/skills/...` 相對路徑規範，並登錄至 `AGENTS.md` 必讀清單。
+  - **產出三招動作版 1:1 正式技能圖**：以高精細霓虹發光 SVG 渲染並優化輸出 3 張 `512×512` JPG（`public/icons/skills/{heavy_cleave,whirlwind,war_cry}.jpg`，單張 33–49 KB）：重劈斬（巨劍劈地裂痕金月牙）、旋風斬（三層冰青刀氣龍捲）、戰吼（咆哮戰獅徽章＋聲波與上升 Buff 箭頭）。
+  - **全套 3 處技能介面整合**：
+    1. **戰鬥冷卻列（`SkillActionBar`）**：改版為經典 ARPG 正方純圖示按鈕（桌機 `52×52px` / 手機 `46×46px`），滿版呈現 1:1 符文圖示、右下角精簡等級標章、冷卻時灰階遮罩＋捲簾進度＋中央高對比倒數秒數，並同步對齊自動施放按鈕高度。
+    2. **技能頁「主動技能配置欄」**：欄位左側新增 `36×36px`（手機 `30×30px`）圓角技能縮圖。
+    3. **技能頁「技能卡片清單」**：卡片左側新增 `52×52px`（手機 `46×46px`）圓角技能縮圖，未解鎖自動套用灰階暗化。
+- **影響模組（涉及檔案）**：`.agents/skills/arcane-rune-icon-forge/{SKILL.md,references/style_10_anchor.jpg}`、`AGENTS.md`、`public/icons/skills/{heavy_cleave,whirlwind,war_cry}.jpg`、`src/shared/types.ts`、`src/modules/skills/{skillsData.ts,SkillsPanel.tsx,skillIcons.css}`、`src/main.tsx`、`docs/{HANDOFF,CHANGELOG}.md`
+- **驗證結果**：
+  - `npm --prefix rod-idle-3d run build`：**PASS**（`tsc -b && vite build` 零錯誤）。
+  - `npm --prefix rod-idle-3d run verify`：**ALL CHECKS PASSED**（0 循環依賴、全 CSS 載入含 `skillIcons.css`、全檔案 `< 500` 行、150 關三重回歸與存檔相容性全過）。
+- **交接備註**：`skillIcons.css` 獨立承載技能圖示與正方冷卻列樣式，維持 `skills.css`（458 行）與 `SkillsPanel.tsx`（418 行）皆低於 500 行紅線；後續若微調 `arcane-rune-icon-forge` 並重新產圖，只需覆蓋 `public/icons/skills/<skillId>.jpg` 即可無痛替換。
+
+---
+
 ## V7.9（2026-12-24）— Lv.2 技能手動學習與配置兩段式新手引導
 - **改動重點**：
   - **移除升級自動塞技能，改為 `learnedSkills` 手動學習流程**：`combatPhases.ts` 的 `autoUnlockSkillsOnLevelUp` 升級至 Lv.2 / Lv.11 / Lv.21 時不再自動寫入 `equippedSkillSlots`，改發送引導日誌提醒玩家前往「技能」分頁學習與配置；`skillsSlice.ts` 新增 `learnedSkills: SkillId[]` 與 `learnSkill(skillId)`（免費學習並播放音效，未學習前不可配置入欄位）。
