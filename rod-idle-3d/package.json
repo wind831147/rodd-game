@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "verify": "node scripts/verify.mjs",
+    "icon:render": "node ../.agents/skills/arcane-rune-icon-forge/scripts/render-icon-sheet.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -19,10 +20,12 @@
     "zustand": "^5.0.3"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@types/three": "^0.174.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "sharp": "^0.35.6",
     "typescript": "^5.7.3",
     "vite": "^6.2.0"
   }

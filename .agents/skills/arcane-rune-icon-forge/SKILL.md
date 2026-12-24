@@ -1,96 +1,116 @@
 ---
 name: arcane-rune-icon-forge
-description: Arcane Neon Rune / Holographic Glow 2D skill & emblem icon creation skill for Rod Idle 3D (《羅德放置 3D》). Locks Style 10 visual DNA (obsidian backdrop, concentric glowing rune magic circles, luminous holographic weapon/action silhouettes, semantic color palettes, 44px mobile readability, and GitHub Pages relative asset paths) for consistent AI icon generation.
+description: Dual-track (SVG-First + Nano Banana Finish) multi-style 2D game icon creation skill for Rod Idle 3D (《羅德放置 3D》). Covers both Skills/Buffs/Emblems and Equipment/Items with user-selectable style presets (defaulting to Style 10 Arcane Neon Rune for skills and Style 01 Painterly Fantasy for equipment), procedural SVG primitives (runePrimitives.mjs), high-speed @resvg/resvg-js + sharp 46px HUD stress-test rendering (icon:render), and GitHub Pages relative asset paths.
 ---
 
-# Arcane Neon Rune Icon Forge (2D 技能與徽章作圖 Skill — Style 10)
+# 2D Game Icon Forge v2 (`arcane-rune-icon-forge`)
 
-Generate cohesive, ultra-readable **Arcane Neon Rune / Holographic Glow** 2D RPG skill icons for **Rod Idle 3D (《羅德放置 3D》)** that blend seamlessly into dark-mode glassmorphic HUDs and remain razor-sharp down to `44×44 px` on mobile portrait screens.
+Craft crisp, action-first 2D RPG icons for **Rod Idle 3D (《羅德放置 3D》)** across **Skills, Buffs, Emblems, Equipment, and Items** using a **zero-waste Dual-Track Pipeline**:
+- **Stage A (Composition & Choice — 100% SVG, Zero Quota)**: Rapidly draft action silhouettes and multiple style/pose options in SVG using `scripts/runePrimitives.mjs`, then render an instant `256px + 46px Ready/Cooldown` HUD stress-test sheet via `npm --prefix rod-idle-3d run icon:render`.
+- **Stage B (Final Production Output — User Choice)**:
+  - **Path 1 — Precision SVG Direct Final**: Refine SVG layers/filters and export optimized `512×512` `.jpg`/`.webp` directly to `public/icons/`.
+  - **Path 2 — Nano Banana Guided Finish (1-Shot)**: Pass the approved SVG-rendered PNG as a strict composition/palette reference to `image-generator` so Nano Banana upgrades lighting and texture in **1 shot** (zero wasted quota). If Nano Banana is in a 5-hour quota cooldown, seamlessly fall back to Path 1.
 
-> **Canonical Visual Anchor**: Always inspect `references/style_10_anchor.jpg` alongside this file before generating new icons so line weight, rune ring proportions, bloom intensity, and obsidian backdrop tone stay 100% consistent across batches.
+> **Canonical Visual Anchor (Style 10)**: Inspect `references/style_10_anchor.jpg` alongside this file when targeting Style 10 (Arcane Neon Rune).
 
 ---
 
-## 1. Visual DNA (Style 10 Locked Specification)
+## 1. Multi-Style Preset Catalog (User-Selectable)
 
-Every icon generated under this skill MUST obey these 6 visual invariants:
+Always let the user choose or confirm the target style before Stage A drafting. Defaults by category:
+- **Skills / Buffs / Emblems** → Default **Style 10 (Arcane Neon Rune)**
+- **Equipment / Crafted Items** → Default **Style 01 (Painterly Fantasy)** (matching existing `public/icons/{forest,desert,icefield}_*.jpg`)
 
-| Dimension | Specification |
+| Style ID | Name | Best For | Visual Signature |
+| :--- | :--- | :--- | :--- |
+| **Style 01** | Painterly Fantasy（歐美奇幻手繪厚塗） | Equipment, Weapons, Armor | Clean dark ink outlines, rich painterly shading, glowing magical accents, dark slate radial vignette |
+| **Style 02** | Classic JRPG / RO（經典日系奇幻） | Nostalgic Skills, Items | Crisp lineart, luminous high-saturation colors, glossy cel-painted shading, iconic readable silhouettes |
+| **Style 03** | Dark Fantasy Oil（暗黑哥德油畫） | Boss Relics, Dark Skills | Dramatic chiaroscuro oil strokes, embers, moody grim bronze/iron atmosphere |
+| **Style 04** | Stylized Low-Poly 3D（低多邊形立體） | 3D World Icons, Biomes | Faceted flat-shaded geometric polygons with vibrant studio rim light |
+| **Style 05** | Sumi-e Ink Wash（東方水墨金箔） | Martial / Blade Skills | Expressive dry-brush ink strokes + gold leaf & vermilion/jade mineral pigments |
+| **Style 06** | Flat Vector Minimalist（極簡矢量徽章） | Status Buffs, Tiny HUD Badges | Bold two-tone geometric silhouettes, zero visual noise, extreme 24px–44px clarity |
+| **Style 07** | Stained Glass & Gold（彩繪玻璃金線） | Arcane / Holy Relics | Backlit jewel-toned mosaic facets divided by gleaming antique gold lead lines |
+| **Style 08** | Anime Cel-Shaded（賽璐璐動漫張力） | High-Impact Ultimate Skills | Bold black ink, hard cel shadows, diagonal speed lines, explosive neon flashes |
+| **Style 09** | 16-bit Pixel Art（復古點陣像素） | Retro Events / Easter Eggs | Sharp pixel clusters, limited palette dithering glow, chunky pixel-bevel charm |
+| **Style 10** | **Arcane Neon Rune（霓虹符文魔導）** | **Active Skills, Buffs, Emblems** | Deep obsidian `#0B0E14` backdrop, action-first holographic neon energy, precision polar rune arcs, 3-layer glow |
+
+---
+
+## 2. Dual-Track Production Workflow
+
+### Stage A — Zero-Quota SVG Drafting & 46px Stress Test (Mandatory First Step)
+1. **Never spend Nano Banana quota on blind trial-and-error.**
+2. Draft 1–3 candidate compositions as `512×512` SVG files (put scratch files in `<Artifact Directory>/scratch/`), importing reusable helpers from `scripts/runePrimitives.mjs` (`PALETTES`, `buildNeonDefs`, `buildArcaneRuneRing`, `buildPerspectiveImpactRing`, `buildSparks`).
+3. Run the local high-speed renderer (~0.2s) to generate a **256px Detail + 46px Ready/Cooldown HUD Stress-Test Sheet**:
+   ```powershell
+   npm --prefix rod-idle-3d run icon:render -- `
+     --in "<svg1>,<svg2>,<svg3>" `
+     --sheet "<Artifact Directory>/icon_stress_sheet.png"
+   ```
+4. Inspect the stress-test sheet with `read_file` and present it to the user for composition/readability approval. Iterate on SVG poses, line weights, or colors freely at zero quota cost.
+
+### Stage B — Final Production Export (User Choice)
+Once the user approves the Stage A composition:
+- **Path 1 (Precision SVG Direct Final)**:
+  ```powershell
+  npm --prefix rod-idle-3d run icon:render -- `
+    --in "<svg1>,<svg2>,<svg3>" `
+    --out-dir "public/icons/skills" `
+    --format jpg --quality 92 --size 512 `
+    --sheet "<Artifact Directory>/final_sheet.png"
+  ```
+- **Path 2 (Nano Banana Guided 1-Shot Upgrade)**:
+  - Pass the approved Stage A `512×512` PNG to `image-generator` with the **Guided Upgrade Prompt** below so Nano Banana preserves the exact action silhouette and semantic color while elevating painterly/holographic detail.
+  - **Quota Guardrail**: If `image-generator` returns `RESOURCE_EXHAUSTED` (5-hour rolling quota), do NOT retry in a loop—automatically ship Path 1 (Precision SVG Direct Final) so development is never blocked.
+
+---
+
+## 3. Style 10 Visual DNA & Action-First Iron Rules
+
+| Rule | Specification |
 | :--- | :--- |
-| **Backdrop** | Deep obsidian charcoal-navy (`#0B0E14` → `#121722`) with a soft centered radial aura tinted by the skill's primary hue (never pure flat `#000000` and never bright/white backgrounds). |
-| **Framing & Margin** | **1:1 square, full-bleed** for production icons (`public/icons/skills/<id>.jpg`). Keep the entire glowing sigil and VFX inside a **12% safe margin** from all edges so CSS `border-radius` and borders never clip the rune circle. **Do NOT bake thick ornate bezels** into production icons (the HUD CSS owns borders and cooldown frames). |
-| **Concentric Rune Ring** | Use glowing **arcane rune arcs / partial magic rings / ground impact sigils** as atmospheric framing that supports the skill's motion—NEVER trap a static weapon inside a rigid symmetrical seal when the skill is a dynamic attack or shout. |
-| **Action-First Silhouette** | **Motion & skill identity come FIRST** (occupying **65%–78%** of the frame). Do NOT default to a static upright/diagonal weapon pose. Every skill must visually depict its exact name & effect (e.g., downward ground-shattering cleave, 360° spinning cyclone of 3 blade trails, roaring warrior / booming shockwave + upward buff aura) using sharp holographic energy linework and near-white hot core highlights. |
-| **Dynamic Action VFX** | Layer 1 clear motion cue over or around the silhouette (e.g., tapered crescent cleave arc, 3-ring swirling wind vortex, radial shockwave spikes) plus restrained floating energy sparks. Never overcrowd with noisy smoke or clutter. |
-| **Zero Text Rule** | **NO text, NO letters, NO numbers, NO watermarks** anywhere in the image. Runic marks inside the magic circle must be purely abstract geometric fantasy glyphs, never readable Latin/CJK characters. |
+| **Action-First Silhouette** | **Motion & skill meaning come FIRST (65%–78% of frame).** NEVER default to a static upright/diagonal weapon floating inside a flat circle. Visually depict the exact skill name & description (e.g., downward ground-shattering cleave, 3-ring spinning cyclone, roaring war-crest + rising buff chevrons). |
+| **Backdrop & Framing** | Full-bleed `1:1` deep obsidian (`#0B0E14` → `#121722`) with centered radial hue aura. Keep all glowing elements inside a **10%–12% safe margin**. **NO baked-in outer frames/bezels** (HUD CSS owns borders and cooldown sweeps). |
+| **3-Layer Neon & Plasma Polish** | Use `buildNeonDefs()` from `scripts/runePrimitives.mjs`: tight hot-white core (`1.2px`), saturated mid-bloom (`4.8px`), soft ambient glow (`13px`), plus `plasmaEdge` (`feTurbulence` + `feDisplacementMap`) for organic flame/slash trails. |
+| **Precision Polar Runes** | Use `buildArcaneRuneRing()` / `buildPerspectiveImpactRing()` for mathematically equidistant 36-tick dials, 4-point cardinal diamonds, and purely abstract geometric glyphs. |
+| **Zero Text Rule** | **NO readable English/Chinese letters, NO numbers, NO watermarks** anywhere in the image. |
 
----
+### Semantic Color Palette System (`PALETTES` in `runePrimitives.mjs`)
 
-## 2. Semantic Color Palette System
-
-Assign each skill a single dominant neon hue (plus its hot near-white core and dark obsidian aura) so players can distinguish skills purely by peripheral color vision during fast idle combat:
-
-| Skill Archetype | Primary Neon Glow | Hot Core Highlight | Dark Aura Tint | Existing / Example Skills |
+| Archetype | Palette Key | Primary Neon | Hot Core | Existing / Future Skills |
 | :--- | :--- | :--- | :--- | :--- |
-| **Physical Burst / Heavy Strike** | Radiant Amber-Gold (`#FFD166` / `#F59E0B`) | Warm Ivory (`#FFF8DC`) | `#2A1D08` | `heavy_cleave` (重劈斬) |
-| **Wind / Multi-Hit / Speed** | Electric Cyan-Ice (`#38BDF8` / `#22D3EE`) | Ice White (`#E0F9FF`) | `#082032` | `whirlwind` (旋風斬) |
-| **Buff / Fury / War Roar** | Crimson-Rose (`#FB7185` / `#F43F5E`) | Rose White (`#FFE4EC`) | `#2B0A14` | `war_cry` (戰吼) |
-| **Defense / Shield / Holy** | Astral Silver & Pale Gold (`#E2E8F0` / `#FDE68A`) | Pure White (`#FFFFFF`) | `#141B29` | Future guard / parry skills |
-| **Arcane / Lightning / Magic** | Neon Violet-Indigo (`#A78BFA` / `#8B5CF6`) | Lavender White (`#F3E8FF`) | `#1E1033` | Future spell / thunder skills |
-| **Nature / Poison / Sustain** | Luminous Emerald (`#34D399` / `#10B981`) | Mint White (`#ECFDF5`) | `#08261C` | Future regen / venom skills |
+| **Physical Burst / Heavy Strike** | `gold` | `#F59E0B` / `#FCD34D` | `#FFFDF5` | `heavy_cleave` (重劈斬) |
+| **Wind / Multi-Hit / Speed** | `cyan` | `#0EA5E9` / `#38BDF8` | `#FFFFFF` | `whirlwind` (旋風斬) |
+| **Buff / Fury / War Roar** | `crimson` | `#F43F5E` / `#FB7185` | `#FFE4EC` | `war_cry` (戰吼) |
+| **Defense / Shield / Holy** | `silver` | `#94A3B8` / `#E2E8F0` | `#FFFFFF` | Future guard / parry / shield skills |
+| **Arcane / Lightning / Magic** | `violet` | `#8B5CF6` / `#A78BFA` | `#F5F3FF` | Future thunder / spell skills |
+| **Nature / Poison / Sustain** | `emerald` | `#10B981` / `#34D399` | `#ECFDF5` | Future regen / venom skills |
 
-> **Adjacent-Slot Contrast Rule**: Never assign two adjacent equipped skill slots the same primary hue. Always keep Gold / Cyan / Crimson (or distinct semantic hues) visually separated.
+> **Adjacent-Slot Contrast Rule**: Never assign two adjacent equipped skill slots the same primary hue.
 
 ---
 
-## 3. Master Prompt Template (`image-generator`)
-
-When generating a **single production icon** (`1:1`), fill in the bracketed variables and pass this prompt to the `image-generator` subagent:
+## 4. Nano Banana Guided 1-Shot Prompt Template (Stage B — Path 2)
 
 ```text
-Generate a single 1:1 square RPG skill icon in Arcane Neon Rune / Holographic Glow style (Style 10).
-NO text, NO readable letters, NO numbers, NO UI frames or outer bezels (full-bleed square canvas).
-
-Visual style:
-- Deep obsidian charcoal-navy background (#0B0E14) with a subtle centered [DARK_AURA_TINT] radial glow.
-- Centered glowing [PRIMARY_NEON_COLOR] concentric arcane rune magic circle with double thin luminous rings, 4-point diamond compass nodes, and abstract geometric fantasy glyphs.
-- Crisp holographic energy linework with near-white hot core highlights ([HOT_CORE_COLOR]), translucent glowing facets, intense clean bloom, and sharp high-contrast silhouette readable even at 44x44 pixels.
-- Keep all glowing elements comfortably inside a 12% margin from the edges.
-
-Subject ([SKILL_NAME_EN]):
-[SUBJECT_AND_POSE_DESCRIPTION — e.g., "A diagonal greatsword cleaving downward with a sweeping tapered golden crescent slash arc and fine floating golden sparks."]
+Upgrade the provided Stage A SVG composition into a polished 1:1 full-bleed RPG icon in [TARGET_STYLE — e.g. Style 10 Arcane Neon Rune / Holographic Glow].
+STRICTLY preserve the exact action pose, silhouette proportions, focal angle, and [PRIMARY_NEON_COLOR] semantic palette from the reference image.
+NO text, NO readable letters, NO numbers, NO outer UI borders or frames. Keep all glowing elements within a 10% safe margin on a deep #0B0E14 obsidian background.
+Enhance with crisp holographic specular facets, luminous energy bloom, fine floating sparks, and razor-sharp silhouette readability at 46x46 pixels.
+Subject ([ICON_NAME]): [CONCISE_ACTION_DESCRIPTION]
 ```
 
-### Canonical Prompts for Current 3 Skills
-1. **`heavy_cleave` (重劈斬)**:
-   - Palette: `Radiant Amber-Gold (#FFD166 / #F59E0B)`, hot core `#FFF8DC`, dark aura `#2A1D08`.
-   - Subject: `A massive luminous golden holographic greatsword slamming fiercely straight downward from top to bottom, carving a colossal blazing golden crescent slash trail that shatters the ground at the bottom into radiant golden shockwave cracks, impact rune fissures, and flying incandescent sparks.`
-2. **`whirlwind` (旋風斬)**:
-   - Palette: `Electric Cyan-Ice (#38BDF8 / #22D3EE)`, hot core `#E0F9FF`, dark aura `#082032`.
-   - Subject: `A high-speed 360-degree spinning cyclone seen from a dynamic three-quarter top angle: three sharp, overlapping electric-cyan holographic crescent blade trails whipping around a vortex core with motion-blurred glowing sword afterimages, fierce wind streaks, and subtle swirling arcane rune arcs.`
-3. **`war_cry` (戰吼)**:
-   - Palette: `Crimson-Rose (#FB7185 / #F43F5E)`, hot core `#FFE4EC`, dark aura `#2B0A14`.
-   - Subject: `A fierce holographic neon silhouette of a roaring warrior helmet/profile tilting skyward in a primal battle shout, emitting explosive concentric crimson-rose soundwave shockwave rings, jagged roar energy flares, and rising luminous crimson-gold power-up aura streaks with subtle arcane rune accents.`
-
 ---
 
-## 4. Production Asset & Code Integration Contract
+## 5. Asset Integration & Quality Checklist
 
-1. **Output Path & Format**:
-   - Save production skill icons to: `rod-idle-3d/public/icons/skills/<skillId>.jpg` (or `.webp`, max `512×512` px, optimized under ~80 KB per icon for fast mobile loading).
-2. **GitHub Pages Relative Path Red Line**:
-   - Always reference icons using relative paths **`./icons/skills/<skillId>.jpg`** (matching `vite.config.ts` `base: './'`). **NEVER use `/icons/...`**.
-3. **Data Wiring**:
-   - Store icon paths cleanly in `rod-idle-3d/src/modules/skills/skillsData.ts` (e.g., `icon: './icons/skills/heavy_cleave.jpg'`) so both `SkillsPanel.tsx` and the combat cooldown HUD read from a single source of truth.
-4. **Cooldown & Locked State Compatibility**:
-   - Because Style 10 icons have a dark obsidian backdrop and bright neon foreground, CSS cooldown dim (`filter: brightness(0.45) saturate(0.4)` or dark radial curtain overlay) works cleanly without washing out the HUD.
-
----
-
-## 5. Quality Verification Checklist
-
-Before committing any newly generated icon(s):
-- [ ] **Style Anchor Match**: Compare side-by-side against `references/style_10_anchor.jpg` — background darkness, ring line thickness, bloom glow, and neon saturation match.
-- [ ] **44px Mobile Silhouette Test**: Squint / preview at `44×44 px` — each skill must be recognizable in < 0.3 seconds without reading its name.
-- [ ] **Zero Text / Zero Bezel Audit**: Confirm no accidental English/Chinese letters, numbers, or thick baked-in outer frames that clash with CSS rounded borders.
-- [ ] **Build & Verify**: Run `npm --prefix rod-idle-3d run build` and `npm --prefix rod-idle-3d run verify` after wiring any new icons into TypeScript/UI.
+1. **Output Paths (GitHub Pages `base: './'` Red Line)**:
+   - Skills: `rod-idle-3d/public/icons/skills/<skillId>.jpg` → referenced as `./icons/skills/<skillId>.jpg`
+   - Equipment / Items: `rod-idle-3d/public/icons/<itemId>.jpg` → referenced as `./icons/<itemId>.jpg`
+   - **NEVER use root-relative `/icons/...`**.
+   - Keep each `512×512` `.jpg` / `.webp` under **80 KB** for instant mobile loading.
+2. **Pre-Commit Verification Checklist**:
+   - [ ] **46px Stress-Test Sheet Inspected**: Verified Ready state (`Lv.5` corner pill) AND Cooldown state (grayscale dim + `3.2s` overlay) remain instantaneously distinguishable in `< 0.3s`.
+   - [ ] **Action-First Audit**: Icon unmistakably communicates the skill's name & description without reading text.
+   - [ ] **Zero Text / Zero Bezel Audit**: Confirmed zero accidental characters or baked-in outer frames.
+   - [ ] **Build & Verify**: Run `npm --prefix rod-idle-3d run build` and `npm --prefix rod-idle-3d run verify` (0 circular deps, all CSS loaded, all files `< 500` lines).

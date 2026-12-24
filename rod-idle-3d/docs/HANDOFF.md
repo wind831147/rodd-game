@@ -1,6 +1,6 @@
 # 《羅德放置 3D》AI 交接現況總覽（HANDOFF）
 
-> **最後更新**：2026-12-24（V7.10 霓虹符文 2D 技能圖示系統與 ARPG 正方冷卻按鈕）
+> **最後更新**：2026-12-24（V7.11 `arcane-rune-icon-forge` v2 雙階段多風格圖示工坊與本機 46px 渲染工具鏈）
 > **線上正式網址**：https://wind831147.github.io/rodd-game/
 > **GitHub 倉庫**：https://github.com/wind831147/rodd-game
 
@@ -73,6 +73,9 @@ npm --prefix rod-idle-3d run build
 
 # 架構紅線（0 循環依賴、CSS 完整性、單檔行數）＋ 150 關三重數值回歸（必跑）
 npm --prefix rod-idle-3d run verify
+
+# 2D 技能／裝備 SVG 高速轉檔與 46px 實景壓力測試表（@resvg/resvg-js + sharp）
+npm --prefix rod-idle-3d run icon:render -- --in a.svg,b.svg --out-dir public/icons/skills --sheet sheet.png
 
 # 推送至 main 分支即由 GitHub Actions 自動建置並部署至 GitHub Pages
 git add -A

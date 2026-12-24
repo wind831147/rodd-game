@@ -12,6 +12,19 @@
 
 ---
 
+## V7.11（2026-12-24）— `arcane-rune-icon-forge` v2 雙階段多風格 2D 圖示工坊與本機渲染工具鏈
+- **改動重點**：
+  - **Skill 全面升級為雙階段多風格 2D 圖示工坊**：`.agents/skills/arcane-rune-icon-forge/SKILL.md` 擴充支援「技能／Buff／徽章」與「裝備／道具」，內建風格 01～10 速查預設（技能預設 Style 10、裝備預設 Style 01，皆由用戶自選），並確立 **階段 A（100% SVG 零配額定構圖＋46px 實景壓力測試）→ 階段 B（精細 SVG 直出或帶 SVG 參考圖交 Nano Banana 單次精修，冷卻時自動降級）** 黃金管線。
+  - **程式化精密 SVG 零件庫（`runePrimitives.mjs`）**：以極座標數學自動生成等距 36 刻度符文陣、四方位菱形羅盤節點、純抽象幾何符文、三層霓虹光暈（`1.2px / 4.8px / 13px`）、`<feTurbulence>` 電漿毛邊濾鏡與 6 大語意色票。
+  - **本機高速渲染與 46px 壓力測試 CLI（`render-icon-sheet.mjs`）**：於 `rod-idle-3d` 安裝 `devDependencies`（`@resvg/resvg-js` + `sharp`，零正式包體影響）並新增 `npm run icon:render`，批次輸出 `512×512` 壓縮 `.jpg`/`.webp`（30–44 KB）並自動合成「256px 細節＋46px 就緒態＋46px 冷卻態」三合一驗收表。
+- **影響模組（涉及檔案）**：`.agents/skills/arcane-rune-icon-forge/{SKILL.md,scripts/runePrimitives.mjs,scripts/render-icon-sheet.mjs}`、`AGENTS.md`、`rod-idle-3d/package.json`、`rod-idle-3d/package-lock.json`、`rod-idle-3d/docs/{HANDOFF,CHANGELOG}.md`
+- **驗證結果**：
+  - `npm --prefix rod-idle-3d run icon:render`：**PASS**（4 張 SVG 含 `runePrimitives.mjs` 示範圖成功匯出 512×512 JPG 29.7–43.7 KB 並合成 `1200×436` 46px 壓力測試對照表）。
+  - `npm --prefix rod-idle-3d run build` & `verify`：**PASS**（前端 `dist/` 包體零膨脹、0 循環依賴、全檔案 `< 500` 行）。
+- **交接備註**：之後新增技能或裝備圖時，請先走階段 A 產出 SVG 並用 `npm --prefix rod-idle-3d run icon:render -- --sheet ...` 產出 46px 對照表給用戶確認構圖，避免盲目消耗 Nano Banana 5 小時滾動配額。
+
+---
+
 ## V7.10（2026-12-24）— 霓虹符文魔導 2D 技能圖示系統與 ARPG 正方冷卻按鈕
 - **改動重點**：
   - **建立專案專屬 2D 技能作圖 Skill（`arcane-rune-icon-forge`）**：於 `.agents/skills/arcane-rune-icon-forge/` 鎖定風格 10（霓虹符文魔導光效）之黑曜石底、動作意象優先構圖、6 大語意色票與 GitHub Pages `./icons/skills/...` 相對路徑規範，並登錄至 `AGENTS.md` 必讀清單。
