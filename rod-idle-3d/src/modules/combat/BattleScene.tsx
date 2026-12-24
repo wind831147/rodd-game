@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
+import { getCombatDelta, getCombatNow, isInspectPaused } from '../../shared/devInspectClock';
 import { useGameStore } from '../../store/gameStore';
 import { FloatingIsland, WeatherSystem, getSkyConfig } from '../world';
 import { HeroModel } from '../hero';
@@ -20,8 +21,9 @@ function SimulationDriver() {
   const lastFov = useRef(44);
 
   useFrame((_, delta) => {
-    if (!import.meta.env.DEV || !(window as { __ROD_INSPECT_PAUSED__?: boolean }).__ROD_INSPECT_PAUSED__) {
-      stepSimulation(delta);
+    const combatDelta = getCombatDelta(delta);
+    if (!isInspectPaused() && combatDelta > 0) {
+      stepSimulation(combatDelta);
     }
 
     // Responsive FOV for portrait phones so Hero & Boss stay framed cleanly between top/bottom HUD
@@ -33,13 +35,17 @@ function SimulationDriver() {
       camera.updateProjectionMatrix();
     }
 
-    const now = performance.now();
+    const now = getCombatNow();
     const shakeAge = now - lastShakeAt;
-    const isSkillPunch = now - lastSkillAt < 260 || now - lastEnemySkillAt < 260;
+    const hasShake = lastShakeAt > 0 && shakeAge >= 0;
+    const isSkillPunch =
+      (lastSkillAt > 0 && now - lastSkillAt < 260) ||
+      (lastEnemySkillAt > 0 && now - lastEnemySkillAt < 260);
     const shakeDuration = isSkillPunch ? 240 : 190;
+    const shakeActive = hasShake && shakeAge < shakeDuration;
 
     // Remove previous frame's swoop offset before capturing OrbitControls position
-    if (shakeAge >= shakeDuration) {
+    if (!shakeActive) {
       basePos.current[0] = camera.position.x - swoopOffset.current[0];
       basePos.current[1] = camera.position.y - swoopOffset.current[1];
       basePos.current[2] = camera.position.z - swoopOffset.current[2];
@@ -47,17 +53,17 @@ function SimulationDriver() {
 
     // Subtle dramatic camera zoom/swoop during biome_transition
     if (combatPhase === 'biome_transition') {
-      phaseClock.current += delta;
+      phaseClock.current += combatDelta;
       const targetX = Math.sin(phaseClock.current * 1.6) * 0.65;
       const targetY = 0.45 + Math.sin(phaseClock.current * 2.2) * 0.15;
       const targetZ = -1.15;
-      const lerp = Math.min(1, delta * 3.2);
+      const lerp = Math.min(1, combatDelta * 3.2);
       swoopOffset.current[0] += (targetX - swoopOffset.current[0]) * lerp;
       swoopOffset.current[1] += (targetY - swoopOffset.current[1]) * lerp;
       swoopOffset.current[2] += (targetZ - swoopOffset.current[2]) * lerp;
     } else {
       phaseClock.current = 0;
-      const lerp = Math.min(1, delta * 5.0);
+      const lerp = Math.min(1, combatDelta * 5.0);
       swoopOffset.current[0] += (0 - swoopOffset.current[0]) * lerp;
       swoopOffset.current[1] += (0 - swoopOffset.current[1]) * lerp;
       swoopOffset.current[2] += (0 - swoopOffset.current[2]) * lerp;
@@ -66,7 +72,7 @@ function SimulationDriver() {
     let shakeX = 0;
     let shakeY = 0;
     let shakeZ = 0;
-    if (shakeAge < shakeDuration) {
+    if (shakeActive) {
       const progress = shakeAge / shakeDuration;
       const decay = (1 - progress) * (1 - progress);
       const strength = isSkillPunch ? 0.34 : 0.24;
@@ -93,7 +99,11 @@ export function BattleScene() {
   const phaseTimer = useGameStore((s) => s.phaseTimer);
   const phaseDuration = useGameStore((s) => s.phaseDuration);
   const enemyTelegraphing = useGameStore((s) => s.enemyTelegraphing);
+  const enemyTelegraphRatio = useGameStore((s) => s.enemyTelegraphRatio);
   const enemyNextIsSkill = useGameStore((s) => s.enemyNextIsSkill);
+  const lastEnemyHitComboDir = useGameStore((s) => s.lastEnemyHitComboDir);
+  const heroWindupRatio = useGameStore((s) => s.heroWindupRatio);
+  const heroComboStep = useGameStore((s) => s.heroComboStep);
   const weaponRarity = useGameStore((s) => s.equipped.weapon?.rarity ?? 'common');
   const lastAttackAt = useGameStore((s) => s.lastAttackAt);
   const lastSkillAt = useGameStore((s) => s.lastSkillAt);
@@ -164,6 +174,8 @@ export function BattleScene() {
         warCryActive={warCryActive}
         combatPhase={combatPhase}
         phaseProgress={phaseProgress}
+        heroWindupRatio={heroWindupRatio}
+        heroComboStep={heroComboStep}
       />
 
       <EnemyModel
@@ -176,6 +188,8 @@ export function BattleScene() {
         phaseProgress={phaseProgress}
         isTelegraphing={enemyTelegraphing}
         enemyNextIsSkill={enemyNextIsSkill}
+        telegraphRatio={enemyTelegraphRatio}
+        lastHitComboDir={lastEnemyHitComboDir}
       />
 
       <CombatVfx vfxEvents={vfxEvents} floatingDamages={floatingDamages} />

@@ -1,6 +1,6 @@
 # 《羅德放置 3D》AI 交接現況總覽（HANDOFF）
 
-> **最後更新**：2026-12-20（V7.7 防血剛需重構、150 關三重自動化回歸、四段平滑金幣費用與 Helium 雙軌驗證）
+> **最後更新**：2026-12-24（V7.8 雙邊戰鬥動作編排、純 Three.js 程式化月牙 VFX、對拍同步與獨立視覺評論 91/100 驗收通過）
 > **線上正式網址**：https://wind831147.github.io/rodd-game/
 > **GitHub 倉庫**：https://github.com/wind831147/rodd-game
 
@@ -40,18 +40,20 @@
 
 | 路徑 | 職責摘要 |
 | :--- | :--- |
-| `shared/types.ts` | 全專案共用 TypeScript 介面與 `GameState` / `GameSlice` |
+| `shared/types.ts` | 全專案共用 TypeScript 介面與 `GameState` / `GameSlice`（含非持久化戰鬥編排暫態欄位） |
+| `shared/devInspectClock.ts` | DEV 專屬虛擬戰鬥時鐘（支援 `1× / 0.25×` 慢動作與凍結幀；正式打包零分配直通 `performance.now()`） |
+| `shared/vfxGeometry.ts` | 模組層級快取的純 Three.js 程序化幾何（9 組漸尖菱形月牙 `BufferGeometry`、8 角星芒與起跳環） |
 | `shared/format.ts` | 數字／時間／裝備屬性格式化與日誌輔助 |
 | `shared/styles/{base,shell}.css` | 全域變數、毛玻璃基底、貼底 Dock 與手機滿版抽屜外殼 |
 | `shared/ui/AppShellHud.tsx` | 跨模組 `TabDrawer` 路由、`BottomDock` 與強化紅點／提示膠囊 |
 | `modules/health/` | 減傷回血公式、主角血條、怪物／Boss 浮空血條、3D 飄浮傷害與擊倒飛字 |
-| `modules/hero/` | RO 升級曲線、人物 Slice、長按／智慧 `+10` 面板、3D 大劍戰士模型 |
+| `modules/hero/` | RO 升級曲線、人物 Slice、長按／智慧 `+10` 面板、零分配動作解算器（`heroCombatPose.ts`）與可動頭／左臂 3D 大劍戰士 |
 | `modules/equipment/` | 掉寶與分解公式、裝備 Slice、左右分欄裝備欄、詳情與品質分解彈窗 |
-| `modules/skills/` | 技能定義、技能點與免費重置 Slice、配點面板、清晰冷卻列、主角刀光 VFX |
+| `modules/skills/` | 技能定義、技能點與免費重置 Slice、配點面板、清晰冷卻列、程式化月牙／星芒／旋風／戰吼 VFX |
 | `modules/crafting/` | 9 種配方與生態區上限、鍛造 Slice、製作面板 |
-| `modules/enemies/` | 15 種怪物資料、六大體型可動骨架（`enemyRig.ts`）、分區 Low-Poly 模型（`Forest/Desert/IcefieldEnemyMeshes`）、R3F 隔離容器（`EnemyModel`）、開發檢視列（`DevMonsterInspector`）與 6 種敵方技能特效 |
+| `modules/enemies/` | 15 種怪物資料、風格動作編排（`enemyChoreography.ts`）、六大體型可動骨架（`enemyRig.ts`）、分區 Low-Poly 模型（`Forest/Desert/IcefieldEnemyMeshes`）、R3F 隔離容器（`EnemyModel`）、雙邊檢視列（`DevMonsterInspector`）與 6 種敵方技能特效 |
 | `modules/world/` | 生態區與天氣規則、浮空島與傳送門、4 大 3D 天氣、無框頂部列與通關橫幅 |
-| `modules/combat/` | 核心模擬迴圈 Slice、`BattleScene` 總成、戰鬥紀錄與戰敗畫面 |
+| `modules/combat/` | 核心模擬迴圈 Slice、VFX 併發節流與對拍映射（`combatVfxQueue.ts`）、`BattleScene` 總成、交鋒火花／起跳環、戰鬥紀錄與戰敗畫面 |
 | `modules/save/` | 24 小時離線與背景掛機計算（動態戰力＋自動分解掉寶）、`useOfflineLifecycle` 切背景監聽、Base64 存檔 Slice、單手 `SaveTransferModal` 備份／還原彈窗、封面頁與離線／破關彈窗 |
 | `modules/audio/` | 手機觸控解鎖壓縮器引擎與 17 種戰鬥／世界／UI 音效配方 |
 | `store/gameStore.ts` | 43 行純 Slice 組合器＋`localStorage` 持久化（鍵名 `rod-idle-3d-save-v2`） |
@@ -87,7 +89,9 @@ git push origin main
   - [BALANCE.md](./BALANCE.md) — 核心數值公式、RO 節奏目標、150 關三重模擬基準與新技能比例原則。
   - [.agents/skills/lowpoly-monster-forge/SKILL.md](../../.agents/skills/lowpoly-monster-forge/SKILL.md) — 怪物與 Boss 3D 建模專屬 Skill（含 R3F `key` 防殘留、六大骨架關節與 `?inspect=1` 瀏覽器視覺驗收流程）。
   - [.agents/skills/rod-playtest-telemetry/SKILL.md](../../.agents/skills/rod-playtest-telemetry/SKILL.md) — 雙軌真實引擎試玩與遙測 Skill（改動戰鬥、英雄、裝備、鍛造或敵人數值前後必讀；規範 Helium High 實機 Store 1–150 關多流派／多種子遙測與 Helium Medium 實機瀏覽器試玩驗證）。
-- 開發模式下可開啟 `http://localhost:5173/?inspect=1` 使用輕量 **DEV 怪物檢視列**（正式打包自動 Tree-shake 移除、不污染存檔），快速切換 15 隻怪物、4 種天氣與觸發待機／蓄力／普攻／技能／受擊進行視覺驗收。
+  - [.agents/skills/combat-vfx-choreography/SKILL.md](../../.agents/skills/combat-vfx-choreography/SKILL.md) — 雙邊戰鬥動作編排與純 Three.js 程式化 VFX Skill（含快取幾何、對拍同步、Z 軸分層、線性 PBR 蓄力發光與手機直式防遮擋紅線）。
+  - [.agents/skills/combat-visual-critic/SKILL.md](../../.agents/skills/combat-visual-critic/SKILL.md) — 獨立戰鬥視覺評論員與量化驗收 Skill（定義 `?inspect=1` 慢動作／凍結幀契約、雙視口截圖矩陣與 100 分制 `>= 85` 通過門檻）。
+- 開發模式下可開啟 `http://localhost:5173/?inspect=1` 使用輕量 **DEV 戰鬥檢視列**（正式打包確認 100% Tree-shake 移除、不污染存檔），支援 **`1× / 0.25×` 慢動作、`📸 Freeze` 凍結幀、`⚔️ 同步交鋒`**、15 隻怪物、4 種天氣、6 種怪物動作與 6 種主角招式觸發。
 - 修改任何功能前，先定位所屬 `src/modules/<domain>/`，只動該模組檔案，並保持單檔 `< 500 行`。
 - 若要新增第 2 位夥伴（雙人小隊），`party: HeroState[]` 已預留陣列結構，可從 `modules/hero/` 與 `modules/combat/combatSimulation.ts` 擴充。
 - 完成改版後，**務必執行 `npm run build` 與 `npm run verify`，並同步更新本檔與 `rod-idle-3d/docs/CHANGELOG.md`**！

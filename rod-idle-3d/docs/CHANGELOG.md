@@ -12,6 +12,27 @@
 
 ---
 
+## V7.8（2026-12-24）— 雙邊戰鬥動作編排、純 Three.js 程序化月牙 VFX、對拍同步與獨立視覺評論 91/100 通過
+- **改動重點**：
+  - **純 Three.js 程序化幾何與 DEV 虛擬時鐘**：新增 `src/shared/vfxGeometry.ts`（快取 9 組菱形剖面漸尖月牙 `BufferGeometry`、8 角 `StarSpike` 星芒與起跳環，零外部貼圖、零 `useFrame` 分配）與 `src/shared/devInspectClock.ts`（正式打包直通 `performance.now()` 與原始 `delta`，DEV `?inspect=1` 支援 `0.25×` 慢動作與精準凍結幀）。
+  - **對拍同步與 3× 倍速防爆閃佇列（零 DPS 漂移）**：新增 `src/modules/combat/combatVfxQueue.ts` 強制併發上限（普攻刀光 ≤ 2、主動技每種 ≤ 1、敵方 VFX ≤ 2、交鋒火花／受擊爆點 ≤ 2 且 60ms 合併節流、總佇列 ≤ 8、超過 1150ms 淘汰）。於既存攻擊冷卻尾段推導 `heroWindupRatio` / `enemyTelegraphRatio`（不拉長攻擊間隔）；《重劈斬》改為起跳 + 地面起手環 + `0.24s` 實時（`clampedRaw`）落地同步結算；敵方遠程技能依各怪 `originY` 立即發射並於抵達時刻結算 `pendingEnemyHits`；雙方攻擊差 ≤ `140ms` 觸發中場 `(0, 1.15, 0)` `ClashSparkVfx`。所有編排暫態欄位皆排除於 `gameStore.ts` `partialize` 之外，存檔完全向下相容。
+  - **主角動作解算與刀光全面翻新**：新增 `src/modules/hero/heroCombatPose.ts`（零分配），`HeroModel.tsx` 新增獨立 `headRef` 與 `leftArmRef` 關節（維持原 19 `<mesh>` 數＝18 角色武器＋1 戰吼光環）並驅動動態劍身發光；實裝正／反手 `heroComboStep` 交替蓄力與 ~190° 橫劈、重劈斬躍起舉劍高劈、`1.0s` 旋風斬 `4π` 兩圈迴旋（中心 `z = -0.35`、外層 ≤ `0.56`）、戰吼 `650ms` 仰天舉劍咆哮（光柱 ≤ `0.35`）與受擊左臂格擋彈頭。`HeroSkillVfx.tsx` 改用漸尖月牙，暴擊加入雙層金橘 `StarSpike` 星芒（嚴守普通暴擊**零鏡頭晃動**）。
+  - **15 怪風格化編排與 4 輪視覺評論拋光**：新增 `src/modules/enemies/enemyChoreography.ts` 與 `enemyRig.ts` 對應 11 種普攻風格／8 種技能風格、體型突進鉗制與方向性受擊歪斜；升級 `EnemyAttackVfx.tsx` / `EnemyMagicVfx.tsx`（爪擊／暗黑十字斬月牙外層 ≤ `0.76`、內核細刃調降至 `0.65`；太陽射線外柱半徑 `0.36→0.28`、透明度 `0.66→0.50` 並依 `originY` 動態俯仰；酸液／冰錐精準對齊發射高度）；`DevMonsterInspector.tsx` 升級為雙邊戰鬥檢視列。經 `combat-visual-critic` 四輪獨立審查修復 Three.js 線性 PBR 蓄力洗白問題後，蓄力時僅針對真實發光點脈動（`origHex !== 0x000000 && origInt > 0.2`），不透明主體還原原色、`skill_cast` 立即恢復原色，且受擊暖白高亮收斂至 `0xfff3c4 ≤ 0.30`（`130ms`）。
+- **影響模組（涉及檔案）**：
+  - 新增：`src/shared/{devInspectClock,vfxGeometry}.ts`、`src/modules/combat/combatVfxQueue.ts`、`src/modules/hero/heroCombatPose.ts`、`src/modules/enemies/enemyChoreography.ts`
+  - 修改：`src/shared/types.ts`、`src/modules/combat/{combatPhases,combatSimulation,combatSlice}.ts`、`src/modules/combat/{BattleScene,ImpactVfx3D}.tsx`、`src/modules/skills/{skillsSlice.ts,HeroSkillVfx.tsx}`、`src/modules/hero/HeroModel.tsx`、`src/modules/enemies/{enemyRig.ts,EnemyModel.tsx,EnemyAttackVfx.tsx,EnemyMagicVfx.tsx,DevMonsterInspector.tsx}`、`docs/{ART_BIBLE,HANDOFF,CHANGELOG}.md`、`.agents/skills/combat-vfx-choreography/SKILL.md`
+  - 未更動：`*EnemyMeshes.tsx`、`src/store/gameStore.ts` `partialize`、`scripts/verify.mjs`
+- **驗證結果**：
+  - `npm --prefix rod-idle-3d run build`：**PASS**（`tsc -b && vite build` 零錯誤；確認 `dist/` 完全 Tree-shake 移除 `DEV 戰鬥檢視`、`data-inspect` 與 `__ROD_INSPECT_*` 全域變數）。
+  - `npm --prefix rod-idle-3d run verify`：**ALL CHECKS PASSED**（0 循環依賴、0 漏載 CSS、所有檔案 `< 500` 行；150 關三重回歸：`idle` 死於 **S7 Lv.9**、`glass_cannon` 死於 **S20 Lv.19**、`active` 順通 **S150 Lv.74**，S150 `MinHP 37.6%` / `TTK 33.5s` / 體質 `48/59/52%` / 減傷傷 `15955`）。
+  - **靜態紅線稽核**：零 `Date.now()` 動畫時間戳、零 `useFrame` 內 `new ` 或 `setState`、所有透明度／發光／`key={enemyId}`／`lastShakeAt` 紅線全過。
+  - **獨立視覺評論員（`1280×720` 桌機 + `390×844` 手機直式｜`0` Console / Page 錯誤）**：Round 1 `77/100` → Round 2 `83/100` → Round 4 **`91/100` PASS**（蓄力辨識 `18/20`、弧度對拍 `18/20`、鋒利防遮擋 `18/20`、雙邊交鋒 `19/20`、多天氣穩定 `18/20`；0 紅線違規）。
+- **交接備註（重要踩坑提醒）**：
+  - **Three.js 預設 `MeshStandardMaterial.emissiveIntensity === 1.0`（搭配 `emissive: #000000`）**：未來若要區分「原本就會發光的眼睛／核心／符文」與「一般不透明主體」，**必須同時判斷 `origHex !== 0x000000 && origInt > 0.2`**，不可單靠 `origInt > 0.2`，否則會把整隻怪染成粉紅／橘色雕像。
+  - 選配微調項（非阻斷）：`mega_frost_dragon` 本身軀體裝甲帶微弱內建 `emissive` hex，未來可視需要將 accent 門檻微調高（如 `origInt > 0.35`）讓蓄力脈動更集中於胸晶與雙眼；桌機 `1280×720` 同時出現 Boss 技能＋蓄力雙橫幅時會略為重疊霜龍頭部（手機直式已乾淨無遮擋）。
+
+---
+
 ## V7.7（2026-12-20）— 防血剛需重構、150 關三重檢定與四段平滑花費曲線
 - **改動重點**：
   - **根治防血 ROI 倒掛（免費基礎血防轉移至金幣強化＋提高相對減傷斜率）**：

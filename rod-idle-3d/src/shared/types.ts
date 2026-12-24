@@ -185,6 +185,13 @@ export interface PendingSkillHit {
   hitIndex: number;
 }
 
+export interface PendingEnemyHit {
+  delayRemaining: number;
+  rawDamage: number;
+  skillName: string;
+  enemyName: string;
+}
+
 export interface BossClearBanner {
   id: number;
   stage: number;
@@ -212,8 +219,14 @@ export interface CombatVfxEvent {
     | 'enemy_solar'
     | 'enemy_frost'
     | 'enemy_dark_slash'
-    | 'portal_flash';
+    | 'portal_flash'
+    | 'clash_spark'
+    | 'dash_ring';
   isCrit?: boolean;
+  comboDir?: 1 | -1;
+  originY?: number;
+  originZ?: number;
+  color?: string;
   createdAt: number;
 }
 
@@ -286,6 +299,7 @@ export interface GameState {
   bossClearBanner: BossClearBanner | null;
 
   enemyTelegraphing: boolean;
+  enemyTelegraphRatio: number;
   enemyNextIsSkill: boolean;
   enemyAttackCount: number;
   activeEnemySkillName: string | null;
@@ -293,7 +307,11 @@ export interface GameState {
 
   hitStopRemaining: number;
   heroActionLockRemaining: number;
+  heroWindupRatio: number;
+  heroComboStep: 0 | 1;
+  lastEnemyHitComboDir: 1 | -1;
   pendingSkillHits: PendingSkillHit[];
+  pendingEnemyHits: PendingEnemyHit[];
   heroAttackAcc: number;
   enemyAttackAcc: number;
   footstepAcc: number;

@@ -1,25 +1,15 @@
-import { useEffect, useState } from 'react';
-import type { EnemyModelId, WeatherType } from '../../shared/types';
+import { useEffect, useRef, useState } from 'react';
+import type { CombatVfxEvent, EnemyModelId, FloatingDamage, WeatherType } from '../../shared/types';
 import { nextId } from '../../shared/format';
+import { getCombatNow, resetInspectClock } from '../../shared/devInspectClock';
+import { getEnemyCastOriginY, getEnemyRangedImpactDelay, pushCappedVfxEvent } from '../combat/combatVfxQueue';
 import { useGameStore } from '../../store/gameStore';
 import { ENEMY_SKILLS, ENEMY_TEMPLATES } from './enemyData';
 
 const ALL_ENEMY_IDS: EnemyModelId[] = [
-  'forest_slime',
-  'forest_goblin',
-  'forest_wolf',
-  'boss_moss_golem',
-  'mega_world_treant',
-  'desert_scorpion',
-  'desert_mummy',
-  'desert_beetle',
-  'boss_sand_pharaoh',
-  'mega_sun_sphinx',
-  'ice_wisp',
-  'ice_yeti',
-  'ice_knight',
-  'boss_frost_giant',
-  'mega_frost_dragon',
+  'forest_slime', 'forest_goblin', 'forest_wolf', 'boss_moss_golem', 'mega_world_treant',
+  'desert_scorpion', 'desert_mummy', 'desert_beetle', 'boss_sand_pharaoh', 'mega_sun_sphinx',
+  'ice_wisp', 'ice_yeti', 'ice_knight', 'boss_frost_giant', 'mega_frost_dragon',
 ];
 
 const WEATHERS: { id: WeatherType; label: string }[] = [
@@ -29,193 +19,295 @@ const WEATHERS: { id: WeatherType; label: string }[] = [
   { id: 'volcano', label: '火山' },
 ];
 
-type DevWindow = Window & { __ROD_INSPECT_PAUSED__?: boolean };
+interface ScheduledInspectAction {
+  fireAt: number;
+  run: (now: number) => void;
+}
+
+function pushManyVfx(list: CombatVfxEvent[], items: Omit<CombatVfxEvent, 'id' | 'createdAt'>[], now: number) {
+  return items.reduce((acc, item) => pushCappedVfxEvent(acc, { ...item, id: nextId(), createdAt: now }, now), list);
+}
+
+function pushDmg(list: FloatingDamage[], item: Omit<FloatingDamage, 'id' | 'createdAt'>, now: number): FloatingDamage[] {
+  return [...list.slice(-8), { ...item, id: nextId(), createdAt: now }];
+}
 
 export function DevMonsterInspector() {
   const isInspectUrl =
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('inspect') === '1';
 
   const [paused, setPaused] = useState(true);
+  const [timeScale, setTimeScale] = useState<1 | 0.25>(1);
+  const [frozen, setFrozen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const scheduledRef = useRef<ScheduledInspectAction[]>([]);
 
   const enemy = useGameStore((s) => s.enemy);
   const weather = useGameStore((s) => s.weather);
 
   useEffect(() => {
     if (!isInspectUrl) return;
-    (window as DevWindow).__ROD_INSPECT_PAUSED__ = paused;
-    // Dismiss title screen in inspect mode without modifying persisted fields
+    window.__ROD_INSPECT_PAUSED__ = paused;
+    window.__ROD_INSPECT_TIME_SCALE__ = timeScale;
+    window.__ROD_INSPECT_FROZEN__ = frozen;
     if (useGameStore.getState().showTitleScreen) {
       useGameStore.setState({ showTitleScreen: false, combatPhase: 'fighting' });
     }
-    return () => {
-      (window as DevWindow).__ROD_INSPECT_PAUSED__ = false;
-    };
-  }, [isInspectUrl, paused]);
+  }, [isInspectUrl, paused, timeScale, frozen]);
 
-  // Clean up test VFX events while simulation is paused
   useEffect(() => {
-    if (!isInspectUrl || !paused) return;
+    if (!isInspectUrl) return;
+    return () => {
+      window.__ROD_INSPECT_PAUSED__ = false;
+      window.__ROD_INSPECT_TIME_SCALE__ = 1;
+      window.__ROD_INSPECT_FROZEN__ = false;
+      scheduledRef.current = [];
+      resetInspectClock();
+    };
+  }, [isInspectUrl]);
+
+  useEffect(() => {
+    if (!isInspectUrl) return;
     const timer = window.setInterval(() => {
-      const s = useGameStore.getState();
-      if (s.vfxEvents.length === 0) return;
-      const now = performance.now();
-      const filtered = s.vfxEvents.filter((e) => now - e.createdAt < 1150);
-      if (filtered.length !== s.vfxEvents.length) {
-        useGameStore.setState({ vfxEvents: filtered });
+      const now = getCombatNow();
+      if (!window.__ROD_INSPECT_FROZEN__ && scheduledRef.current.length > 0) {
+        const due: ScheduledInspectAction[] = [];
+        const keep: ScheduledInspectAction[] = [];
+        for (const task of scheduledRef.current) (now >= task.fireAt ? due : keep).push(task);
+        scheduledRef.current = keep;
+        for (const task of due) task.run(now);
       }
-    }, 200);
+      if (!paused || window.__ROD_INSPECT_FROZEN__) return;
+      const s = useGameStore.getState();
+      const nextVfx = s.vfxEvents.filter((e) => now - e.createdAt < 1150);
+      const nextDmg = s.floatingDamages.filter((d) => now - d.createdAt < 1150);
+      if (nextVfx.length !== s.vfxEvents.length || nextDmg.length !== s.floatingDamages.length) {
+        useGameStore.setState({ vfxEvents: nextVfx, floatingDamages: nextDmg });
+      }
+    }, 20);
     return () => window.clearInterval(timer);
   }, [isInspectUrl, paused]);
 
   if (!isInspectUrl) return null;
 
   const currentIdx = Math.max(0, ALL_ENEMY_IDS.indexOf(enemy.id));
+  const scheduleAt = (delayMs: number, run: (now: number) => void) => {
+    const fireAt = getCombatNow() + delayMs;
+    if (delayMs <= 0) run(fireAt);
+    else scheduledRef.current.push({ fireAt, run });
+  };
 
   const selectEnemy = (id: EnemyModelId) => {
+    scheduledRef.current = [];
     const tpl = ENEMY_TEMPLATES[id];
     useGameStore.setState({
-      showTitleScreen: false,
-      combatPhase: 'fighting',
-      biome: tpl.biome,
-      enemyTelegraphing: false,
-      enemyNextIsSkill: false,
-      lastEnemyAttackAt: 0,
-      lastEnemySkillAt: 0,
-      lastEnemyHitAt: 0,
-      enemy: {
-        id: tpl.id,
-        name: tpl.name,
-        biome: tpl.biome,
-        tier: tpl.tier,
-        hp: 9999,
-        maxHp: 9999,
-        atk: 10,
-        attackInterval: tpl.attackInterval,
-        goldReward: 10,
-        expReward: 10,
-      },
+      showTitleScreen: false, combatPhase: 'fighting', biome: tpl.biome,
+      enemyTelegraphing: false, enemyTelegraphRatio: 0, enemyNextIsSkill: false,
+      lastEnemyAttackAt: 0, lastEnemySkillAt: 0, lastEnemyHitAt: 0,
+      enemy: { id: tpl.id, name: tpl.name, biome: tpl.biome, tier: tpl.tier, hp: 9999, maxHp: 9999, atk: 10, attackInterval: tpl.attackInterval, goldReward: 10, expReward: 10 },
     });
   };
 
-  const triggerAction = (action: 'idle' | 'telegraph' | 'melee' | 'skill' | 'hit') => {
-    const now = performance.now();
+  const triggerEnemy = (action: 'idle' | 'tele_normal' | 'tele_skill' | 'melee' | 'skill' | 'hit') => {
+    const now = getCombatNow();
     const skillDef = ENEMY_SKILLS[enemy.id];
     if (action === 'idle') {
-      useGameStore.setState({
-        enemyTelegraphing: false,
-        enemyNextIsSkill: false,
-        lastEnemyAttackAt: 0,
-        lastEnemySkillAt: 0,
-        lastEnemyHitAt: 0,
-      });
-    } else if (action === 'telegraph') {
-      useGameStore.setState({
-        enemyTelegraphing: true,
-        enemyNextIsSkill: true,
-        lastEnemyAttackAt: 0,
-        lastEnemySkillAt: 0,
-      });
+      scheduledRef.current = [];
+      useGameStore.setState({ enemyTelegraphing: false, enemyTelegraphRatio: 0, enemyNextIsSkill: false, lastEnemyAttackAt: 0, lastEnemySkillAt: 0, lastEnemyHitAt: 0 });
+    } else if (action === 'tele_normal' || action === 'tele_skill') {
+      useGameStore.setState({ enemyTelegraphing: true, enemyNextIsSkill: action === 'tele_skill', enemyTelegraphRatio: 0.85, lastEnemyAttackAt: 0, lastEnemySkillAt: 0 });
     } else if (action === 'melee') {
       useGameStore.setState((s) => ({
-        enemyTelegraphing: false,
-        lastEnemyAttackAt: now,
-        lastEnemySkillAt: 0,
-        vfxEvents: [
-          ...s.vfxEvents.slice(-5),
-          { id: nextId(), type: 'enemy_strike', createdAt: now, color: '#ef4444' },
-        ],
+        enemyTelegraphing: false, enemyTelegraphRatio: 0, lastEnemyAttackAt: now, lastEnemySkillAt: 0, lastHeroHitAt: now,
+        vfxEvents: pushManyVfx(s.vfxEvents, [{ type: 'enemy_strike', color: '#ef4444' }], now),
       }));
     } else if (action === 'skill') {
-      useGameStore.setState((s) => ({
-        enemyTelegraphing: false,
-        lastEnemySkillAt: now,
-        lastEnemyAttackAt: 0,
-        vfxEvents: [
-          ...s.vfxEvents.slice(-5),
-          { id: nextId(), type: skillDef.vfxType, createdAt: now, color: skillDef.color },
-        ],
-      }));
+      const originY = getEnemyCastOriginY(enemy.id);
+      const rangedDelayMs = Math.round(getEnemyRangedImpactDelay(enemy.id) * 1000);
+      useGameStore.setState((s) => {
+        const items: Omit<CombatVfxEvent, 'id' | 'createdAt'>[] = [{ type: skillDef.vfxType, color: skillDef.color, originY }];
+        if (rangedDelayMs === 0) items.push({ type: 'dash_ring', originZ: -2.2, color: skillDef.color });
+        return {
+          enemyTelegraphing: false, enemyTelegraphRatio: 0, lastEnemySkillAt: now, lastEnemyAttackAt: 0,
+          activeEnemySkillName: skillDef.name, activeEnemySkillAt: now,
+          lastHeroHitAt: rangedDelayMs === 0 ? now : s.lastHeroHitAt,
+          lastShakeAt: rangedDelayMs === 0 ? now : s.lastShakeAt,
+          vfxEvents: pushManyVfx(s.vfxEvents, items, now),
+        };
+      });
+      if (rangedDelayMs > 0) {
+        scheduleAt(rangedDelayMs, (tNow) => {
+          useGameStore.setState((s) => ({
+            lastHeroHitAt: tNow, lastShakeAt: tNow,
+            floatingDamages: pushDmg(s.floatingDamages, { amount: 520, isCrit: false, isSkill: true, isHeroDamage: true }, tNow),
+          }));
+        });
+      }
     } else if (action === 'hit') {
-      useGameStore.setState({ lastEnemyHitAt: now });
+      useGameStore.setState((s) => {
+        const comboDir: 1 | -1 = s.lastEnemyHitComboDir === 1 ? -1 : 1;
+        return {
+          lastEnemyHitAt: now, lastEnemyHitComboDir: comboDir,
+          vfxEvents: pushManyVfx(s.vfxEvents, [{ type: 'enemy_hit', isCrit: false, comboDir }], now),
+        };
+      });
     }
   };
 
-  const btnStyle = (active = false): React.CSSProperties => ({
-    padding: '4px 8px',
-    fontSize: 11,
-    borderRadius: 6,
-    border: active ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.35)',
-    background: active ? 'rgba(14,165,233,0.32)' : 'rgba(15,23,42,0.78)',
-    color: '#f8fafc',
-    cursor: 'pointer',
-    fontWeight: active ? 700 : 500,
+  const triggerHero = (action: 'attack' | 'crit' | 'cleave' | 'whirlwind' | 'war_cry' | 'hero_hit') => {
+    const now = getCombatNow();
+    if (action === 'attack' || action === 'crit') {
+      const isCrit = action === 'crit';
+      useGameStore.setState((s) => {
+        const nextStep: 0 | 1 = s.lastAttackAt === 0 ? 0 : s.heroComboStep === 0 ? 1 : 0;
+        const comboDir: 1 | -1 = nextStep === 0 ? 1 : -1;
+        return {
+          heroWindupRatio: 0, heroComboStep: nextStep, lastAttackAt: now, lastEnemyHitAt: now, lastEnemyHitComboDir: comboDir,
+          vfxEvents: pushManyVfx(s.vfxEvents, [{ type: 'slash', isCrit, comboDir }, { type: 'enemy_hit', isCrit, comboDir }], now),
+          floatingDamages: pushDmg(s.floatingDamages, { amount: isCrit ? 3450 : 1280, isCrit, isSkill: false }, now),
+        };
+      });
+    } else if (action === 'cleave') {
+      useGameStore.setState((s) => ({
+        heroWindupRatio: 0, lastSkillAt: now, lastSkillId: 'heavy_cleave',
+        vfxEvents: pushManyVfx(s.vfxEvents, [{ type: 'dash_ring', originZ: 2.2, color: '#fbbf24' }], now),
+        floatingDamages: pushDmg(s.floatingDamages, { amount: 0, isCrit: false, isSkill: true, isSkillCallout: true, label: '重劈斬！' }, now),
+      }));
+      scheduleAt(240, (slamNow) => {
+        useGameStore.setState((s) => ({
+          lastEnemyHitAt: slamNow, lastEnemyHitComboDir: 1, lastShakeAt: slamNow,
+          vfxEvents: pushManyVfx(s.vfxEvents, [{ type: 'heavy_cleave', isCrit: true, comboDir: 1 }, { type: 'enemy_hit', isCrit: true, comboDir: 1 }], slamNow),
+          floatingDamages: pushDmg(s.floatingDamages, { amount: 6820, isCrit: true, isSkill: true }, slamNow),
+        }));
+      });
+    } else if (action === 'whirlwind') {
+      useGameStore.setState((s) => ({
+        heroWindupRatio: 0, lastSkillAt: now, lastSkillId: 'whirlwind', lastEnemyHitAt: now, lastEnemyHitComboDir: 1, lastShakeAt: now,
+        vfxEvents: pushManyVfx(s.vfxEvents, [{ type: 'whirlwind' }, { type: 'enemy_hit', isCrit: false, comboDir: 1 }], now),
+        floatingDamages: pushDmg(
+          pushDmg(s.floatingDamages, { amount: 0, isCrit: false, isSkill: true, isSkillCallout: true, label: '旋風斬！' }, now),
+          { amount: 2480, isCrit: false, isSkill: true },
+          now,
+        ),
+      }));
+      ([340, 680] as const).forEach((delay, idx) => {
+        const dir: 1 | -1 = idx === 0 ? -1 : 1;
+        scheduleAt(delay, (hitNow) => {
+          useGameStore.setState((s) => ({
+            lastEnemyHitAt: hitNow, lastEnemyHitComboDir: dir,
+            vfxEvents: pushManyVfx(s.vfxEvents, [{ type: 'enemy_hit', isCrit: idx === 1, comboDir: dir }], hitNow),
+            floatingDamages: pushDmg(s.floatingDamages, { amount: idx === 1 ? 3920 : 2540, isCrit: idx === 1, isSkill: true }, hitNow),
+          }));
+        });
+      });
+    } else if (action === 'war_cry') {
+      useGameStore.setState((s) => ({
+        heroWindupRatio: 0, lastSkillAt: now, lastSkillId: 'war_cry', warCryRemaining: 8,
+        vfxEvents: pushManyVfx(s.vfxEvents, [{ type: 'war_cry' }], now),
+        floatingDamages: pushDmg(s.floatingDamages, { amount: 0, isCrit: false, isSkill: true, isSkillCallout: true, label: '戰吼！' }, now),
+      }));
+    } else if (action === 'hero_hit') {
+      useGameStore.setState((s) => ({
+        lastHeroHitAt: now,
+        floatingDamages: pushDmg(s.floatingDamages, { amount: 420, isCrit: false, isSkill: false, isHeroDamage: true }, now),
+      }));
+    }
+  };
+
+  const triggerBilateralClash = () => {
+    const now = getCombatNow();
+    useGameStore.setState((s) => {
+      const nextStep: 0 | 1 = s.lastAttackAt === 0 ? 0 : s.heroComboStep === 0 ? 1 : 0;
+      const comboDir: 1 | -1 = nextStep === 0 ? 1 : -1;
+      return {
+        heroWindupRatio: 0, heroComboStep: nextStep, enemyTelegraphing: false, enemyTelegraphRatio: 0,
+        lastAttackAt: now, lastEnemyAttackAt: now, lastEnemySkillAt: 0, lastEnemyHitAt: now, lastEnemyHitComboDir: comboDir, lastHeroHitAt: now,
+        vfxEvents: pushManyVfx(s.vfxEvents, [
+          { type: 'slash', isCrit: false, comboDir },
+          { type: 'enemy_strike', color: '#ef4444' },
+          { type: 'clash_spark', comboDir },
+        ], now),
+      };
+    });
+  };
+
+  const btnStyle = (active = false, accent = '#38bdf8'): React.CSSProperties => ({
+    padding: '4px 7px', fontSize: 11, borderRadius: 6, cursor: 'pointer', fontWeight: active ? 700 : 500,
+    border: active ? `1px solid ${accent}` : '1px solid rgba(148,163,184,0.35)',
+    background: active ? 'rgba(14,165,233,0.32)' : 'rgba(15,23,42,0.78)', color: '#f8fafc',
   });
 
   return (
     <div
       style={{
-        position: 'fixed',
-        top: 10,
-        right: 10,
-        zIndex: 9999,
-        width: collapsed ? 'auto' : 320,
-        maxWidth: 'calc(100vw - 20px)',
-        background: 'rgba(15, 23, 42, 0.88)',
-        backdropFilter: 'blur(10px)',
-        border: '1px solid rgba(56, 189, 248, 0.45)',
-        borderRadius: 12,
-        padding: 10,
-        color: '#f8fafc',
-        fontFamily: 'system-ui, sans-serif',
-        boxShadow: '0 8px 28px rgba(0,0,0,0.45)',
+        position: 'fixed', top: 10, right: 10, zIndex: 9999, width: collapsed ? 'auto' : 332,
+        maxWidth: 'calc(100vw - 20px)', maxHeight: 'calc(100dvh - 20px)', overflowY: 'auto',
+        background: 'rgba(15, 23, 42, 0.9)', backdropFilter: 'blur(10px)',
+        border: '1px solid rgba(56, 189, 248, 0.45)', borderRadius: 12, padding: 10,
+        color: '#f8fafc', fontFamily: 'system-ui, sans-serif', boxShadow: '0 8px 28px rgba(0,0,0,0.45)',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-        <span style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>
-          DEV 怪物檢視 ({currentIdx + 1}/15)
-        </span>
+        <span style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>DEV 戰鬥檢視 ({currentIdx + 1}/15)</span>
         <div style={{ display: 'flex', gap: 4 }}>
-          <button
-            type="button"
-            style={btnStyle(paused)}
-            onClick={() => setPaused((p) => !p)}
-          >
+          <button type="button" data-inspect="pause" style={btnStyle(paused)} onClick={() => setPaused((p) => !p)}>
             {paused ? '⏸ 暫停檢視' : '▶ 即時戰鬥'}
           </button>
-          <button
-            type="button"
-            style={btnStyle()}
-            onClick={() => setCollapsed((c) => !c)}
-          >
+          <button type="button" data-inspect="collapse" style={btnStyle()} onClick={() => setCollapsed((c) => !c)}>
             {collapsed ? '展開' : '收合'}
           </button>
         </div>
       </div>
 
       {!collapsed && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginTop: 8 }}>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button type="button" data-inspect="speed-toggle" style={{ ...btnStyle(timeScale === 0.25, '#f59e0b'), flex: 1 }} onClick={() => setTimeScale((sc) => (sc === 1 ? 0.25 : 1))}>
+              {timeScale === 1 ? '🎬 1×' : '🎬 0.25×'}
+            </button>
+            <button type="button" data-inspect="freeze-toggle" style={{ ...btnStyle(frozen, '#ec4899'), flex: 1 }} onClick={() => setFrozen((f) => !f)}>
+              {frozen ? '❄️ Frozen' : '📸 Freeze'}
+            </button>
+            <button type="button" data-inspect="clash" style={{ ...btnStyle(false, '#fbbf24'), flex: 1.3, borderColor: 'rgba(251,191,36,0.65)', color: '#fef08a' }} onClick={triggerBilateralClash}>
+              ⚔️ 同步交鋒
+            </button>
+          </div>
+
+          <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 600 }}>怪物動作</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
+            <button type="button" data-inspect="enemy-idle" style={btnStyle()} onClick={() => triggerEnemy('idle')}>待機</button>
+            <button type="button" data-inspect="enemy-tele-normal" style={btnStyle()} onClick={() => triggerEnemy('tele_normal')}>普攻蓄力</button>
+            <button type="button" data-inspect="enemy-tele-skill" style={btnStyle()} onClick={() => triggerEnemy('tele_skill')}>技能蓄力</button>
+            <button type="button" data-inspect="enemy-melee" style={btnStyle()} onClick={() => triggerEnemy('melee')}>普攻</button>
+            <button type="button" data-inspect="enemy-skill" style={btnStyle()} onClick={() => triggerEnemy('skill')}>技能</button>
+            <button type="button" data-inspect="enemy-hit" style={btnStyle()} onClick={() => triggerEnemy('hit')}>受擊</button>
+          </div>
+
+          <div style={{ fontSize: 10, color: '#94a3b8', fontWeight: 600 }}>主角招式</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
+            <button type="button" data-inspect="hero-attack" style={btnStyle()} onClick={() => triggerHero('attack')}>普攻</button>
+            <button type="button" data-inspect="hero-crit" style={btnStyle()} onClick={() => triggerHero('crit')}>暴擊</button>
+            <button type="button" data-inspect="hero-cleave" style={btnStyle()} onClick={() => triggerHero('cleave')}>重劈斬</button>
+            <button type="button" data-inspect="hero-whirlwind" style={btnStyle()} onClick={() => triggerHero('whirlwind')}>旋風斬</button>
+            <button type="button" data-inspect="hero-warcry" style={btnStyle()} onClick={() => triggerHero('war_cry')}>戰吼</button>
+            <button type="button" data-inspect="hero-hit" style={btnStyle()} onClick={() => triggerHero('hero_hit')}>主角受擊</button>
+          </div>
+
+          <div style={{ display: 'flex', gap: 4 }}>
+            {WEATHERS.map((w) => (
+              <button key={w.id} type="button" data-inspect={`weather-${w.id}`} style={{ ...btnStyle(weather === w.id), flex: 1 }} onClick={() => useGameStore.setState({ weather: w.id })}>
+                {w.label}
+              </button>
+            ))}
+          </div>
+
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-            <button
-              type="button"
-              style={btnStyle()}
-              onClick={() => selectEnemy(ALL_ENEMY_IDS[(currentIdx + ALL_ENEMY_IDS.length - 1) % ALL_ENEMY_IDS.length])}
-            >
-              ◀ 上一隻
-            </button>
-            <div style={{ fontSize: 12, fontWeight: 700, textAlign: 'center', flex: 1 }}>
+            <button type="button" data-inspect="prev-enemy" style={btnStyle()} onClick={() => selectEnemy(ALL_ENEMY_IDS[(currentIdx + ALL_ENEMY_IDS.length - 1) % ALL_ENEMY_IDS.length])}>◀ 上一隻</button>
+            <div style={{ fontSize: 11, fontWeight: 700, textAlign: 'center', flex: 1 }}>
               {enemy.name}
-              <div style={{ fontSize: 10, color: '#94a3b8' }}>
-                {enemy.id} · {enemy.tier}
-              </div>
+              <div style={{ fontSize: 9.5, color: '#94a3b8' }}>{enemy.id} · {enemy.tier}</div>
             </div>
-            <button
-              type="button"
-              style={btnStyle()}
-              onClick={() => selectEnemy(ALL_ENEMY_IDS[(currentIdx + 1) % ALL_ENEMY_IDS.length])}
-            >
-              下一隻 ▶
-            </button>
+            <button type="button" data-inspect="next-enemy" style={btnStyle()} onClick={() => selectEnemy(ALL_ENEMY_IDS[(currentIdx + 1) % ALL_ENEMY_IDS.length])}>下一隻 ▶</button>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
@@ -226,36 +318,15 @@ export function DevMonsterInspector() {
                 <button
                   key={id}
                   type="button"
+                  data-inspect={`monster-${id}`}
                   style={{ ...btnStyle(enemy.id === id), fontSize: 10, padding: '4px 4px', textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                   onClick={() => selectEnemy(id)}
                   title={`${tpl.name} (${id})`}
                 >
-                  {badge}
-                  {tpl.name.split('・')[0]}
+                  {badge}{tpl.name.split('・')[0]}
                 </button>
               );
             })}
-          </div>
-
-          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-            <button type="button" style={btnStyle()} onClick={() => triggerAction('idle')}>待機</button>
-            <button type="button" style={btnStyle()} onClick={() => triggerAction('telegraph')}>蓄力</button>
-            <button type="button" style={btnStyle()} onClick={() => triggerAction('melee')}>普攻</button>
-            <button type="button" style={btnStyle()} onClick={() => triggerAction('skill')}>技能</button>
-            <button type="button" style={btnStyle()} onClick={() => triggerAction('hit')}>受擊</button>
-          </div>
-
-          <div style={{ display: 'flex', gap: 4 }}>
-            {WEATHERS.map((w) => (
-              <button
-                key={w.id}
-                type="button"
-                style={{ ...btnStyle(weather === w.id), flex: 1 }}
-                onClick={() => useGameStore.setState({ weather: w.id })}
-              >
-                {w.label}
-              </button>
-            ))}
           </div>
         </div>
       )}

@@ -1,102 +1,60 @@
 import type * as THREE from 'three';
 import type { EnemyModelId } from '../../shared/types';
+import type { EnemyAttackStyle, EnemyRigArchetype, EnemyRigProfile, EnemySkillStyle } from './enemyChoreography';
 
-export type EnemyRigArchetype =
-  | 'slime'
-  | 'biped'
-  | 'quadruped'
-  | 'crawler'
-  | 'floating'
-  | 'winged_colossus';
-
-export interface EnemyRigProfile {
-  archetype: EnemyRigArchetype;
-  meleeLunge: number;
-  skillLunge: number;
-  bobAmp: number;
-  bobSpeed: number;
-}
+export type { EnemyAttackStyle, EnemyRigArchetype, EnemyRigProfile, EnemySkillStyle };
 
 export const ENEMY_RIG_PROFILES: Record<EnemyModelId, EnemyRigProfile> = {
   // Forest (1 - 50)
-  forest_slime: { archetype: 'slime', meleeLunge: 2.45, skillLunge: 1.75, bobAmp: 0.03, bobSpeed: 3.4 },
-  forest_goblin: { archetype: 'biped', meleeLunge: 2.45, skillLunge: 1.8, bobAmp: 0.04, bobSpeed: 3.2 },
-  forest_wolf: { archetype: 'quadruped', meleeLunge: 2.3, skillLunge: 1.7, bobAmp: 0.035, bobSpeed: 3.4 },
-  boss_moss_golem: { archetype: 'biped', meleeLunge: 1.95, skillLunge: 1.5, bobAmp: 0.04, bobSpeed: 2.1 },
-  mega_world_treant: { archetype: 'winged_colossus', meleeLunge: 1.55, skillLunge: 1.3, bobAmp: 0.03, bobSpeed: 1.7 },
+  forest_slime: { archetype: 'slime', attackStyle: 'bounce', skillStyle: 'ranged_spit', meleeLunge: 2.4, skillLunge: 0.44, bobAmp: 0.03, bobSpeed: 3.4 },
+  forest_goblin: { archetype: 'biped', attackStyle: 'club_chop', skillStyle: 'melee_frenzy_slash', meleeLunge: 2.4, skillLunge: 2.05, bobAmp: 0.04, bobSpeed: 3.2 },
+  forest_wolf: { archetype: 'quadruped', attackStyle: 'pounce_bite', skillStyle: 'melee_frenzy_slash', meleeLunge: 2.3, skillLunge: 2.0, bobAmp: 0.035, bobSpeed: 3.4 },
+  boss_moss_golem: { archetype: 'biped', attackStyle: 'double_slam', skillStyle: 'melee_heavy_slam', meleeLunge: 1.95, skillLunge: 1.7, bobAmp: 0.04, bobSpeed: 2.1 },
+  mega_world_treant: { archetype: 'winged_colossus', attackStyle: 'double_slam', skillStyle: 'melee_heavy_slam', meleeLunge: 1.55, skillLunge: 1.42, bobAmp: 0.03, bobSpeed: 1.7 },
 
   // Desert (51 - 100)
-  desert_scorpion: { archetype: 'crawler', meleeLunge: 2.3, skillLunge: 1.7, bobAmp: 0.025, bobSpeed: 3.5 },
-  desert_mummy: { archetype: 'biped', meleeLunge: 2.45, skillLunge: 1.8, bobAmp: 0.035, bobSpeed: 2.7 },
-  desert_beetle: { archetype: 'crawler', meleeLunge: 2.35, skillLunge: 1.75, bobAmp: 0.025, bobSpeed: 3.3 },
-  boss_sand_pharaoh: { archetype: 'biped', meleeLunge: 1.95, skillLunge: 1.45, bobAmp: 0.045, bobSpeed: 2.2 },
-  mega_sun_sphinx: { archetype: 'winged_colossus', meleeLunge: 1.55, skillLunge: 1.3, bobAmp: 0.035, bobSpeed: 1.9 },
+  desert_scorpion: { archetype: 'crawler', attackStyle: 'pincer_snap', skillStyle: 'ranged_tail', meleeLunge: 2.3, skillLunge: 0.38, bobAmp: 0.025, bobSpeed: 3.5 },
+  desert_mummy: { archetype: 'biped', attackStyle: 'mummy_claw', skillStyle: 'melee_frenzy_slash', meleeLunge: 2.4, skillLunge: 2.05, bobAmp: 0.035, bobSpeed: 2.7 },
+  desert_beetle: { archetype: 'crawler', attackStyle: 'horn_gore', skillStyle: 'melee_horn_charge', meleeLunge: 2.35, skillLunge: 2.05, bobAmp: 0.025, bobSpeed: 3.3 },
+  boss_sand_pharaoh: { archetype: 'biped', attackStyle: 'staff_wave', skillStyle: 'ranged_staff', meleeLunge: 1.95, skillLunge: 0.22, bobAmp: 0.045, bobSpeed: 2.2 },
+  mega_sun_sphinx: { archetype: 'winged_colossus', attackStyle: 'colossus_claw', skillStyle: 'ranged_breath', meleeLunge: 1.55, skillLunge: 0.3, bobAmp: 0.035, bobSpeed: 1.9 },
 
   // Icefield (101 - 150)
-  ice_wisp: { archetype: 'floating', meleeLunge: 2.35, skillLunge: 1.75, bobAmp: 0.14, bobSpeed: 2.9 },
-  ice_yeti: { archetype: 'biped', meleeLunge: 2.35, skillLunge: 1.75, bobAmp: 0.04, bobSpeed: 2.9 },
-  ice_knight: { archetype: 'biped', meleeLunge: 2.4, skillLunge: 1.8, bobAmp: 0.035, bobSpeed: 2.8 },
-  boss_frost_giant: { archetype: 'biped', meleeLunge: 1.9, skillLunge: 1.45, bobAmp: 0.04, bobSpeed: 2.0 },
-  mega_frost_dragon: { archetype: 'winged_colossus', meleeLunge: 1.45, skillLunge: 1.25, bobAmp: 0.04, bobSpeed: 1.8 },
+  ice_wisp: { archetype: 'floating', attackStyle: 'wisp_dash', skillStyle: 'ranged_shards', meleeLunge: 2.35, skillLunge: 0.48, bobAmp: 0.14, bobSpeed: 2.9 },
+  ice_yeti: { archetype: 'biped', attackStyle: 'double_slam', skillStyle: 'melee_heavy_slam', meleeLunge: 2.35, skillLunge: 1.95, bobAmp: 0.04, bobSpeed: 2.9 },
+  ice_knight: { archetype: 'biped', attackStyle: 'lance_thrust', skillStyle: 'melee_frenzy_slash', meleeLunge: 2.38, skillLunge: 2.0, bobAmp: 0.035, bobSpeed: 2.8 },
+  boss_frost_giant: { archetype: 'biped', attackStyle: 'club_chop', skillStyle: 'melee_heavy_slam', meleeLunge: 1.9, skillLunge: 1.65, bobAmp: 0.04, bobSpeed: 2.0 },
+  mega_frost_dragon: { archetype: 'winged_colossus', attackStyle: 'colossus_claw', skillStyle: 'ranged_breath', meleeLunge: 1.48, skillLunge: 0.3, bobAmp: 0.04, bobSpeed: 1.8 },
 };
 
 export interface RigJoint {
   obj: THREE.Object3D;
-  rx: number;
-  ry: number;
-  rz: number;
-  px: number;
-  py: number;
-  pz: number;
-  sx: number;
-  sy: number;
-  sz: number;
+  rx: number; ry: number; rz: number;
+  px: number; py: number; pz: number;
+  sx: number; sy: number; sz: number;
 }
 
 export interface CapturedRig {
-  body?: RigJoint;
-  head?: RigJoint;
-  jaw?: RigJoint;
-  leftLeg?: RigJoint;
-  rightLeg?: RigJoint;
-  frontLeftLeg?: RigJoint;
-  frontRightLeg?: RigJoint;
-  backLeftLeg?: RigJoint;
-  backRightLeg?: RigJoint;
-  crawlLeft?: RigJoint;
-  crawlRight?: RigJoint;
-  leftArm?: RigJoint;
-  rightArm?: RigJoint;
-  leftWing?: RigJoint;
-  rightWing?: RigJoint;
-  tail?: RigJoint;
-  tailTip?: RigJoint;
-  core?: RigJoint;
-  orbitA?: RigJoint;
-  orbitB?: RigJoint;
+  body?: RigJoint; head?: RigJoint; jaw?: RigJoint;
+  leftLeg?: RigJoint; rightLeg?: RigJoint;
+  frontLeftLeg?: RigJoint; frontRightLeg?: RigJoint; backLeftLeg?: RigJoint; backRightLeg?: RigJoint;
+  crawlLeft?: RigJoint; crawlRight?: RigJoint;
+  leftArm?: RigJoint; rightArm?: RigJoint;
+  leftWing?: RigJoint; rightWing?: RigJoint;
+  tail?: RigJoint; tailTip?: RigJoint;
+  core?: RigJoint; orbitA?: RigJoint; orbitB?: RigJoint;
 }
 
 const RIG_NAME_MAP: Record<string, keyof CapturedRig> = {
-  rig_body: 'body',
-  rig_head: 'head',
-  rig_jaw: 'jaw',
-  rig_leftLeg: 'leftLeg',
-  rig_rightLeg: 'rightLeg',
-  rig_frontLeftLeg: 'frontLeftLeg',
-  rig_frontRightLeg: 'frontRightLeg',
-  rig_backLeftLeg: 'backLeftLeg',
-  rig_backRightLeg: 'backRightLeg',
-  rig_crawlLeft: 'crawlLeft',
-  rig_crawlRight: 'crawlRight',
-  rig_leftArm: 'leftArm',
-  rig_rightArm: 'rightArm',
-  rig_leftWing: 'leftWing',
-  rig_rightWing: 'rightWing',
-  rig_tail: 'tail',
-  rig_tailTip: 'tailTip',
-  rig_core: 'core',
-  rig_orbitA: 'orbitA',
-  rig_orbitB: 'orbitB',
+  rig_body: 'body', rig_head: 'head', rig_jaw: 'jaw',
+  rig_leftLeg: 'leftLeg', rig_rightLeg: 'rightLeg',
+  rig_frontLeftLeg: 'frontLeftLeg', rig_frontRightLeg: 'frontRightLeg',
+  rig_backLeftLeg: 'backLeftLeg', rig_backRightLeg: 'backRightLeg',
+  rig_crawlLeft: 'crawlLeft', rig_crawlRight: 'crawlRight',
+  rig_leftArm: 'leftArm', rig_rightArm: 'rightArm',
+  rig_leftWing: 'leftWing', rig_rightWing: 'rightWing',
+  rig_tail: 'tail', rig_tailTip: 'tailTip',
+  rig_core: 'core', rig_orbitA: 'orbitA', rig_orbitB: 'orbitB',
 };
 
 export function captureEnemyRig(root: THREE.Object3D): CapturedRig {
@@ -106,15 +64,9 @@ export function captureEnemyRig(root: THREE.Object3D): CapturedRig {
     if (!key || rig[key]) return;
     rig[key] = {
       obj,
-      rx: obj.rotation.x,
-      ry: obj.rotation.y,
-      rz: obj.rotation.z,
-      px: obj.position.x,
-      py: obj.position.y,
-      pz: obj.position.z,
-      sx: obj.scale.x,
-      sy: obj.scale.y,
-      sz: obj.scale.z,
+      rx: obj.rotation.x, ry: obj.rotation.y, rz: obj.rotation.z,
+      px: obj.position.x, py: obj.position.y, pz: obj.position.z,
+      sx: obj.scale.x, sy: obj.scale.y, sz: obj.scale.z,
     };
   });
   return rig;
@@ -122,162 +74,212 @@ export function captureEnemyRig(root: THREE.Object3D): CapturedRig {
 
 export interface RigAnimInput {
   t: number;
+  orbitAngle: number;
   isMoving: boolean;
   isTelegraphing: boolean;
   enemyNextIsSkill: boolean;
+  telegraphRatio: number;
   isMelee: boolean;
   meleeProgress: number;
   isSkill: boolean;
   skillProgress: number;
   isHit: boolean;
   hitStrength: number;
+  hitComboDir: 1 | -1;
 }
+
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const easeOut = (v: number) => { const c = clamp01(v); return 1 - (1 - c) * (1 - c); };
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 function setRot(j: RigJoint | undefined, dx: number, dy = 0, dz = 0) {
-  if (!j) return;
-  j.obj.rotation.set(j.rx + dx, j.ry + dy, j.rz + dz);
+  if (j) j.obj.rotation.set(j.rx + dx, j.ry + dy, j.rz + dz);
+}
+function setPos(j: RigJoint | undefined, dx: number, dy: number, dz: number) {
+  if (j) j.obj.position.set(j.px + dx, j.py + dy, j.pz + dz);
+}
+function setScale(j: RigJoint | undefined, mx: number, my: number, mz: number) {
+  if (j) j.obj.scale.set(j.sx * mx, j.sy * my, j.sz * mz);
 }
 
-function setScale(j: RigJoint | undefined, mx: number, my: number, mz: number) {
-  if (!j) return;
-  j.obj.scale.set(j.sx * mx, j.sy * my, j.sz * mz);
+/** Smooth 3-stage envelope for 0ms burst release: coil(1->0) -> impact(0->1) -> recover(1->0). */
+function burstEnvelope(p: number, snapEnd: number, holdEnd: number): { coil: number; hit: number } {
+  if (p < snapEnd) {
+    const e = easeOut(p / snapEnd);
+    return { coil: 1 - e, hit: e };
+  }
+  if (p < holdEnd) return { coil: 0, hit: 1 - ((p - snapEnd) / (holdEnd - snapEnd)) * 0.14 };
+  return { coil: 0, hit: 0.86 * (1 - clamp01((p - holdEnd) / Math.max(0.01, 1 - holdEnd))) };
 }
 
 export function animateEnemyRig(rig: CapturedRig, profile: EnemyRigProfile, inp: RigAnimInput) {
-  const { t, isMoving, isTelegraphing, enemyNextIsSkill, isMelee, meleeProgress, isSkill, skillProgress, isHit, hitStrength } = inp;
+  const { t, orbitAngle, isMoving, isTelegraphing, enemyNextIsSkill, telegraphRatio, isMelee, meleeProgress, isSkill, skillProgress, isHit, hitStrength, hitComboDir } = inp;
   const speed = profile.bobSpeed;
   const breath = Math.sin(t * speed);
-  const strideFreq = isMoving ? 14 : speed * 1.45;
-  const strideAmp = isMoving ? 0.65 : isMelee ? 0.48 : 0.08;
-  const stride = Math.sin(t * strideFreq) * strideAmp;
-
-  // Compute unified action weights (0..1)
-  let armRaise = 0;
-  let armSwing = 0;
-  let jawOpen = 0;
-  let wingRate = 2.6;
-  let wingAmp = 0.24;
-  let tailWhip = 0;
-
-  if (isSkill) {
-    if (skillProgress < 0.42) {
-      const up = skillProgress / 0.42;
-      armRaise = up * 1.35;
-      jawOpen = up * 0.58;
-      wingRate = 9.5;
-      wingAmp = 0.48;
-      tailWhip = -up * 0.45;
-    } else if (skillProgress < 0.72) {
-      const slam = (skillProgress - 0.42) / 0.30;
-      armRaise = 1.35 * (1 - slam);
-      armSwing = slam * 1.55;
-      jawOpen = 0.58 * (1 - slam * 0.5);
-      wingRate = 11;
-      wingAmp = 0.52;
-      tailWhip = -0.45 + slam * 1.15;
-    } else {
-      const rec = 1 - (skillProgress - 0.72) / 0.28;
-      armSwing = 1.55 * rec;
-      jawOpen = 0.25 * rec;
-      tailWhip = 0.7 * rec;
-    }
-  } else if (isMelee) {
-    if (meleeProgress < 0.34) {
-      const w = meleeProgress / 0.34;
-      armRaise = w * 1.1;
-      jawOpen = w * 0.35;
-      tailWhip = -w * 0.3;
-    } else if (meleeProgress < 0.58) {
-      const s = (meleeProgress - 0.34) / 0.24;
-      armRaise = 1.1 * (1 - s);
-      armSwing = s * 1.35;
-      jawOpen = 0.35 * (1 - s * 0.4);
-      tailWhip = -0.3 + s * 0.85;
-    } else {
-      const rec = 1 - (meleeProgress - 0.58) / 0.42;
-      armSwing = 1.35 * rec;
-      jawOpen = 0.2 * rec;
-      tailWhip = 0.55 * rec;
-    }
-    wingRate = 6.5;
-    wingAmp = 0.36;
-  } else if (isTelegraphing) {
-    armRaise = enemyNextIsSkill ? 0.75 + Math.sin(t * 24) * 0.12 : 0.45;
-    jawOpen = enemyNextIsSkill ? 0.45 + Math.sin(t * 22) * 0.08 : 0.24;
-    wingRate = enemyNextIsSkill ? 8.5 : 5.2;
-    wingAmp = enemyNextIsSkill ? 0.42 : 0.32;
-    tailWhip = Math.sin(t * 18) * 0.22;
-  }
-
-  // Hit recoil additive push
+  const idleArm = breath * 0.09;
+  const teleC = isTelegraphing && !isMelee && !isSkill ? Math.pow(clamp01(telegraphRatio), 0.85) : 0;
+  const isNormalTele = teleC > 0 && !enemyNextIsSkill;
+  const isSkillTele = teleC > 0 && enemyNextIsSkill;
+  const mEnv = isMelee ? burstEnvelope(meleeProgress, 0.25, 0.5) : { coil: 0, hit: 0 };
+  const sEnv = isSkill ? burstEnvelope(skillProgress, 0.24, 0.56) : { coil: 0, hit: 0 };
   const hitRecoil = isHit ? hitStrength : 0;
 
-  // 1. Slime elastic squash/stretch
+  let lArmX = -idleArm, lArmY = 0, lArmZ = 0;
+  let rArmX = idleArm, rArmY = 0, rArmZ = 0, rArmPy = 0, rArmPz = 0;
+  let headX = breath * 0.045, headY = Math.sin(t * 1.45) * 0.055, headZ = 0;
+  let jawOpen = Math.max(0, breath) * 0.05;
+  let wingRate = 2.4, wingAmp = 0.22, wingLift = 0, wingSweepY = 0;
+  let tailX = 0, tailTipX = Math.sin(t * speed * 1.7) * 0.1;
+  let frontRear = 0, frontRightStrike = 0;
+  let orbitScale = 1, coreScale = 1 + Math.sin(t * 4.2) * 0.08, corePz = 0;
+
+  const aStyle = profile.attackStyle;
+  const sStyle = profile.skillStyle;
+
+  if (isSkill || isSkillTele) {
+    const c = isSkill ? sEnv.coil : teleC;
+    const h = isSkill ? sEnv.hit : 0;
+    const crossWave = isSkill && skillProgress > 0.2 && skillProgress < 0.62 ? Math.sin(((skillProgress - 0.2) / 0.42) * Math.PI * 2) : 0;
+
+    if (sStyle === 'melee_heavy_slam') {
+      lArmX = -2.3 * c + 0.85 * h; rArmX = -2.3 * c + 0.85 * h;
+      lArmZ = 0.26 * c; rArmZ = -0.26 * c;
+      headX += -0.24 * c + 0.22 * h; jawOpen = Math.max(jawOpen, 0.78 * c + 0.48 * h);
+      coreScale += 0.24 * (c + h * 0.8);
+    } else if (sStyle === 'melee_horn_charge') {
+      headX = 0.62 * c - 0.98 * h; coreScale += 0.18 * (c + h);
+    } else if (sStyle === 'melee_frenzy_slash') {
+      if (aStyle === 'lance_thrust') {
+        lArmX = -0.58 * c - 0.45 * h; lArmY = 0.45 * c + 0.35 * h;
+        rArmX = -1.0 * c + 0.42 * h - crossWave * 0.35; rArmY = 0.56 * c - 0.62 * h + crossWave * 0.65;
+        rArmPz = -0.07 * c + 0.08 * h;
+      } else if (aStyle === 'pounce_bite') {
+        frontRear = 0.58 * c - 0.52 * h; frontRightStrike = 0.52 * h + crossWave * 0.35;
+        headX += 0.16 * c - 0.12 * h; jawOpen = Math.max(jawOpen, 0.82 * c + 0.76 * h); tailX = -0.35 * c + 0.4 * h;
+      } else if (aStyle === 'mummy_claw') {
+        lArmX = -0.58 * c + 0.65 * h + crossWave * 0.3; rArmX = -0.58 * c + 0.65 * h - crossWave * 0.3;
+        lArmY = -0.68 * c + 0.45 * h + crossWave * 0.4; rArmY = 0.68 * c - 0.45 * h + crossWave * 0.4;
+        headZ = 0.34 * c - 0.24 * h;
+      } else {
+        lArmX = -1.75 * c + 0.85 * h - crossWave * 0.55; rArmX = -2.25 * c + 0.85 * h + crossWave * 0.55;
+        rArmY = 0.35 * c - 0.42 * h + crossWave * 0.45;
+      }
+      jawOpen = Math.max(jawOpen, 0.58 * c + 0.4 * h);
+    } else if (sStyle === 'ranged_staff') {
+      const quiver = isSkill && skillProgress > 0.18 && skillProgress < 0.64 ? Math.sin(t * 44) * 0.04 : 0;
+      lArmX = -1.7 * c - 1.22 * h + quiver; lArmY = 0.36 * c + 0.4 * h;
+      rArmX = -0.68 * c + 0.66 * h + quiver; rArmY = -0.16 * c - 0.18 * h; rArmPy = 0.07 * c + 0.03 * h;
+      headX += -0.2 * c + 0.1 * h; coreScale += 0.32 * (c + h);
+    } else if (sStyle === 'ranged_tail') {
+      lArmY = -0.46 * c - 0.24 * h; rArmY = 0.46 * c + 0.24 * h; lArmX = -0.16 * c; rArmX = -0.16 * c;
+      tailX = -0.56 * c + 0.84 * h; tailTipX = -0.52 * c + 0.98 * h; headX += -0.14 * c + 0.16 * h;
+    } else if (sStyle === 'ranged_breath') {
+      wingRate = isSkill ? 9.5 : 7.8; wingAmp = 0.56; wingLift = 0.52 * c + 0.42 * h; wingSweepY = 0.3 * c + 0.22 * h;
+      frontRear = 0.5 * c - 0.22 * h; headX += -0.24 * c + 0.12 * h;
+      jawOpen = Math.max(jawOpen, 0.78 * c + 0.86 * h); tailX = -0.32 * c + 0.26 * h; coreScale += 0.32 * (c + h);
+    } else if (sStyle === 'ranged_shards') {
+      orbitScale = isSkill ? lerp(0.58, 1.5, h) : 1 - 0.42 * c;
+      coreScale += 0.38 * (c + h); headX += -0.18 * c + 0.22 * h;
+    } else if (sStyle === 'ranged_spit') {
+      coreScale += 0.36 * (c + h); corePz = -0.06 * c + 0.14 * h; headX += -0.28 * c + 0.36 * h;
+    }
+  } else if (isMelee || isNormalTele) {
+    const c = isMelee ? mEnv.coil : teleC;
+    const h = isMelee ? mEnv.hit : 0;
+
+    if (aStyle === 'lance_thrust') {
+      lArmX = -0.5 * c - 0.54 * h; lArmY = 0.46 * c + 0.42 * h;
+      rArmX = 0.28 * c - 0.34 * h; rArmY = 0.34 * c - 0.18 * h; rArmPz = -0.07 * c + 0.09 * h;
+      headY += 0.22 * c - 0.14 * h;
+    } else if (aStyle === 'staff_wave') {
+      lArmX = -0.48 * c + 0.32 * h; rArmX = -0.62 * c + 0.62 * h; rArmY = 0.28 * c - 0.42 * h; rArmPy = 0.05 * c;
+    } else if (aStyle === 'pincer_snap') {
+      lArmY = -0.58 * c + 0.48 * h; rArmY = 0.58 * c - 0.48 * h; lArmX = -0.18 * c + 0.1 * h; rArmX = -0.18 * c + 0.1 * h;
+      tailX = -0.24 * c + 0.34 * h; tailTipX = -0.18 * c + 0.42 * h;
+    } else if (aStyle === 'horn_gore') {
+      headX = 0.46 * c - 0.78 * h;
+    } else if (aStyle === 'wisp_dash') {
+      orbitScale = 1 - 0.34 * c - 0.22 * h; headX += 0.18 * c + 0.24 * h; coreScale += 0.22 * (c + h);
+    } else if (aStyle === 'pounce_bite') {
+      const biteSnap = isMelee && meleeProgress > 0.22 ? Math.max(0, 1 - (meleeProgress - 0.22) * 3.5) : 1;
+      frontRear = 0.34 * c - 0.42 * h; headX += 0.18 * c - 0.14 * h;
+      jawOpen = Math.max(jawOpen, 0.48 * c + 0.8 * h * biteSnap); tailX = -0.26 * c + 0.34 * h;
+    } else if (aStyle === 'colossus_claw') {
+      frontRightStrike = -0.82 * c + 0.68 * h; wingRate = 6.2; wingAmp = 0.42; wingLift = 0.44 * c - 0.16 * h;
+      jawOpen = Math.max(jawOpen, 0.52 * c + 0.56 * h * (1 - meleeProgress * 0.7));
+      headX += -0.18 * c + 0.16 * h; tailX = -0.2 * c + 0.28 * h;
+    } else if (aStyle === 'club_chop') {
+      rArmX = -2.32 * c + 0.78 * h; rArmY = 0.22 * c - 0.36 * h; rArmZ = -0.24 * c + 0.12 * h;
+      lArmX = -0.68 * c + 0.48 * h; lArmY = 0.28 * c - 0.18 * h; headX += -0.18 * c + 0.2 * h;
+    } else if (aStyle === 'double_slam') {
+      rArmX = -1.65 * c + 0.86 * h; rArmY = 0.4 * c - 0.54 * h; rArmZ = -0.22 * c + 0.14 * h;
+      lArmX = -0.82 * c + 0.58 * h; lArmY = -0.26 * c + 0.28 * h; jawOpen = Math.max(jawOpen, 0.34 * c + 0.44 * h);
+    } else if (aStyle === 'mummy_claw') {
+      lArmX = -0.52 * c + 0.62 * h; rArmX = -0.52 * c + 0.62 * h;
+      lArmY = -0.62 * c + 0.4 * h; rArmY = 0.62 * c - 0.4 * h; headZ = 0.34 * c - 0.22 * h; headX += -0.16 * c + 0.18 * h;
+    } else if (aStyle === 'bounce') {
+      headX += -0.24 * c + 0.34 * h; coreScale += 0.16 * (c + h);
+    }
+  }
+
+  // Apply transforms to captured joints (grounded feet at y = 0 during idle)
   if (profile.archetype === 'slime') {
-    const jiggle = Math.sin(t * 4.4) * 0.08 + (isMelee ? Math.sin(meleeProgress * Math.PI) * 0.18 : 0);
-    setScale(rig.body, 1 + jiggle, 1 - jiggle * 1.15, 1 + jiggle);
+    const jiggle = Math.sin(t * 4.4) * 0.07;
+    setScale(rig.body, 1 + jiggle, 1 - jiggle * 1.1, 1 + jiggle);
     if (rig.core) {
-      rig.core.obj.position.y = rig.core.py + Math.sin(t * 5.2) * 0.04;
-      rig.core.obj.rotation.y = rig.core.ry + t * 1.1;
+      setPos(rig.core, 0, Math.sin(t * 5.2) * 0.04, corePz);
+      setScale(rig.core, coreScale, coreScale, coreScale);
+      rig.core.obj.rotation.y = rig.core.ry + t * 1.3;
     }
   } else if (rig.body) {
     setScale(rig.body, 1 + breath * 0.015, 1 - breath * 0.015, 1 + breath * 0.015);
   }
 
-  // 2. Biped legs
-  setRot(rig.leftLeg, stride - armSwing * 0.18, 0, 0);
-  setRot(rig.rightLeg, -stride + armSwing * 0.24, 0, 0);
+  const strideAmp = isMoving ? 0.62 : isMelee ? 0.4 : 0;
+  const stride = strideAmp > 0 ? Math.sin(t * (isMoving ? 14 : 11)) * strideAmp : 0;
+  setRot(rig.leftLeg, stride, 0, 0);
+  setRot(rig.rightLeg, -stride, 0, 0);
 
-  // 3. Quadruped legs (diagonal gait + front-leg rear-up during skill)
-  const rearUp = isSkill && skillProgress < 0.45 ? (skillProgress / 0.45) * 0.55 : 0;
-  setRot(rig.frontLeftLeg, stride - rearUp + armSwing * 0.32, 0, 0);
-  setRot(rig.frontRightLeg, -stride - rearUp - armRaise * 0.35 + armSwing * 0.42, 0, 0);
-  setRot(rig.backLeftLeg, -stride * 0.85, 0, 0);
-  setRot(rig.backRightLeg, stride * 0.85, 0, 0);
+  const qStride = isMoving ? Math.sin(t * 14) * 0.56 : isMelee && aStyle === 'pounce_bite' ? Math.sin(t * 16) * 0.36 : 0;
+  setRot(rig.frontLeftLeg, qStride - frontRear, 0, 0);
+  setRot(rig.frontRightLeg, -qStride - frontRear + frontRightStrike, 0, 0);
+  setRot(rig.backLeftLeg, -qStride * 0.85, 0, 0);
+  setRot(rig.backRightLeg, qStride * 0.85, 0, 0);
 
-  // 4. Crawler alternating legs
-  const scuttle = Math.sin(t * (isMoving || isMelee ? 19 : 7.5)) * (isMoving || isMelee ? 0.28 : 0.09);
-  setRot(rig.crawlLeft, scuttle, 0, Math.abs(scuttle) * 0.35);
-  setRot(rig.crawlRight, -scuttle, 0, -Math.abs(scuttle) * 0.35);
+  const hornScuttle = (aStyle === 'horn_gore' || sStyle === 'melee_horn_charge') && teleC > 0;
+  const scuttleAmp = isMoving ? 0.28 : hornScuttle ? 0.28 * teleC : isMelee || isSkill ? 0.22 : 0;
+  const scuttle = scuttleAmp > 0 ? Math.sin(t * (hornScuttle ? 30 : 20)) * scuttleAmp : 0;
+  setRot(rig.crawlLeft, scuttle, 0, Math.abs(scuttle) * 0.32);
+  setRot(rig.crawlRight, -scuttle, 0, -Math.abs(scuttle) * 0.32);
 
-  // 5. Arms (Right arm leads weapon strike; Left arm balances / slams together on skill)
-  const idleArm = Math.sin(t * speed) * 0.1;
-  const rArmX = -armRaise * 1.25 + armSwing * 1.25 + idleArm - hitRecoil * 0.35;
-  const lArmX =
-    (isSkill ? -armRaise * 1.15 + armSwing * 1.15 : -armRaise * 0.45 + armSwing * 0.5) -
-    idleArm -
-    hitRecoil * 0.35;
-  const rArmZ = -(armRaise * 0.18) + armSwing * 0.14;
-  const lArmZ = armRaise * 0.18 - armSwing * 0.14;
-  setRot(rig.rightArm, rArmX, 0, rArmZ);
-  setRot(rig.leftArm, lArmX, 0, lArmZ);
+  setRot(rig.leftArm, lArmX - hitRecoil * 0.3, lArmY, lArmZ);
+  setRot(rig.rightArm, rArmX - hitRecoil * 0.3, rArmY, rArmZ);
+  setPos(rig.rightArm, 0, rArmPy, rArmPz);
 
-  // 6. Head & Jaw
-  setRot(rig.head, breath * 0.05 - armRaise * 0.18 + armSwing * 0.18 - hitRecoil * 0.28, Math.sin(t * 1.5) * 0.06, 0);
-  setRot(rig.jaw, jawOpen + Math.max(0, breath) * 0.05 + hitRecoil * 0.25, 0, 0);
+  setRot(rig.head, headX - hitRecoil * 0.28, headY + hitComboDir * hitRecoil * 0.3, headZ - hitComboDir * hitRecoil * 0.14);
+  setRot(rig.jaw, jawOpen + hitRecoil * 0.24, 0, 0);
 
-  // 7. Wings
+  // Right-hand Z sign rule: leftWing -Z lifts UP, rightWing +Z lifts UP
   const wingFlap = Math.sin(t * wingRate) * wingAmp;
-  setRot(rig.leftWing, 0, -wingFlap * 0.32, wingFlap);
-  setRot(rig.rightWing, 0, wingFlap * 0.32, -wingFlap);
+  setRot(rig.leftWing, 0, -wingSweepY - wingFlap * 0.28, -wingLift + wingFlap);
+  setRot(rig.rightWing, 0, wingSweepY + wingFlap * 0.28, wingLift - wingFlap);
 
-  // 8. Tail & Stinger Tip
-  const tailSway = Math.sin(t * (speed * 1.25)) * 0.18;
-  setRot(rig.tail, tailWhip * 0.55, tailSway, 0);
-  setRot(rig.tailTip, tailWhip * 0.85 + Math.sin(t * speed * 1.8) * 0.12, tailSway * 0.6, 0);
+  const tailSway = Math.sin(t * speed * 1.25) * 0.16;
+  setRot(rig.tail, tailX, tailSway, 0);
+  setRot(rig.tailTip, tailTipX, tailSway * 0.55, 0);
 
-  // 9. Core pulse & Floating Orbits
   if (rig.core && profile.archetype !== 'slime') {
-    const corePulse = 1 + Math.sin(t * 4.5) * 0.09 + (isSkill ? 0.2 : 0);
-    setScale(rig.core, corePulse, corePulse, corePulse);
+    setScale(rig.core, coreScale, coreScale, coreScale);
     rig.core.obj.rotation.y = rig.core.ry + t * 1.4;
   }
   if (rig.orbitA) {
-    rig.orbitA.obj.position.y = rig.orbitA.py + Math.sin(t * 3.8) * 0.09;
-    rig.orbitA.obj.rotation.y = rig.orbitA.ry + t * 1.8;
+    setPos(rig.orbitA, 0, Math.sin(t * 3.8) * 0.08, 0);
+    rig.orbitA.obj.rotation.y = rig.orbitA.ry + orbitAngle;
+    setScale(rig.orbitA, orbitScale, orbitScale, orbitScale);
   }
   if (rig.orbitB) {
-    rig.orbitB.obj.position.y = rig.orbitB.py + Math.cos(t * 3.8) * 0.09;
-    rig.orbitB.obj.rotation.y = rig.orbitB.ry - t * 1.8;
+    setPos(rig.orbitB, 0, Math.cos(t * 3.8) * 0.08, 0);
+    rig.orbitB.obj.rotation.y = rig.orbitB.ry - orbitAngle * 1.15;
+    setScale(rig.orbitB, orbitScale, orbitScale, orbitScale);
   }
 }

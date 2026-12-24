@@ -1,6 +1,8 @@
 import type { FloatingDamage, GameSlice, SkillId, SkillRuntime } from '../../shared/types';
+import { getCombatNow } from '../../shared/devInspectClock';
 import { nextId, pushLog } from '../../shared/format';
 import { computeHeroStats } from '../hero/heroData';
+import { pushCappedVfxEvent, shouldTriggerClashSpark } from '../combat/combatVfxQueue';
 import { playSfx } from '../audio';
 import {
   INITIAL_SKILLS,
@@ -120,7 +122,7 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
     if (!rt || rt.cooldownRemaining > 0) return;
 
     const def = SKILLS[skillId];
-    const now = performance.now();
+    const now = getCombatNow();
     const stats = computeHeroStats(
       hero,
       s.equipped,
@@ -149,14 +151,20 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
       playSfx('skill_warcry', s.muted, s.biome);
       const duration = def.buffDuration ?? 8;
       const atkBonusPct = Math.round(mult * 100);
+      const nextVfx = pushCappedVfxEvent(
+        s.vfxEvents,
+        { id: nextId(), type: 'war_cry', createdAt: now },
+        now,
+      );
       set({
         skills: nextSkills,
         warCryRemaining: duration,
         heroActionLockRemaining: 0.65,
+        heroWindupRatio: 0,
         lastSkillAt: now,
         lastSkillId: 'war_cry',
         lastShakeAt: nextShakeAt,
-        vfxEvents: [...s.vfxEvents, { id: nextId(), type: 'war_cry', createdAt: now }],
+        vfxEvents: nextVfx,
         floatingDamages: [...s.floatingDamages, calloutFloat],
         logs: pushLog(
           s.logs,
@@ -172,6 +180,7 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
       const isCrit = Math.random() < Math.min(0.95, stats.critRate + 0.15);
       const firstHitDmg = Math.max(1, Math.round(stats.atk * mult * (isCrit ? stats.critDmg : 1)));
       const nextEnemy = { ...s.enemy, hp: Math.max(0, s.enemy.hp - firstHitDmg) };
+      const comboDir: 1 | -1 = 1;
       const pendingHits =
         nextEnemy.hp > 0
           ? [
@@ -181,20 +190,36 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
             ]
           : s.pendingSkillHits;
 
+      let nextVfx = pushCappedVfxEvent(
+        s.vfxEvents,
+        { id: nextId(), type: 'whirlwind', isCrit, createdAt: now },
+        now,
+      );
+      nextVfx = pushCappedVfxEvent(
+        nextVfx,
+        { id: nextId(), type: 'enemy_hit', isCrit, comboDir, createdAt: now },
+        now,
+      );
+      if (shouldTriggerClashSpark(now, s.lastEnemyAttackAt)) {
+        nextVfx = pushCappedVfxEvent(
+          nextVfx,
+          { id: nextId(), type: 'clash_spark', createdAt: now },
+          now,
+        );
+      }
+
       set({
         skills: nextSkills,
         enemy: nextEnemy,
         pendingSkillHits: pendingHits,
+        heroWindupRatio: 0,
         lastSkillAt: now,
         lastSkillId: skillId,
         lastEnemyHitAt: now,
+        lastEnemyHitComboDir: comboDir,
         lastShakeAt: nextShakeAt,
         hitStopRemaining: 0.05,
-        vfxEvents: [
-          ...s.vfxEvents,
-          { id: nextId(), type: skillId, isCrit, createdAt: now },
-          { id: nextId(), type: 'enemy_hit', isCrit, createdAt: now },
-        ],
+        vfxEvents: nextVfx,
         floatingDamages: [
           ...s.floatingDamages,
           calloutFloat,
@@ -209,33 +234,30 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
       return;
     }
 
-    playSfx('skill_cleave', s.muted, s.biome);
-    const isCrit = Math.random() < Math.min(0.95, stats.critRate + 0.15);
-    const dmg = Math.max(1, Math.round(stats.atk * mult * (isCrit ? stats.critDmg : 1)));
-    const nextEnemy = { ...s.enemy, hp: Math.max(0, s.enemy.hp - dmg) };
+    // Heavy Cleave: immediate leap takeoff + ground dash ring, synced slam resolution at 0.24s!
+    playSfx('slash', s.muted, s.biome);
+    const nextVfx = pushCappedVfxEvent(
+      s.vfxEvents,
+      { id: nextId(), type: 'dash_ring', originZ: 2.2, color: '#fb923c', createdAt: now },
+      now,
+    );
 
     set({
       skills: nextSkills,
-      enemy: nextEnemy,
+      heroActionLockRemaining: 0.28,
+      heroWindupRatio: 0,
+      pendingSkillHits: [
+        ...s.pendingSkillHits,
+        { skillId: 'heavy_cleave', delayRemaining: 0.24, hitIndex: 0 },
+      ],
       lastSkillAt: now,
       lastSkillId: skillId,
-      lastEnemyHitAt: now,
-      lastShakeAt: nextShakeAt,
-      hitStopRemaining: 0.06,
-      vfxEvents: [
-        ...s.vfxEvents,
-        { id: nextId(), type: skillId, isCrit, createdAt: now },
-        { id: nextId(), type: 'enemy_hit', isCrit, createdAt: now },
-      ],
-      floatingDamages: [
-        ...s.floatingDamages,
-        calloutFloat,
-        { id: nextId(), amount: dmg, isCrit, isSkill: true, createdAt: now },
-      ],
+      vfxEvents: nextVfx,
+      floatingDamages: [...s.floatingDamages, calloutFloat],
       logs: pushLog(
         s.logs,
         'skill',
-        `${manual ? '[手動] ' : ''}施放【${def.name}】對 ${nextEnemy.name} 造成 ${dmg.toLocaleString()} 點傷害！`,
+        `${manual ? '[手動] ' : ''}躍起施放【${def.name}】！`,
       ),
     });
   },

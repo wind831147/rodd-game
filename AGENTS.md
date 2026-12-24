@@ -15,6 +15,8 @@
 7. **[.agents/skills/procedural-game-audio/SKILL.md](.agents/skills/procedural-game-audio/SKILL.md)** — 本專案專屬的 Web Audio 零素材音效合成 Skill（修改音效前必讀）。
 8. **[.agents/skills/lowpoly-monster-forge/SKILL.md](.agents/skills/lowpoly-monster-forge/SKILL.md)** — 本專案專屬的 Low-Poly 怪物與 Boss 3D 建模 Skill（新增或修改怪物模型與動畫前必讀）。
 9. **[.agents/skills/rod-playtest-telemetry/SKILL.md](.agents/skills/rod-playtest-telemetry/SKILL.md)** — 本專案專屬的雙軌真實引擎試玩與遙測 Skill（數值平衡改版前後必讀，強制採 Helium High／Medium 分工跑局與瀏覽器實測）。
+10. **[.agents/skills/combat-vfx-choreography/SKILL.md](.agents/skills/combat-vfx-choreography/SKILL.md)** — 本專案專屬的雙邊戰鬥動作編排與純 Three.js 程式化 VFX Skill（修改主角／怪物攻擊演出、刀光幾何、對拍同步與雙邊交鋒視覺前必讀）。
+11. **[.agents/skills/combat-visual-critic/SKILL.md](.agents/skills/combat-visual-critic/SKILL.md)** — 本專案專屬的獨立戰鬥視覺評論員與量化驗收 Skill（戰鬥 VFX／動畫改版後必讀，定義 `?inspect=1` 慢動作／凍結幀工具契約、雙視口截圖矩陣與 100 分制 `>= 85` 通過門檻）。
 
 ---
 

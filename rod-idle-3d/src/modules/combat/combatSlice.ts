@@ -10,6 +10,7 @@ import type {
   GameSlice,
   LogCategory,
   NavTab,
+  PendingEnemyHit,
   PendingSkillHit,
   SkillId,
   WeatherType,
@@ -59,6 +60,7 @@ export interface CombatSlice {
   bossClearBanner: BossClearBanner | null;
 
   enemyTelegraphing: boolean;
+  enemyTelegraphRatio: number;
   enemyNextIsSkill: boolean;
   enemyAttackCount: number;
   activeEnemySkillName: string | null;
@@ -66,7 +68,11 @@ export interface CombatSlice {
 
   hitStopRemaining: number;
   heroActionLockRemaining: number;
+  heroWindupRatio: number;
+  heroComboStep: 0 | 1;
+  lastEnemyHitComboDir: 1 | -1;
   pendingSkillHits: PendingSkillHit[];
+  pendingEnemyHits: PendingEnemyHit[];
   heroAttackAcc: number;
   enemyAttackAcc: number;
   footstepAcc: number;
@@ -136,6 +142,7 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
   bossClearBanner: null,
 
   enemyTelegraphing: false,
+  enemyTelegraphRatio: 0,
   enemyNextIsSkill: false,
   enemyAttackCount: 0,
   activeEnemySkillName: null,
@@ -143,7 +150,11 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
 
   hitStopRemaining: 0,
   heroActionLockRemaining: 0,
+  heroWindupRatio: 0,
+  heroComboStep: 0,
+  lastEnemyHitComboDir: 1,
   pendingSkillHits: [],
+  pendingEnemyHits: [],
   heroAttackAcc: 0,
   enemyAttackAcc: 0,
   footstepAcc: 0,
@@ -199,9 +210,14 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
       enemy: createEnemyForStage(safeStage, 0),
       enemyAttackCount: 0,
       enemyTelegraphing: false,
+      enemyTelegraphRatio: 0,
+      heroWindupRatio: 0,
+      heroComboStep: 0,
+      lastEnemyHitComboDir: 1,
       party: [{ ...hero, hp: stats.maxHp }],
       heroActionLockRemaining: 0,
       pendingSkillHits: [],
+      pendingEnemyHits: [],
       heroAttackAcc: 0,
       enemyAttackAcc: 0,
       footstepAcc: 0,
@@ -231,8 +247,13 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
       enemy: createEnemyForStage(clamped, 0),
       enemyAttackCount: 0,
       enemyTelegraphing: false,
+      enemyTelegraphRatio: 0,
+      heroWindupRatio: 0,
+      heroComboStep: 0,
+      lastEnemyHitComboDir: 1,
       heroActionLockRemaining: 0,
       pendingSkillHits: [],
+      pendingEnemyHits: [],
       party: [{ ...hero, hp: stats.maxHp }],
       heroAttackAcc: 0,
       enemyAttackAcc: 0,
@@ -262,6 +283,13 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
       enemy: createEnemyForStage(s.stage, 0),
       enemyAttackCount: 0,
       enemyTelegraphing: false,
+      enemyTelegraphRatio: 0,
+      heroWindupRatio: 0,
+      heroComboStep: 0,
+      lastEnemyHitComboDir: 1,
+      heroActionLockRemaining: 0,
+      pendingSkillHits: [],
+      pendingEnemyHits: [],
       party: [{ ...hero, hp: stats.maxHp }],
       heroAttackAcc: 0,
       enemyAttackAcc: 0,
@@ -293,6 +321,13 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
       enemy: createEnemyForStage(targetStage, 0),
       enemyAttackCount: 0,
       enemyTelegraphing: false,
+      enemyTelegraphRatio: 0,
+      heroWindupRatio: 0,
+      heroComboStep: 0,
+      lastEnemyHitComboDir: 1,
+      heroActionLockRemaining: 0,
+      pendingSkillHits: [],
+      pendingEnemyHits: [],
       party: [{ ...hero, hp: stats.maxHp }],
       heroAttackAcc: 0,
       enemyAttackAcc: 0,
@@ -333,7 +368,14 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
       defeatReason: null,
       defeatEnemyName: null,
       enemyTelegraphing: false,
+      enemyTelegraphRatio: 0,
+      heroWindupRatio: 0,
+      heroComboStep: 0,
+      lastEnemyHitComboDir: 1,
       hitStopRemaining: 0,
+      heroActionLockRemaining: 0,
+      pendingSkillHits: [],
+      pendingEnemyHits: [],
       party: [{ ...hero, hp: stats.maxHp }],
       heroAttackAcc: 0,
       enemyAttackAcc: 0,
