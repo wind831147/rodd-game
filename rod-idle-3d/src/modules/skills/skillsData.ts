@@ -54,13 +54,48 @@ export function getDefaultEquippedSkillSlots(heroLevel: number): (SkillId | null
   return Array.from({ length: SKILL_SLOT_COUNT }, (_, i) => unlocked[i] ?? null);
 }
 
+export function normalizeLearnedSkills(
+  rawLearned: unknown,
+  rawSlots: unknown,
+  skills: Partial<Record<SkillId, SkillRuntime>> | undefined,
+  heroLevel: number,
+): SkillId[] {
+  // Backward compatibility: legacy saves without learnedSkills auto-learn all unlocked skills
+  if (!Array.isArray(rawLearned)) {
+    return getUnlockedSkills(heroLevel);
+  }
+  const learned = new Set<SkillId>();
+  for (const val of rawLearned) {
+    if (typeof val === 'string' && val in SKILLS && isSkillUnlocked(val as SkillId, heroLevel)) {
+      learned.add(val as SkillId);
+    }
+  }
+  if (Array.isArray(rawSlots)) {
+    for (const val of rawSlots) {
+      if (typeof val === 'string' && val in SKILLS && isSkillUnlocked(val as SkillId, heroLevel)) {
+        learned.add(val as SkillId);
+      }
+    }
+  }
+  if (skills) {
+    for (const id of SKILL_ORDER) {
+      if (isSkillUnlocked(id, heroLevel) && (skills[id]?.level ?? 1) > 1) {
+        learned.add(id);
+      }
+    }
+  }
+  return SKILL_ORDER.filter((id) => learned.has(id));
+}
+
 export function normalizeEquippedSkillSlots(
   rawSlots: unknown,
   heroLevel: number,
+  learnedSkills?: SkillId[],
 ): (SkillId | null)[] {
   if (!Array.isArray(rawSlots)) {
     return getDefaultEquippedSkillSlots(heroLevel);
   }
+  const learnedSet = learnedSkills ? new Set(learnedSkills) : null;
   const seen = new Set<SkillId>();
   const normalized: (SkillId | null)[] = Array.from({ length: SKILL_SLOT_COUNT }, (_, i) => {
     const val = rawSlots[i];
@@ -68,6 +103,7 @@ export function normalizeEquippedSkillSlots(
       typeof val === 'string' &&
       val in SKILLS &&
       isSkillUnlocked(val as SkillId, heroLevel) &&
+      (!learnedSet || learnedSet.has(val as SkillId)) &&
       !seen.has(val as SkillId)
     ) {
       seen.add(val as SkillId);

@@ -768,6 +768,33 @@ try {
       stLegacy.party[0].hp === legacyMaxHp,
     `Legacy Base64 save code imports cleanly & clamps HP to recomputed maxHp (${stLegacy.party[0].hp}/${legacyMaxHp})`,
   );
+  // V7.9 Manual Skill Learning & Guided Loadout checks
+  useGameStore.getState().resetNewGame();
+  const { autoUnlockSkillsOnLevelUp } = await server.ssrLoadModule('/src/modules/combat/combatPhases.ts');
+  const lv2Res = autoUnlockSkillsOnLevelUp(1, 2, [null, null, null], []);
+  assert(
+    lv2Res.equippedSkillSlots.every((x) => x === null),
+    'Lv.1 -> Lv.2 level-up does NOT auto-equip heavy_cleave (requires manual learn + equip)',
+  );
+  useGameStore.setState((s) => ({
+    party: [{ ...s.party[0], level: 2 }],
+    learnedSkills: [],
+    equippedSkillSlots: [null, null, null],
+  }));
+  useGameStore.getState().equipSkillToSlot('heavy_cleave', 0);
+  assert(
+    useGameStore.getState().equippedSkillSlots[0] === null,
+    'Unlearned Lv.2 skill cannot be equipped into loadout slot before learnSkill()',
+  );
+  const learnedOk = useGameStore.getState().learnSkill('heavy_cleave');
+  useGameStore.getState().equipSkillToSlot('heavy_cleave', 0);
+  assert(
+    learnedOk &&
+      useGameStore.getState().learnedSkills.includes('heavy_cleave') &&
+      useGameStore.getState().equippedSkillSlots[0] === 'heavy_cleave',
+    'learnSkill(heavy_cleave) enables manual equipping into loadout slot 0',
+  );
+
   assert(
     storage.has('rod-idle-3d-save-v2'),
     'localStorage persistence key remains rod-idle-3d-save-v2',

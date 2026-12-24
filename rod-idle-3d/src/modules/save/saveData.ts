@@ -36,6 +36,7 @@ export interface SavePayload {
   inventory?: EquipmentItem[];
   dismantleRarities?: Record<Rarity, boolean>;
   skills?: Record<SkillId, SkillRuntime>;
+  learnedSkills?: SkillId[];
   equippedSkillSlots?: (SkillId | null)[];
   gold?: number;
   materials?: number;

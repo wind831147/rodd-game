@@ -31,6 +31,7 @@ export const useGameStore = create<GameState>()(
         inventory: s.inventory,
         dismantleRarities: s.dismantleRarities,
         skills: s.skills,
+        learnedSkills: s.learnedSkills,
         equippedSkillSlots: s.equippedSkillSlots,
         autoCastSkills: s.autoCastSkills,
         gold: s.gold,

@@ -12,6 +12,22 @@
 
 ---
 
+## V7.9（2026-12-24）— Lv.2 技能手動學習與配置兩段式新手引導
+- **改動重點**：
+  - **移除升級自動塞技能，改為 `learnedSkills` 手動學習流程**：`combatPhases.ts` 的 `autoUnlockSkillsOnLevelUp` 升級至 Lv.2 / Lv.11 / Lv.21 時不再自動寫入 `equippedSkillSlots`，改發送引導日誌提醒玩家前往「技能」分頁學習與配置；`skillsSlice.ts` 新增 `learnedSkills: SkillId[]` 與 `learnSkill(skillId)`（免費學習並播放音效，未學習前不可配置入欄位）。
+  - **三處聯動兩段式 UI 引導**：
+    1. **主畫面底部導覽列與快捷列**：達 Lv.2（或新解鎖技能未學／已學未配置）時，底部「技能」分頁亮起金色脈動外框並浮出氣泡指針（`👇 點此學技能` / `👇 點此配置技能`），底部技能快捷列第 1 格空欄同步變為可點擊引導鈕（`✨ 學技能` / `✨ 去配置`）。
+    2. **技能頁引導 1/2（學習）**：頂部顯示步驟橫幅，可學習技能卡片亮起金色脈動與 `✨ 可學習` 徽章，點擊「✨ 學習技能」後自動選取該招無縫銜接步驟 2。
+    3. **技能頁引導 2/2（配置）**：頂部橫幅切換為配置引導，上方「🎯 主動技能配置欄」空欄位亮起金色脈動並顯示 `👇 點此放入`，拖曳或單點即可完成配置並自動收起引導。
+  - **舊存檔 100% 向下相容**：`gameStore.ts` `partialize` 與 `saveData.ts` 納入 `learnedSkills`，`skillsData.ts` 新增 `normalizeLearnedSkills`，載入舊存檔或舊 Base64 碼（不含 `learnedSkills`）時自動將已達等級技能視為已學習，不打擾既有老玩家。
+- **影響模組（涉及檔案）**：`src/shared/types.ts`、`src/shared/ui/AppShellHud.tsx`、`src/store/gameStore.ts`、`src/main.tsx`、`src/modules/skills/{skillsData.ts,skillsSlice.ts,SkillsPanel.tsx,skillGuide.css}`、`src/modules/combat/combatPhases.ts`、`src/modules/save/{saveData.ts,saveSlice.ts}`、`scripts/verify.mjs`、`docs/{HANDOFF,CHANGELOG}.md`
+- **驗證結果**：
+  - `npm --prefix rod-idle-3d run build`：**PASS**（`tsc -b && vite build` 零錯誤）。
+  - `npm --prefix rod-idle-3d run verify`：**ALL CHECKS PASSED**（0 循環依賴、全 CSS 載入含 `skillGuide.css`、全檔案 `< 500` 行；新增 Lv.1→Lv.2 不自動配置、未學習前拒絕配置、`learnSkill` 後可手動配置 3 項斷言全過；150 關三重回歸與舊存檔往返全過）。
+- **交接備註**：新增 `src/modules/skills/skillGuide.css` 以將引導樣式與 458 行的 `skills.css` 隔離，保持全檔案 `< 500` 行；所有引導狀態均由 `heroLevel / learnedSkills / equippedSkillSlots` 即時推導，無額外會卡死的布林開關。
+
+---
+
 ## V7.8（2026-12-24）— 雙邊戰鬥動作編排、純 Three.js 程序化月牙 VFX、對拍同步與獨立視覺評論 91/100 通過
 - **改動重點**：
   - **純 Three.js 程序化幾何與 DEV 虛擬時鐘**：新增 `src/shared/vfxGeometry.ts`（快取 9 組菱形剖面漸尖月牙 `BufferGeometry`、8 角 `StarSpike` 星芒與起跳環，零外部貼圖、零 `useFrame` 分配）與 `src/shared/devInspectClock.ts`（正式打包直通 `performance.now()` 與原始 `delta`，DEV `?inspect=1` 支援 `0.25×` 慢動作與精準凍結幀）。

@@ -14,12 +14,14 @@ import {
 
 export interface SkillsSlice {
   skills: Record<SkillId, SkillRuntime>;
+  learnedSkills: SkillId[];
   equippedSkillSlots: (SkillId | null)[];
   autoCastSkills: boolean;
   warCryRemaining: number;
   getAvailableSkillPoints: () => number;
   getTotalSpentSkillPoints: () => number;
   castSkill: (skillId: SkillId, manual?: boolean) => void;
+  learnSkill: (skillId: SkillId) => boolean;
   equipSkillToSlot: (skillId: SkillId, slotIdx: number) => void;
   unequipSkillSlot: (slotIdx: number) => void;
   swapSkillSlots: (fromIdx: number, toIdx: number) => void;
@@ -35,6 +37,7 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
     whirlwind: { ...INITIAL_SKILLS.whirlwind },
     war_cry: { ...INITIAL_SKILLS.war_cry },
   },
+  learnedSkills: [],
   equippedSkillSlots: [null, null, null],
   autoCastSkills: true,
   warCryRemaining: 0,
@@ -60,10 +63,30 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
     set((s) => ({ autoCastSkills: !s.autoCastSkills }));
   },
 
+  learnSkill: (skillId) => {
+    const s = get();
+    if (!isSkillUnlocked(skillId, s.party[0].level)) return false;
+    if (s.learnedSkills.includes(skillId)) return false;
+
+    const def = SKILLS[skillId];
+    playSfx('level_up', s.muted, s.biome);
+    set({
+      learnedSkills: [...s.learnedSkills, skillId],
+      logs: pushLog(
+        s.logs,
+        'skill',
+        `📖 已學會新技能【${def.name}】！請拖曳或點擊放入上方「主動技能配置欄」即可在戰鬥中施放。`,
+      ),
+      lastSavedAt: Date.now(),
+    });
+    return true;
+  },
+
   equipSkillToSlot: (skillId, slotIdx) => {
     const s = get();
     if (slotIdx < 0 || slotIdx >= SKILL_SLOT_COUNT) return;
     if (!isSkillUnlocked(skillId, s.party[0].level)) return;
+    if (!s.learnedSkills.includes(skillId)) return;
 
     const next = [...s.equippedSkillSlots];
     const existingIdx = next.indexOf(skillId);
@@ -279,8 +302,12 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
     if (steps <= 0) return 0;
 
     playSfx('upgrade', s.muted, s.biome);
+    const nextLearned = s.learnedSkills.includes(skillId)
+      ? s.learnedSkills
+      : [...s.learnedSkills, skillId];
     set({
       skills: { ...s.skills, [skillId]: { ...rt, level: rt.level + steps } },
+      learnedSkills: nextLearned,
       lastSavedAt: Date.now(),
     });
     return steps;

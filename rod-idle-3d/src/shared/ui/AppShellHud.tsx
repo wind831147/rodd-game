@@ -31,6 +31,8 @@ export function useUpgradeHints() {
   const maxStageReached = useGameStore((s) => s.maxStageReached);
   const hero = useGameStore((s) => s.party[0]);
   const skills = useGameStore((s) => s.skills);
+  const learnedSkills = useGameStore((s) => s.learnedSkills);
+  const equippedSkillSlots = useGameStore((s) => s.equippedSkillSlots);
   const gold = useGameStore((s) => s.gold);
   const materials = useGameStore((s) => s.materials);
   const equipped = useGameStore((s) => s.equipped);
@@ -46,8 +48,24 @@ export function useUpgradeHints() {
   );
   const canUpgradeStat = Number.isFinite(minStatCost) && gold >= minStatCost;
   const maxSkillLv = getSkillMaxLevel(hero.level);
+  const unlearnedCount = SKILL_ORDER.filter(
+    (id) => isSkillUnlocked(id, hero.level) && !learnedSkills.includes(id),
+  ).length;
+  const hasEmptySkillSlot = equippedSkillSlots.some((slot) => slot === null);
+  const unequippedLearnedCount = learnedSkills.filter(
+    (id) => isSkillUnlocked(id, hero.level) && !equippedSkillSlots.includes(id),
+  ).length;
+  const skillGuideLabel =
+    unlearnedCount > 0
+      ? '👇 點此學技能'
+      : unequippedLearnedCount > 0 && hasEmptySkillSlot
+        ? '👇 點此配置技能'
+        : null;
   const hasAllocatableSkill = SKILL_ORDER.some(
-    (id) => isSkillUnlocked(id, hero.level) && skills[id].level < maxSkillLv,
+    (id) =>
+      isSkillUnlocked(id, hero.level) &&
+      learnedSkills.includes(id) &&
+      skills[id].level < maxSkillLv,
   );
   const canUpgradeSkill = availableSkillPoints > 0 && hasAllocatableSkill;
 
@@ -93,6 +111,9 @@ export function useUpgradeHints() {
     canUpgradeStat,
     betterEquipCount,
     canUpgradeSkill,
+    unlearnedCount,
+    unequippedLearnedCount,
+    skillGuideLabel,
     availableSkillPoints,
     canCraft,
     topHint,
@@ -194,6 +215,12 @@ export function BottomDock() {
     if (tabId === 'hero') return { show: hints.canUpgradeStat };
     if (tabId === 'items') return { show: hints.betterEquipCount > 0, count: hints.betterEquipCount };
     if (tabId === 'skills') {
+      if (hints.unlearnedCount > 0) {
+        return { show: true, count: hints.unlearnedCount };
+      }
+      if (hints.skillGuideLabel) {
+        return { show: true, count: hints.unequippedLearnedCount };
+      }
       return { show: hints.canUpgradeSkill, count: hints.availableSkillPoints };
     }
     if (tabId === 'craft') return { show: hints.canCraft };
@@ -210,13 +237,20 @@ export function BottomDock() {
       <nav className="bottom-nav">
         {TABS.map((tab) => {
           const badge = getTabBadge(tab.id);
+          const showSkillGuide =
+            tab.id === 'skills' && activeTab !== 'skills' && Boolean(hints.skillGuideLabel);
           return (
             <button
               key={tab.id}
               type="button"
-              className={`nav-tab ${activeTab === tab.id ? 'active' : ''}`}
+              className={`nav-tab ${activeTab === tab.id ? 'active' : ''} ${showSkillGuide ? 'skill-guide-pulse' : ''}`}
               onClick={() => setTab(tab.id)}
             >
+              {showSkillGuide && (
+                <span className="nav-guide-pill" aria-hidden="true">
+                  {hints.skillGuideLabel}
+                </span>
+              )}
               <span>{tab.label}</span>
               {badge.show && (
                 <span

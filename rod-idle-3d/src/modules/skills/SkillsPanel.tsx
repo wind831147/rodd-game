@@ -15,8 +15,10 @@ const HOLD_INTERVAL_MS = 240;
 export function SkillsPanel() {
   const heroLevel = useGameStore((s) => s.party[0].level);
   const skills = useGameStore((s) => s.skills);
+  const learnedSkills = useGameStore((s) => s.learnedSkills);
   const equippedSkillSlots = useGameStore((s) => s.equippedSkillSlots);
   const availableSkillPoints = useGameStore((s) => s.getAvailableSkillPoints());
+  const learnSkill = useGameStore((s) => s.learnSkill);
   const upgradeSkillBulk = useGameStore((s) => s.upgradeSkillBulk);
   const equipSkillToSlot = useGameStore((s) => s.equipSkillToSlot);
   const unequipSkillSlot = useGameStore((s) => s.unequipSkillSlot);
@@ -24,6 +26,17 @@ export function SkillsPanel() {
 
   const [pickedSkill, setPickedSkill] = useState<SkillId | null>(null);
   const [dragOverSlot, setDragOverSlot] = useState<number | null>(null);
+
+  const unlearnedUnlocked = SKILL_ORDER.filter(
+    (id) => isSkillUnlocked(id, heroLevel) && !learnedSkills.includes(id),
+  );
+  const hasEmptySlot = equippedSkillSlots.some((slot) => slot === null);
+  const unequippedLearned = learnedSkills.filter(
+    (id) => isSkillUnlocked(id, heroLevel) && !equippedSkillSlots.includes(id),
+  );
+  const guideLearnTarget = unlearnedUnlocked[0] ?? null;
+  const guideEquipTarget =
+    guideLearnTarget === null && hasEmptySlot ? (unequippedLearned[0] ?? null) : null;
 
   const holdTimeoutRef = useRef<number | null>(null);
   const holdIntervalRef = useRef<number | null>(null);
@@ -73,8 +86,9 @@ export function SkillsPanel() {
   };
 
   const handleSlotClick = (slotIdx: number) => {
-    if (pickedSkill) {
-      equipSkillToSlot(pickedSkill, slotIdx);
+    const candidate = pickedSkill ?? (equippedSkillSlots[slotIdx] === null ? guideEquipTarget : null);
+    if (candidate) {
+      equipSkillToSlot(candidate, slotIdx);
       setPickedSkill(null);
     }
   };
@@ -82,13 +96,25 @@ export function SkillsPanel() {
   return (
     <div className="skills-panel-root">
       <div className="tab-scroll-list">
+        {guideLearnTarget && (
+          <div className="skill-guide-banner" role="status">
+            📖 引導 1/2：已達到 Lv.{SKILLS[guideLearnTarget].unlockLevel}！請點擊下方【
+            {SKILLS[guideLearnTarget].name}】的「✨ 學習技能」
+          </div>
+        )}
+        {!guideLearnTarget && guideEquipTarget && (
+          <div className="skill-guide-banner" role="status">
+            🎯 引導 2/2：已學會【{SKILLS[guideEquipTarget].name}】！請拖曳至上方，或直接點擊亮起的「空欄位」即可配置出招
+          </div>
+        )}
+
         <div className="skill-loadout-box">
           <div className="skill-loadout-head">
             <strong className="skill-loadout-title">🎯 主動技能配置欄</strong>
             <span className="skill-loadout-hint">
               {pickedSkill
                 ? `已選取【${SKILLS[pickedSkill].name}】，請點擊下方欄位放入`
-                : '拖曳技能卡片至欄位，或先點選技能再點欄位配置'}
+                : '拖曳已學技能卡片至欄位，或先點選技能再點欄位配置'}
             </span>
           </div>
 
@@ -97,10 +123,11 @@ export function SkillsPanel() {
               const slottedId = equippedSkillSlots[idx] ?? null;
               const def = slottedId ? SKILLS[slottedId] : null;
               const rt = slottedId ? skills[slottedId] : null;
+              const isGuideSlot = !slottedId && Boolean(guideEquipTarget);
               return (
                 <div
                   key={idx}
-                  className={`skill-slot-box ${slottedId ? 'filled' : 'empty'} ${dragOverSlot === idx ? 'drag-over' : ''} ${pickedSkill ? 'pick-target' : ''}`}
+                  className={`skill-slot-box ${slottedId ? 'filled' : 'empty'} ${dragOverSlot === idx ? 'drag-over' : ''} ${pickedSkill ? 'pick-target' : ''} ${isGuideSlot ? 'guide-slot-pulse' : ''}`}
                   draggable={Boolean(slottedId)}
                   onDragStart={(e) => {
                     if (!slottedId) return;
@@ -135,7 +162,7 @@ export function SkillsPanel() {
                     </>
                   ) : (
                     <span className="skill-slot-empty-label">
-                      {pickedSkill ? '點擊放入' : '空欄位'}
+                      {isGuideSlot ? '👇 點此放入' : pickedSkill ? '點擊放入' : '空欄位'}
                     </span>
                   )}
                 </div>
@@ -149,10 +176,12 @@ export function SkillsPanel() {
             const def = SKILLS[id];
             const rt = skills[id];
             const unlocked = isSkillUnlocked(id, heroLevel);
+            const learned = unlocked && learnedSkills.includes(id);
+            const learnable = unlocked && !learned;
             const maxSkillLv = getSkillMaxLevel(heroLevel);
             const isLevelCapped = rt.level >= maxSkillLv;
             const equippedIdx = equippedSkillSlots.indexOf(id);
-            const canAllocate = unlocked && !isLevelCapped && availableSkillPoints > 0;
+            const canAllocate = learned && !isLevelCapped && availableSkillPoints > 0;
             const multPct = Math.round(
               (def.baseMultiplier + (rt.level - 1) * def.perLevelMultiplier) * 100,
             );
@@ -163,18 +192,19 @@ export function SkillsPanel() {
                   ? `目前倍率：3 段 × ${multPct}% 攻擊力`
                   : `目前倍率：${multPct}% 攻擊力`;
             const isPicked = pickedSkill === id;
+            const isGuideEquipCard = guideEquipTarget === id && !isPicked;
 
             return (
               <div
                 key={id}
-                className={`skill-card ${!unlocked ? 'is-locked' : ''} ${isPicked ? 'is-picked' : ''}`}
-                draggable={unlocked}
+                className={`skill-card ${!unlocked ? 'is-locked' : ''} ${learnable ? 'is-learnable' : ''} ${isPicked ? 'is-picked' : ''} ${isGuideEquipCard ? 'is-guide-equip' : ''}`}
+                draggable={learned}
                 onDragStart={(e) => {
-                  if (!unlocked) return;
+                  if (!learned) return;
                   e.dataTransfer.setData('text/rod-skill', id);
                 }}
                 onClick={() => {
-                  if (!unlocked) return;
+                  if (!learned) return;
                   setPickedSkill((prev) => (prev === id ? null : id));
                 }}
               >
@@ -182,15 +212,17 @@ export function SkillsPanel() {
                   <div className="skill-card-title-row">
                     <div className="skill-card-name-group">
                       <strong className="skill-card-name">{def.name}</strong>
-                      {unlocked ? (
+                      {learned ? (
                         <span className="skill-card-lv-inline">
                           Lv.{rt.level}/{maxSkillLv}
                         </span>
+                      ) : learnable ? (
+                        <span className="skill-card-learn-chip">✨ 可學習</span>
                       ) : (
                         <span className="skill-card-lock-chip">🔒 Lv.{def.unlockLevel} 解鎖</span>
                       )}
                     </div>
-                    {unlocked && equippedIdx !== -1 && (
+                    {learned && equippedIdx !== -1 && (
                       <span className="skill-equipped-badge">已配置</span>
                     )}
                   </div>
@@ -198,13 +230,30 @@ export function SkillsPanel() {
                   <div className="skill-card-scaled">{scaledSummary}</div>
                   <div className="skill-card-meta">
                     主動技能 · 冷卻 {def.cooldown} 秒
-                    {unlocked ? ' · 可拖曳或點擊配置' : ` · 角色 Lv.${def.unlockLevel} 自動習得`}
+                    {learned
+                      ? ' · 可拖曳或點擊配置'
+                      : learnable
+                        ? ' · 點擊下方按鈕免費學習'
+                        : ` · 角色 Lv.${def.unlockLevel} 解鎖學習`}
                   </div>
                 </div>
 
                 {!unlocked ? (
                   <button type="button" className="hud-btn" disabled>
                     Lv.{def.unlockLevel} 解鎖
+                  </button>
+                ) : learnable ? (
+                  <button
+                    type="button"
+                    className="hud-btn hud-btn-gold skill-learn-btn"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (learnSkill(id)) {
+                        setPickedSkill(id);
+                      }
+                    }}
+                  >
+                    ✨ 學習技能
                   </button>
                 ) : isLevelCapped ? (
                   <button type="button" className="hud-btn" disabled>
@@ -266,16 +315,40 @@ export function SkillsPanel() {
 export function SkillActionBar() {
   const heroLevel = useGameStore((s) => s.party[0].level);
   const skills = useGameStore((s) => s.skills);
+  const learnedSkills = useGameStore((s) => s.learnedSkills);
   const equippedSkillSlots = useGameStore((s) => s.equippedSkillSlots);
   const autoCastSkills = useGameStore((s) => s.autoCastSkills);
   const castSkill = useGameStore((s) => s.castSkill);
   const toggleAutoCast = useGameStore((s) => s.toggleAutoCast);
+  const setTab = useGameStore((s) => s.setTab);
+
+  const hasUnlearned = SKILL_ORDER.some(
+    (id) => isSkillUnlocked(id, heroLevel) && !learnedSkills.includes(id),
+  );
+  const allSlotsEmpty = equippedSkillSlots.every((slot) => slot === null);
+  const needsFirstSlotGuide =
+    allSlotsEmpty && heroLevel >= SKILLS.heavy_cleave.unlockLevel && (hasUnlearned || learnedSkills.length > 0);
 
   return (
     <div className="skill-bar">
       {Array.from({ length: SKILL_SLOT_COUNT }, (_, idx) => {
         const id = equippedSkillSlots[idx] ?? null;
         if (!id || !isSkillUnlocked(id, heroLevel)) {
+          if (idx === 0 && needsFirstSlotGuide) {
+            return (
+              <button
+                key={idx}
+                type="button"
+                className="skill-btn skill-btn-empty skill-btn-guide"
+                aria-label="前往技能頁學習並配置技能"
+                onClick={() => setTab('skills')}
+              >
+                <span className="skill-btn-empty-txt">
+                  {hasUnlearned ? '✨ 學技能' : '✨ 去配置'}
+                </span>
+              </button>
+            );
+          }
           return (
             <div key={idx} className="skill-btn skill-btn-empty" aria-label={`空技能欄位 ${idx + 1}`}>
               <span className="skill-btn-empty-txt">

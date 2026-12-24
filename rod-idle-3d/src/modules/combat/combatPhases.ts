@@ -349,21 +349,18 @@ export function autoUnlockSkillsOnLevelUp(
   currentSlots: (SkillId | null)[],
   logs: BattleLogEntry[],
 ): { equippedSkillSlots: (SkillId | null)[]; logs: BattleLogEntry[] } {
-  const nextSlots = [...currentSlots];
   let nextLogs = logs;
 
   for (const id of SKILL_ORDER) {
     if (!isSkillUnlocked(id, prevLevel) && isSkillUnlocked(id, nextLevel)) {
       const def = SKILLS[id];
-      const emptyIdx = nextSlots.indexOf(null);
-      if (emptyIdx !== -1 && !nextSlots.includes(id)) {
-        nextSlots[emptyIdx] = id;
-        nextLogs = pushLog(nextLogs, 'skill', `✨ 習得新技能【${def.name}】！已自動配置至第 ${emptyIdx + 1} 格技能欄。`);
-      } else {
-        nextLogs = pushLog(nextLogs, 'skill', `✨ 解鎖新技能【${def.name}】！可前往「技能」分頁配置使用。`);
-      }
+      nextLogs = pushLog(
+        nextLogs,
+        'skill',
+        `✨ 達到 Lv.${def.unlockLevel}！已可學習新技能【${def.name}】，請點擊下方「技能」學習並配置至技能欄。`,
+      );
     }
   }
 
-  return { equippedSkillSlots: nextSlots, logs: nextLogs };
+  return { equippedSkillSlots: [...currentSlots], logs: nextLogs };
 }

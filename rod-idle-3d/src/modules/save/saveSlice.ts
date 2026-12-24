@@ -2,7 +2,11 @@ import { DEFAULT_DISMANTLE_RARITIES, INITIAL_EQUIPPED, normalizeItem } from '../
 import { INITIAL_HERO, computeHeroStats, getExpToNextLevel } from '../hero/heroData';
 import { createEnemyForStage } from '../enemies/enemyData';
 import { getBiomeForStage, getWeatherForStage } from '../world/worldData';
-import { INITIAL_SKILLS, normalizeEquippedSkillSlots } from '../skills/skillsData';
+import {
+  INITIAL_SKILLS,
+  normalizeEquippedSkillSlots,
+  normalizeLearnedSkills,
+} from '../skills/skillsData';
 import { playSfx } from '../audio';
 import { formatDuration, formatNum, pushLog } from '../../shared/format';
 import type {
@@ -138,6 +142,7 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
         whirlwind: { ...INITIAL_SKILLS.whirlwind },
         war_cry: { ...INITIAL_SKILLS.war_cry },
       },
+      learnedSkills: [],
       equippedSkillSlots: [null, null, null],
       autoCastSkills: true,
       warCryRemaining: 0,
@@ -218,7 +223,13 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
     const totalGold = summary.goldEarned + summary.dismantleGold;
     const totalMat = summary.materialsEarned + summary.dismantleMaterials;
     const nextInventory = [...summary.keptItems, ...s.inventory].slice(0, INVENTORY_CAPACITY);
-    const nextSlots = normalizeEquippedSkillSlots(s.equippedSkillSlots, nextLevel);
+    const nextLearned = normalizeLearnedSkills(
+      s.learnedSkills,
+      s.equippedSkillSlots,
+      s.skills,
+      nextLevel,
+    );
+    const nextSlots = normalizeEquippedSkillSlots(s.equippedSkillSlots, nextLevel, nextLearned);
 
     playSfx(leveledUp ? 'level_up' : 'upgrade', s.muted, s.biome);
 
@@ -234,6 +245,7 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       gold: s.gold + totalGold,
       materials: s.materials + totalMat,
       inventory: nextInventory,
+      learnedSkills: nextLearned,
       equippedSkillSlots: nextSlots,
       offlineSummary: null,
       lastSavedAt: Date.now(),
@@ -282,6 +294,7 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       inventory: s.inventory,
       dismantleRarities: s.dismantleRarities,
       skills: s.skills,
+      learnedSkills: s.learnedSkills,
       equippedSkillSlots: s.equippedSkillSlots,
       gold: s.gold,
       materials: s.materials,
@@ -313,6 +326,12 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       nextSkills.war_cry?.level ?? 1,
     );
     const heroLv = clampedParty?.[0]?.level ?? 1;
+    const nextLearned = normalizeLearnedSkills(
+      decoded.learnedSkills,
+      decoded.equippedSkillSlots,
+      nextSkills,
+      heroLv,
+    );
     playSfx('upgrade', s.muted, biome.id);
     set({
       stage: decoded.stage,
@@ -339,7 +358,12 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
         ? { ...DEFAULT_DISMANTLE_RARITIES, ...decoded.dismantleRarities }
         : { ...DEFAULT_DISMANTLE_RARITIES },
       skills: nextSkills,
-      equippedSkillSlots: normalizeEquippedSkillSlots(decoded.equippedSkillSlots, heroLv),
+      learnedSkills: nextLearned,
+      equippedSkillSlots: normalizeEquippedSkillSlots(
+        decoded.equippedSkillSlots,
+        heroLv,
+        nextLearned,
+      ),
       gold: decoded.gold ?? 0,
       materials: decoded.materials ?? 0,
       clearedFinalBoss: Boolean(decoded.clearedFinalBoss),
@@ -372,7 +396,17 @@ export function rehydrateGameState(state: GameState | undefined): void {
   state.hasExistingSave = true;
 
   const heroLevel = state.party?.[0]?.level ?? 1;
-  state.equippedSkillSlots = normalizeEquippedSkillSlots(state.equippedSkillSlots, heroLevel);
+  state.learnedSkills = normalizeLearnedSkills(
+    state.learnedSkills,
+    state.equippedSkillSlots,
+    state.skills,
+    heroLevel,
+  );
+  state.equippedSkillSlots = normalizeEquippedSkillSlots(
+    state.equippedSkillSlots,
+    heroLevel,
+    state.learnedSkills,
+  );
   state.dismantleRarities = state.dismantleRarities
     ? { ...DEFAULT_DISMANTLE_RARITIES, ...state.dismantleRarities }
     : { ...DEFAULT_DISMANTLE_RARITIES };

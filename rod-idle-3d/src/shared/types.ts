@@ -270,6 +270,7 @@ export interface GameState {
   inventory: EquipmentItem[];
   dismantleRarities: Record<Rarity, boolean>;
   skills: Record<SkillId, SkillRuntime>;
+  learnedSkills: SkillId[];
   equippedSkillSlots: (SkillId | null)[];
   autoCastSkills: boolean;
   warCryRemaining: number;
@@ -344,6 +345,7 @@ export interface GameState {
 
   stepSimulation: (deltaSec: number) => void;
   castSkill: (skillId: SkillId, manual?: boolean) => void;
+  learnSkill: (skillId: SkillId) => boolean;
   equipSkillToSlot: (skillId: SkillId, slotIdx: number) => void;
   unequipSkillSlot: (slotIdx: number) => void;
   swapSkillSlots: (fromIdx: number, toIdx: number) => void;
