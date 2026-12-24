@@ -19,6 +19,7 @@ export const createHeroSlice: GameSlice<HeroSlice> = (set, get) => ({
       s.equipped,
       s.warCryRemaining > 0,
       s.skills.war_cry.level,
+      s.heroDebuffs,
     );
   },
 

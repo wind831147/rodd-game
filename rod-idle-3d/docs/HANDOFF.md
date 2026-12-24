@@ -1,6 +1,6 @@
 # 《羅德放置 3D》AI 交接現況總覽（HANDOFF）
 
-> **最後更新**：2026-12-24（V7.11 `arcane-rune-icon-forge` v2 雙階段多風格圖示工坊與本機 46px 渲染工具鏈）
+> **最後更新**：2026-12-25（V7.12 多隻小怪群戰、Boss 護衛小怪、AOE 溫和遞減分攤與高壓 Boss Debuff 系統）
 > **線上正式網址**：https://wind831147.github.io/rodd-game/
 > **GitHub 倉庫**：https://github.com/wind831147/rodd-game
 
@@ -12,8 +12,9 @@
 - **視角與版面**：第三人稱主角斜後方視角（`1C`）、全畫面 3D 浮空島＋毛玻璃懸浮 HUD（`2B`）；手機端（`<= 640px`）為無框融合頂部 HUD＋滿版 App 式功能頁＋貼底固定 5 分頁 Dock，直式手機自動調寬 `fov`。
 - **三生態區與三階敵人（150 關主線＋無盡輪迴）**：
   - `1–50 關` 翠綠森林 → `51–100 關` 灼熱沙漠 → `101–150 關` 永凍冰原。
-  - 一般關卡 5 隻怪（擊殺後 `0.55s` `respawning` 呼吸停頓＋`⚔️ 擊倒！` 3D 飛字）；清關開啟 A → 傳送門 → B 奔跑轉場。
-  - **每 10 關大 Boss（Major Boss）**、**每 50 關終極大 Boss（Mega Boss，擊敗觸發世界光柱切換浮空島）**。
+  - 一般關卡採**漸進多怪群戰制**（`1–10 關` 5 波 × 1 隻 → `11–50 關` 3 波 × 2 隻 → `51+ 關` 2 波 × 3 隻三角陣型；單隻擊倒即時結算掉寶與死亡碎裂，整波清完 `0.55s` `respawning` 呼吸停頓，清關開啟 A → 傳送門 → B 奔跑轉場）。
+  - **Boss 攜帶護衛與高壓 Debuff**：每 10 關大 Boss（`S10` 單挑教學、`S20–40` 攜帶 1 名護衛、`S50+` 攜帶 2 名左右翼護衛；優先清護衛同時頂部金色血條固定鎖定 Boss）與每 50 關終極大 Boss；Boss 施放技能依生態區輪替施加高壓 Debuff：**虛弱（攻/速 `-30%`）**、**沉默（封鎖主動與自動技能 `4.5–5.5s`）**、**破甲（防禦 `-35%`）**，搭配約 4 秒反打窗口維持壓迫感與操作節奏。
+  - **AOE 技能定位差異與溫和分攤**：普攻＝單體鎖定 100%；《重劈斬》＝主目標 100%＋周圍 45% 順劈濺射；《旋風斬》＝全場 AOE 溫和遞減分攤（1 隻 100% / 2 隻各 75% / 3 隻各 60%）。
   - **Boss 戰無時間倒數**：純血量與坦度生死對決；陣亡進入 `defeated` 倒地畫面，可在暫停狀態直接強化換裝後選擇「滿血再戰」或「退回上一關安全農怪」。
 - **RO 式漸進節奏**：
   - 基礎攻速 **`1.04 次/秒`**（參考 RO 剛轉職單手劍士），每級強化 `+0.03`、`aspdLevel` 硬上限 **`48`**（橫跨三區漸進拉升至 `2.45 次/秒`），漸進拉長 TTK（前期小怪 4–6s → 中期 7–11s → 後期 10–15s；大王 18–30s；終極王 28–45s）。
@@ -53,7 +54,7 @@
 | `modules/crafting/` | 9 種配方與生態區上限、鍛造 Slice、製作面板 |
 | `modules/enemies/` | 15 種怪物資料、風格動作編排（`enemyChoreography.ts`）、六大體型可動骨架（`enemyRig.ts`）、分區 Low-Poly 模型（`Forest/Desert/IcefieldEnemyMeshes`）、R3F 隔離容器（`EnemyModel`）、雙邊檢視列（`DevMonsterInspector`）與 6 種敵方技能特效 |
 | `modules/world/` | 生態區與天氣規則、浮空島與傳送門、4 大 3D 天氣、無框頂部列與通關橫幅 |
-| `modules/combat/` | 核心模擬迴圈 Slice、VFX 併發節流與對拍映射（`combatVfxQueue.ts`）、`BattleScene` 總成、交鋒火花／起跳環、戰鬥紀錄與戰敗畫面 |
+| `modules/combat/` | 核心模擬迴圈 Slice、多怪波次與 AOE 分傷（`combatPack.ts`）、敵群獨立回合（`combatEnemyTurn.ts`）、Boss Debuff 狀態引擎（`combatDebuffs.ts`）、VFX 併發節流與對拍映射（`combatVfxQueue.ts`）、`BattleScene` 總成、交鋒火花／起跳環、戰鬥紀錄與戰敗畫面 |
 | `modules/save/` | 24 小時離線與背景掛機計算（動態戰力＋自動分解掉寶）、`useOfflineLifecycle` 切背景監聽、Base64 存檔 Slice、單手 `SaveTransferModal` 備份／還原彈窗、封面頁與離線／破關彈窗 |
 | `modules/audio/` | 手機觸控解鎖壓縮器引擎與 17 種戰鬥／世界／UI 音效配方 |
 | `store/gameStore.ts` | 43 行純 Slice 組合器＋`localStorage` 持久化（鍵名 `rod-idle-3d-save-v2`） |

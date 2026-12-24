@@ -49,6 +49,32 @@
   filter: grayscale(0.88) brightness(0.42) contrast(0.95);
 }
 
+.skill-btn-icon-mode.is-silenced {
+  border-color: rgba(244, 114, 182, 0.85);
+  box-shadow: 0 0 12px rgba(219, 39, 119, 0.55);
+}
+
+.skill-btn-icon-mode.is-silenced .skill-btn-img {
+  filter: grayscale(0.75) brightness(0.36) saturate(0.7);
+}
+
+.skill-silenced-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(131, 24, 67, 0.52);
+  color: #fce7f3;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.98);
+  pointer-events: none;
+}
+
 .skill-btn-icon-mode .skill-btn-cd {
   font-size: 13px;
   font-weight: 900;

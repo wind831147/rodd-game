@@ -49,16 +49,54 @@ function FloatingDamageItem({ item }: { item: FloatingDamage }) {
     if (item.isSkillCallout) {
       return [0, 2.72, 2.2];
     }
+    if (item.isDebuffCallout) {
+      return [0, 2.38, 2.2];
+    }
     if (item.isKillCallout) {
-      return [0, 2.55, -2.2];
+      return [item.originX ?? 0, 2.55, item.originZ ?? -2.2];
     }
     const jitterX = (((item.id * 53) % 7) - 3) * 0.08;
     const jitterY = ((item.id * 29) % 4) * 0.08;
     if (item.isHeroDamage) {
       return [jitterX, 1.75 + jitterY, 2.2];
     }
-    return [jitterX, 1.85 + jitterY, -2.2];
-  }, [item.id, item.isHeroDamage, item.isKillCallout, item.isSkillCallout]);
+    return [(item.originX ?? 0) + jitterX, 1.85 + jitterY, item.originZ ?? -2.2];
+  }, [item.id, item.isDebuffCallout, item.isHeroDamage, item.isKillCallout, item.isSkillCallout, item.originX, item.originZ]);
+
+  if (item.isDebuffCallout) {
+    return (
+      <Html position={position} center distanceFactor={8} zIndexRange={[27, 0]} style={{ pointerEvents: 'none' }}>
+        <div
+          style={{
+            pointerEvents: 'none',
+            userSelect: 'none',
+            whiteSpace: 'nowrap',
+            textAlign: 'center',
+            fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+            animation: 'rodFloatUpFade 1.15s ease-out forwards',
+          }}
+        >
+          <div
+            style={{
+              display: 'inline-block',
+              padding: '4px 12px',
+              borderRadius: '999px',
+              background: 'linear-gradient(135deg, rgba(147, 51, 234, 0.94), rgba(225, 29, 72, 0.94))',
+              border: '1.5px solid #f9a8d4',
+              color: '#ffffff',
+              fontWeight: 900,
+              fontSize: '14px',
+              letterSpacing: '0.06em',
+              boxShadow: '0 4px 18px rgba(225, 29, 72, 0.55)',
+              textShadow: '0 1px 4px rgba(0, 0, 0, 0.8)',
+            }}
+          >
+            {item.label ?? '☠️ 負面狀態！'}
+          </div>
+        </div>
+      </Html>
+    );
+  }
 
   if (item.isSkillCallout) {
     return (

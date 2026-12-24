@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SkillId } from '../../shared/types';
 import { useGameStore } from '../../store/gameStore';
+import { getDebuffRemaining } from '../combat/combatDebuffs';
 import {
   SKILLS,
   SKILL_ORDER,
@@ -334,9 +335,12 @@ export function SkillActionBar() {
   const learnedSkills = useGameStore((s) => s.learnedSkills);
   const equippedSkillSlots = useGameStore((s) => s.equippedSkillSlots);
   const autoCastSkills = useGameStore((s) => s.autoCastSkills);
+  const heroDebuffs = useGameStore((s) => s.heroDebuffs);
   const castSkill = useGameStore((s) => s.castSkill);
   const toggleAutoCast = useGameStore((s) => s.toggleAutoCast);
   const setTab = useGameStore((s) => s.setTab);
+  const silenceRemaining = getDebuffRemaining(heroDebuffs, 'silence');
+  const isSilenced = silenceRemaining > 0;
 
   const hasUnlearned = SKILL_ORDER.some(
     (id) => isSkillUnlocked(id, heroLevel) && !learnedSkills.includes(id),
@@ -383,11 +387,15 @@ export function SkillActionBar() {
         return (
           <button
             key={idx}
-            className={`skill-btn skill-btn-icon-mode ${onCd ? 'on-cd' : ''}`}
-            disabled={onCd}
+            className={`skill-btn skill-btn-icon-mode ${onCd ? 'on-cd' : ''} ${isSilenced ? 'is-silenced' : ''}`}
+            disabled={onCd || isSilenced}
             onClick={() => castSkill(id, true)}
-            aria-label={`${def.name} Lv.${rt.level}`}
-            title={`${def.name} Lv.${rt.level}：${def.description}`}
+            aria-label={`${def.name} Lv.${rt.level}${isSilenced ? '（沉默中）' : ''}`}
+            title={
+              isSilenced
+                ? `沉默中（剩餘 ${silenceRemaining.toFixed(1)}s），無法施放主動技能`
+                : `${def.name} Lv.${rt.level}：${def.description}`
+            }
           >
             <img className="skill-btn-img" src={def.icon} alt="" draggable={false} />
             {onCd && (
@@ -397,11 +405,16 @@ export function SkillActionBar() {
                 aria-hidden="true"
               />
             )}
-            {onCd ? (
-              <span className="skill-btn-cd">{rt.cooldownRemaining.toFixed(1)}s</span>
-            ) : (
-              <span className="skill-btn-lv-corner">Lv.{rt.level}</span>
+            {isSilenced && (
+              <span className="skill-silenced-veil" aria-hidden="true">
+                🔇 {silenceRemaining.toFixed(1)}s
+              </span>
             )}
+            {!isSilenced && onCd ? (
+              <span className="skill-btn-cd">{rt.cooldownRemaining.toFixed(1)}s</span>
+            ) : !isSilenced ? (
+              <span className="skill-btn-lv-corner">Lv.{rt.level}</span>
+            ) : null}
           </button>
         );
       })}

@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type * as THREE from 'three';
-import type { CombatPhase, Rarity, SkillId } from '../../shared/types';
+import type { CombatPhase, HeroDebuffRuntime, Rarity, SkillId } from '../../shared/types';
 import { getCombatDelta, getCombatNow } from '../../shared/devInspectClock';
 import {
   createHeroPoseInput,
@@ -16,6 +16,7 @@ export interface HeroModelProps {
   lastSkillId: SkillId | null;
   lastHeroHitAt: number;
   warCryActive: boolean;
+  heroDebuffs?: HeroDebuffRuntime[];
   combatPhase?: CombatPhase;
   phaseProgress?: number;
   heroWindupRatio?: number;
@@ -45,6 +46,7 @@ export function HeroModel({
   lastSkillId,
   lastHeroHitAt,
   warCryActive,
+  heroDebuffs = [],
   combatPhase = 'fighting',
   phaseProgress = 0,
   heroWindupRatio = 0,
@@ -59,6 +61,8 @@ export function HeroModel({
   const leftLegRef = useRef<THREE.Group>(null);
   const rightLegRef = useRef<THREE.Group>(null);
   const auraRef = useRef<THREE.Mesh>(null);
+  const debuffRingRef = useRef<THREE.Mesh>(null);
+  const debuffRingMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const chestMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const bladeMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const bladeTipMatRef = useRef<THREE.MeshStandardMaterial>(null);
@@ -145,6 +149,24 @@ export function HeroModel({
         aura.scale.set(pulse, pulse, 1);
       }
     }
+
+    const debuffRing = debuffRingRef.current;
+    const debuffMat = debuffRingMatRef.current;
+    if (debuffRing && debuffMat) {
+      const hasDebuff = heroDebuffs.length > 0 && !isDefeated;
+      debuffRing.visible = hasDebuff;
+      if (hasDebuff) {
+        const hasSilence = heroDebuffs.some((d) => d.id === 'silence');
+        const hasArmorBreak = heroDebuffs.some((d) => d.id === 'armor_break');
+        const hex = hasSilence ? 0xf472b6 : hasArmorBreak ? 0xfb7185 : 0xa855f7;
+        debuffMat.color.setHex(hex);
+        debuffMat.emissive.setHex(hex);
+        debuffMat.opacity = 0.55 + 0.2 * Math.sin(t * 7.5);
+        debuffRing.rotation.z -= dt * 2.1;
+        const pulse = 1 + Math.sin(t * 5.2) * 0.07;
+        debuffRing.scale.set(pulse, pulse, 1);
+      }
+    }
   });
 
   return (
@@ -153,6 +175,11 @@ export function HeroModel({
       <mesh ref={auraRef} position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={warCryActive}>
         <ringGeometry args={[0.72, 1.02, 16]} />
         <meshStandardMaterial color="#facc15" emissive="#f59e0b" emissiveIntensity={1.1} flatShading transparent opacity={0.85} side={2} />
+      </mesh>
+      {/* Active Boss Debuff Aura Ring at feet */}
+      <mesh ref={debuffRingRef} position={[0, 0.055, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+        <ringGeometry args={[0.88, 1.12, 18]} />
+        <meshStandardMaterial ref={debuffRingMatRef} color="#a855f7" emissive="#a855f7" emissiveIntensity={1.2} flatShading transparent opacity={0.7} depthWrite={false} side={2} />
       </mesh>
 
       <group ref={bodyRef}>

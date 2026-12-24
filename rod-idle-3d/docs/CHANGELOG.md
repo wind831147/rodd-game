@@ -12,6 +12,31 @@
 
 ---
 
+## V7.12（2026-12-25）— 多隻小怪群戰、Boss 護衛小怪、AOE 溫和分攤與高壓 Boss Debuff 系統
+- **改動重點**：
+  - **多隻小怪漸進群戰（`getStageWaveConfig` / `createEnemyWaveForStage`）**：
+    - 一般關卡自第 11 關起升級為同場多怪圍攻：`S1–10` 維持 `5 波 × 1 隻`、`S11–50` 為 `3 波 × 2 隻`、`S51+` 為 `2 波 × 3 隻`（三角陣型），多怪同場合計承傷較 1v1 提升 `24%–35%` 同時總金幣／經驗維持原 RO 節奏。
+    - 每隻敵人具備獨立 `instanceId`、3D 陣型座標（`originX/Z`）、錯開攻擊計時器與獨立蓄力預警，單隻擊倒即時結算掉寶與該點位死亡爆散，整波清空才進入重生或傳送門轉場。
+  - **Boss 攜帶護衛小怪**：`S10` 維持 1v1 單挑入門、`S20–40` 大 Boss 開場攜帶 1 名護衛、`S50+` 大／終極 Boss 開場攜帶 2 名左右後翼護衛；主角優先清護衛減壓，同時頂部金色 Boss 主血條始終鎖定 Boss 本體、下方緊湊列出護衛迷你血條。
+  - **AOE 技能定位差異與溫和遞減分攤（`combatPack.ts`）**：普攻單體 100%；《重劈斬》主目標 100%＋周圍每隻 45% 順劈濺射；《旋風斬》全場 AOE 依存活目標數遞減分攤（`1 隻 100%` / `2 隻各 75%` / `3 隻各 60%`）。
+  - **高壓 Boss Debuff 系統（`combatDebuffs.ts` / `BOSS_DEBUFF_ROTATION`）**：
+    - 實作三大負面狀態：**虛弱（攻 `-30%`、攻速 `-30%`）**、**沉默（封鎖手動與自動技能）**、**破甲（防禦 `-35%`）**，依生態區與 Boss 階級輪替施放（森林虛弱→沙漠沉默→冰原破甲，S50/S100/S150 終極王輪替雙重組合），並內建反打窗口避免 100% 永久鎖死。
+    - 完整視覺回饋：主角血條旁紅／紫 Debuff 倒數膠囊、沉默期間底部技能列紫紅鎖定遮罩（`🔇 Xs`）、主角頭頂負面狀態浮字與 3D 腳底脈動負面符文環。
+- **影響模組（涉及檔案）**：
+  - `src/shared/types.ts`
+  - `src/modules/enemies/{enemyData.ts,EnemyModel.tsx,DevMonsterInspector.tsx}`
+  - `src/modules/combat/{combatDebuffs.ts(NEW),combatPack.ts(NEW),combatEnemyTurn.ts(NEW),combatSlice.ts,combatPhases.ts,combatSimulation.ts,BattleScene.tsx,ImpactVfx3D.tsx}`
+  - `src/modules/hero/{heroData.ts,heroSlice.ts,HeroModel.tsx}`
+  - `src/modules/skills/{skillsData.ts,skillsSlice.ts,SkillsPanel.tsx,skillIcons.css}`
+  - `src/modules/health/{EnemyHpHud.tsx,HeroVitalBars.tsx,FloatingDamageNumbers.tsx,health.css}`
+  - `src/modules/save/saveSlice.ts`、`scripts/verify.mjs`、`docs/{HANDOFF,BALANCE,CHANGELOG}.md`
+- **驗證結果**：
+  - `npm --prefix rod-idle-3d run build`：**PASS**（`tsc -b && vite build` 零錯誤）。
+  - `npm --prefix rod-idle-3d run verify`：**ALL 45 CHECKS PASSED**（0 循環依賴、全 CSS 載入、全檔案 `< 500` 行；無強化 S7 陣亡、玻璃大砲 S20 陣亡、均衡積極 Lv.74 通關 150 關，S50 `31.7%` / S100 `51.6%` / S150 `37.5%` / `TTK 40.6s`）。
+- **交接備註**：`GameState.enemy` 持續同步指向主目標／Boss，確保舊存檔與 `rehydrateGameState` 100% 向下相容；新增戰鬥邏輯時請將純函數拆入 `combatPack.ts` / `combatEnemyTurn.ts` / `combatDebuffs.ts` 以維持全檔 `< 500` 行。
+
+---
+
 ## V7.11（2026-12-24）— `arcane-rune-icon-forge` v2 雙階段多風格 2D 圖示工坊與本機渲染工具鏈
 - **改動重點**：
   - **Skill 全面升級為雙階段多風格 2D 圖示工坊**：`.agents/skills/arcane-rune-icon-forge/SKILL.md` 擴充支援「技能／Buff／徽章」與「裝備／道具」，內建風格 01～10 速查預設（技能預設 Style 10、裝備預設 Style 01，皆由用戶自選），並確立 **階段 A（100% SVG 零配額定構圖＋46px 實景壓力測試）→ 階段 B（精細 SVG 直出或帶 SVG 參考圖交 Nano Banana 單次精修，冷卻時自動降級）** 黃金管線。

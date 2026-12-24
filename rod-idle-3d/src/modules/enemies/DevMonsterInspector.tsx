@@ -100,25 +100,68 @@ export function DevMonsterInspector() {
   const selectEnemy = (id: EnemyModelId) => {
     scheduledRef.current = [];
     const tpl = ENEMY_TEMPLATES[id];
+    const inspected = {
+      instanceId: `inspect_${tpl.id}_${Date.now()}`,
+      id: tpl.id,
+      name: tpl.name,
+      biome: tpl.biome,
+      tier: tpl.tier,
+      slotIndex: 0,
+      originX: 0,
+      originZ: -2.2,
+      hp: 9999,
+      maxHp: 9999,
+      atk: 10,
+      attackInterval: tpl.attackInterval,
+      goldReward: 10,
+      expReward: 10,
+      attackAcc: 0,
+      attackCount: 0,
+      telegraphing: false,
+      telegraphRatio: 0,
+      nextIsSkill: false,
+      lastHitAt: 0,
+      lastAttackAt: 0,
+      lastSkillAt: 0,
+      lastHitComboDir: 1 as const,
+    };
     useGameStore.setState({
-      showTitleScreen: false, combatPhase: 'fighting', biome: tpl.biome,
-      enemyTelegraphing: false, enemyTelegraphRatio: 0, enemyNextIsSkill: false,
-      lastEnemyAttackAt: 0, lastEnemySkillAt: 0, lastEnemyHitAt: 0,
-      enemy: { id: tpl.id, name: tpl.name, biome: tpl.biome, tier: tpl.tier, hp: 9999, maxHp: 9999, atk: 10, attackInterval: tpl.attackInterval, goldReward: 10, expReward: 10 },
+      showTitleScreen: false,
+      combatPhase: 'fighting',
+      biome: tpl.biome,
+      enemyTelegraphing: false,
+      enemyTelegraphRatio: 0,
+      enemyNextIsSkill: false,
+      lastEnemyAttackAt: 0,
+      lastEnemySkillAt: 0,
+      lastEnemyHitAt: 0,
+      enemies: [inspected],
+      enemy: inspected,
     });
   };
 
   const triggerEnemy = (action: 'idle' | 'tele_normal' | 'tele_skill' | 'melee' | 'skill' | 'hit') => {
     const now = getCombatNow();
     const skillDef = ENEMY_SKILLS[enemy.id];
+    const patchEnemies = (patch: Partial<typeof enemy>) => (s: ReturnType<typeof useGameStore.getState>) =>
+      s.enemies.map((e, idx) => (idx === 0 ? { ...e, ...patch } : e));
+
     if (action === 'idle') {
       scheduledRef.current = [];
-      useGameStore.setState({ enemyTelegraphing: false, enemyTelegraphRatio: 0, enemyNextIsSkill: false, lastEnemyAttackAt: 0, lastEnemySkillAt: 0, lastEnemyHitAt: 0 });
+      useGameStore.setState((s) => ({
+        enemyTelegraphing: false, enemyTelegraphRatio: 0, enemyNextIsSkill: false, lastEnemyAttackAt: 0, lastEnemySkillAt: 0, lastEnemyHitAt: 0,
+        enemies: patchEnemies({ telegraphing: false, telegraphRatio: 0, nextIsSkill: false, lastAttackAt: 0, lastSkillAt: 0, lastHitAt: 0 })(s),
+      }));
     } else if (action === 'tele_normal' || action === 'tele_skill') {
-      useGameStore.setState({ enemyTelegraphing: true, enemyNextIsSkill: action === 'tele_skill', enemyTelegraphRatio: 0.85, lastEnemyAttackAt: 0, lastEnemySkillAt: 0 });
+      const nextIsSkill = action === 'tele_skill';
+      useGameStore.setState((s) => ({
+        enemyTelegraphing: true, enemyNextIsSkill: nextIsSkill, enemyTelegraphRatio: 0.85, lastEnemyAttackAt: 0, lastEnemySkillAt: 0,
+        enemies: patchEnemies({ telegraphing: true, nextIsSkill, telegraphRatio: 0.85, lastAttackAt: 0, lastSkillAt: 0 })(s),
+      }));
     } else if (action === 'melee') {
       useGameStore.setState((s) => ({
         enemyTelegraphing: false, enemyTelegraphRatio: 0, lastEnemyAttackAt: now, lastEnemySkillAt: 0, lastHeroHitAt: now,
+        enemies: patchEnemies({ telegraphing: false, telegraphRatio: 0, lastAttackAt: now, lastSkillAt: 0 })(s),
         vfxEvents: pushManyVfx(s.vfxEvents, [{ type: 'enemy_strike', color: '#ef4444' }], now),
       }));
     } else if (action === 'skill') {
@@ -132,6 +175,7 @@ export function DevMonsterInspector() {
           activeEnemySkillName: skillDef.name, activeEnemySkillAt: now,
           lastHeroHitAt: rangedDelayMs === 0 ? now : s.lastHeroHitAt,
           lastShakeAt: rangedDelayMs === 0 ? now : s.lastShakeAt,
+          enemies: patchEnemies({ telegraphing: false, telegraphRatio: 0, lastSkillAt: now, lastAttackAt: 0 })(s),
           vfxEvents: pushManyVfx(s.vfxEvents, items, now),
         };
       });
@@ -148,6 +192,7 @@ export function DevMonsterInspector() {
         const comboDir: 1 | -1 = s.lastEnemyHitComboDir === 1 ? -1 : 1;
         return {
           lastEnemyHitAt: now, lastEnemyHitComboDir: comboDir,
+          enemies: patchEnemies({ lastHitAt: now, lastHitComboDir: comboDir })(s),
           vfxEvents: pushManyVfx(s.vfxEvents, [{ type: 'enemy_hit', isCrit: false, comboDir }], now),
         };
       });

@@ -121,9 +121,21 @@ try {
   const { useGameStore } = await server.ssrLoadModule('/src/store/gameStore.ts');
   const { computeHeroStats, getExpToNextLevel, getUpgradeCost, getUpgradeMaxLevel } =
     await server.ssrLoadModule('/src/modules/hero/heroData.ts');
-  const { createEnemyForStage, ENEMY_SKILLS } = await server.ssrLoadModule(
-    '/src/modules/enemies/enemyData.ts',
+  const {
+    createEnemyForStage,
+    createEnemyWaveForStage,
+    getBossSkillDebuffs,
+    getStageWaveConfig,
+    ENEMY_SKILLS,
+  } = await server.ssrLoadModule('/src/modules/enemies/enemyData.ts');
+  const { applyHeroDebuffs, isHeroSilenced, tickHeroDebuffs } = await server.ssrLoadModule(
+    '/src/modules/combat/combatDebuffs.ts',
   );
+  const {
+    HEAVY_CLEAVE_SPLASH_RATIO,
+    getPrimaryTarget,
+    getWhirlwindSplitFactor,
+  } = await server.ssrLoadModule('/src/modules/combat/combatPack.ts');
   const { computeHeroRegen, computeMitigatedDamage } = await server.ssrLoadModule(
     '/src/modules/health/healthMath.ts',
   );
@@ -163,14 +175,19 @@ try {
   for (let i = 0; i < 35; i++) useGameStore.getState().stepSimulation(0.05);
   assert(useGameStore.getState().lastShakeAt === 0, 'Normal attacks/crits do not shake camera');
 
-  useGameStore.setState((s) => ({
-    party: [{ ...s.party[0], level: 21 }],
-    equippedSkillSlots: ['heavy_cleave', 'whirlwind', 'war_cry'],
-    enemy: { ...createEnemyForStage(10, 0), hp: 999999, maxHp: 999999 },
-    combatPhase: 'fighting',
-    heroActionLockRemaining: 0,
-    floatingDamages: [],
-  }));
+  useGameStore.setState((s) => {
+    const dummyBoss = { ...createEnemyForStage(10, 0), hp: 999999, maxHp: 999999 };
+    return {
+      party: [{ ...s.party[0], level: 21 }],
+      equippedSkillSlots: ['heavy_cleave', 'whirlwind', 'war_cry'],
+      enemies: [dummyBoss],
+      enemy: dummyBoss,
+      heroDebuffs: [],
+      combatPhase: 'fighting',
+      heroActionLockRemaining: 0,
+      floatingDamages: [],
+    };
+  });
   useGameStore.getState().castSkill('war_cry', true);
   assert(
     useGameStore.getState().heroActionLockRemaining >= 0.64,
@@ -415,7 +432,8 @@ try {
         }
       }
 
-      const waves = stage % 10 === 0 ? 1 : 5;
+      const waveCfg = getStageWaveConfig(stage);
+      const waves = waveCfg.wavesInStage;
       const heroStartObj = {
         id: 'hero_rod',
         name: '羅德',
@@ -428,8 +446,9 @@ try {
       let heroHp = computeHeroStats(heroStartObj, equipped, false, skills.war_cry.level).maxHp;
 
       for (let w = 0; w < waves; w++) {
-        const enemy = createEnemyForStage(stage, w);
-        const skillDef = ENEMY_SKILLS[enemy.id];
+        const waveEnemies = createEnemyWaveForStage(stage, w);
+        const mainBoss = waveEnemies.find((e) => e.tier !== 'normal') ?? waveEnemies[0];
+        const skillDef = ENEMY_SKILLS[mainBoss.id];
         const enemySkillMult = skillDef ? skillDef.multiplier : 1.6;
         const heroObj = {
           id: 'hero_rod',
@@ -448,77 +467,113 @@ try {
         let warCryRem = 0;
         let lockRem = 0;
         let hAcc = 0;
-        let eAcc = 0;
-        let eCnt = 0;
+        let heroDebuffs = [];
         const cds = { heavy_cleave: 0, whirlwind: 0, war_cry: 0 };
         const dt = 0.05;
         let t = 0;
 
-        while (enemy.hp > 0 && heroHp > 0 && t < 240) {
+        while (waveEnemies.some((e) => e.hp > 0) && heroHp > 0 && t < 240) {
           t += dt;
           warCryRem = Math.max(0, warCryRem - dt);
           lockRem = Math.max(0, lockRem - dt);
+          heroDebuffs = tickHeroDebuffs(heroDebuffs, dt);
           cds.heavy_cleave = Math.max(0, cds.heavy_cleave - dt);
           cds.whirlwind = Math.max(0, cds.whirlwind - dt);
           cds.war_cry = Math.max(0, cds.war_cry - dt);
 
-          const st = computeHeroStats(heroObj, equipped, warCryRem > 0, skills.war_cry.level);
+          const st = computeHeroStats(
+            heroObj,
+            equipped,
+            warCryRem > 0,
+            skills.war_cry.level,
+            heroDebuffs,
+          );
           heroHp = computeHeroRegen(heroHp, st.maxHp, st.regen, dt);
 
-          if (lockRem <= 0) {
-            if (level >= SKILLS.war_cry.unlockLevel && cds.war_cry <= 0) {
+          const silenced = isHeroSilenced(heroDebuffs);
+          const primary = getPrimaryTarget(waveEnemies);
+          const alive = waveEnemies.filter((e) => e.hp > 0);
+
+          if (lockRem <= 0 && primary && primary.hp > 0) {
+            if (!silenced && level >= SKILLS.war_cry.unlockLevel && cds.war_cry <= 0) {
               cds.war_cry = SKILLS.war_cry.cooldown;
               warCryRem = SKILLS.war_cry.buffDuration ?? 8;
               lockRem = 0.65;
-            } else if (level >= SKILLS.heavy_cleave.unlockLevel && cds.heavy_cleave <= 0) {
+            } else if (!silenced && level >= SKILLS.heavy_cleave.unlockLevel && cds.heavy_cleave <= 0) {
               cds.heavy_cleave = SKILLS.heavy_cleave.cooldown;
               const mult =
                 SKILLS.heavy_cleave.baseMultiplier +
                 (skills.heavy_cleave.level - 1) * SKILLS.heavy_cleave.perLevelMultiplier;
               const expCrit = 1 + Math.min(0.95, st.critRate + 0.15) * (st.critDmg - 1);
-              enemy.hp -= st.atk * mult * expCrit;
-            } else if (level >= SKILLS.whirlwind.unlockLevel && cds.whirlwind <= 0) {
+              const baseDmg = st.atk * mult * expCrit;
+              for (const e of alive) {
+                const scale = e.instanceId === primary.instanceId ? 1.0 : HEAVY_CLEAVE_SPLASH_RATIO;
+                e.hp = Math.max(0, e.hp - baseDmg * scale);
+              }
+            } else if (!silenced && level >= SKILLS.whirlwind.unlockLevel && cds.whirlwind <= 0) {
               cds.whirlwind = SKILLS.whirlwind.cooldown;
               const mult =
                 SKILLS.whirlwind.baseMultiplier +
                 (skills.whirlwind.level - 1) * SKILLS.whirlwind.perLevelMultiplier;
               const expCrit = 1 + Math.min(0.95, st.critRate + 0.15) * (st.critDmg - 1);
-              enemy.hp -= st.atk * mult * 3 * expCrit;
+              const split = getWhirlwindSplitFactor(alive.length);
+              const baseDmg = st.atk * mult * 3 * expCrit * split;
+              for (const e of alive) {
+                e.hp = Math.max(0, e.hp - baseDmg);
+              }
             } else {
               hAcc += dt;
-              const interval = 1 / st.aspd;
+              const interval = 1 / Math.max(0.45, st.aspd);
               if (hAcc >= interval) {
                 hAcc -= interval;
                 const expCrit = 1 + st.critRate * (st.critDmg - 1);
-                enemy.hp -= st.atk * expCrit;
+                primary.hp = Math.max(0, primary.hp - st.atk * expCrit);
               }
             }
           }
 
-          if (enemy.hp <= 0) break;
+          if (waveEnemies.every((e) => e.hp <= 0)) break;
 
-          eAcc += dt;
-          if (eAcc >= enemy.attackInterval) {
-            eAcc -= enemy.attackInterval;
-            eCnt += 1;
-            const cadence = enemy.tier === 'normal' ? 3 : 2;
-            const mult = eCnt % cadence === 0 ? enemySkillMult : 1.0;
-            const dmgTaken = computeMitigatedDamage(enemy.atk * mult, st.def);
-            maxMitDmg = Math.max(maxMitDmg, dmgTaken);
-            heroHp -= dmgTaken;
-            const pct = (Math.max(0, heroHp) / Math.max(1, st.maxHp)) * 100;
-            if (pct < minHpPct) minHpPct = pct;
+          for (const e of waveEnemies) {
+            if (e.hp <= 0) continue;
+            e.attackAcc += dt;
+            if (e.attackAcc >= e.attackInterval) {
+              e.attackAcc -= e.attackInterval;
+              e.attackCount += 1;
+              const cadence = e.tier === 'normal' ? 3 : 2;
+              const isSkill = e.attackCount % cadence === 0;
+              const eSkillDef = ENEMY_SKILLS[e.id];
+              const mult = isSkill ? (eSkillDef ? eSkillDef.multiplier : 1.6) : 1.0;
+              const effSt = computeHeroStats(
+                heroObj,
+                equipped,
+                warCryRem > 0,
+                skills.war_cry.level,
+                heroDebuffs,
+              );
+              const dmgTaken = computeMitigatedDamage(e.atk * mult, effSt.def);
+              maxMitDmg = Math.max(maxMitDmg, dmgTaken);
+              heroHp -= dmgTaken;
+              const pct = (Math.max(0, heroHp) / Math.max(1, effSt.maxHp)) * 100;
+              if (pct < minHpPct) minHpPct = pct;
+              if (heroHp > 0 && isSkill && e.tier !== 'normal') {
+                const castIdx = Math.max(0, Math.floor(e.attackCount / cadence) - 1);
+                const incoming = getBossSkillDebuffs(e.id, castIdx);
+                heroDebuffs = applyHeroDebuffs(heroDebuffs, incoming, e.name).next;
+              }
+              if (heroHp <= 0) break;
+            }
           }
         }
 
-        if (heroHp <= 0 || enemy.hp > 0) {
+        if (heroHp <= 0 || waveEnemies.some((e) => e.hp > 0)) {
           diedAt = stage;
           break;
         }
 
         if (mode === 'active' && CHECKPOINT_STAGES.has(stage)) {
-          const mitNormal = computeMitigatedDamage(enemy.atk, baseSt.def);
-          const mitSkill = computeMitigatedDamage(enemy.atk * enemySkillMult, baseSt.def);
+          const mitNormal = computeMitigatedDamage(mainBoss.atk, baseSt.def);
+          const mitSkill = computeMitigatedDamage(mainBoss.atk * enemySkillMult, baseSt.def);
           const upSum = UPGRADE_KEYS.reduce((acc, k) => acc + upgrades[k], 0);
           const capSum = UPGRADE_KEYS.reduce((acc, k) => acc + getUpgradeMaxLevel(k, level), 0);
           checkpoints[stage] = {
@@ -526,7 +581,7 @@ try {
             level,
             upCapPct: (upSum / Math.max(1, capSum)) * 100,
             aspd: baseSt.aspd,
-            mitRatioPct: (mitNormal / Math.max(1, enemy.atk)) * 100,
+            mitRatioPct: (mitNormal / Math.max(1, mainBoss.atk)) * 100,
             hitPctHp: (mitNormal / Math.max(1, baseSt.maxHp)) * 100,
             skillPctHp: (mitSkill / Math.max(1, baseSt.maxHp)) * 100,
             minHpPct,
@@ -538,8 +593,10 @@ try {
           };
         }
 
-        gold += enemy.goldReward;
-        exp += enemy.expReward;
+        for (const e of waveEnemies) {
+          gold += e.goldReward;
+          exp += e.expReward;
+        }
         let leveledUp = false;
         while (exp >= getExpToNextLevel(level)) {
           exp -= getExpToNextLevel(level);
@@ -664,24 +721,30 @@ try {
     'dismantleByRarities strictly protects items stronger than currently equipped',
   );
 
-  useGameStore.setState((s) => ({
-    showTitleScreen: false,
-    offlineSummary: null,
-    showVictoryModal: false,
-    autoCastSkills: false,
-    party: [{ ...s.party[0], hp: 9999 }],
-    stage: 3,
-    killsInStage: 4,
-    biome: 'forest',
-    weather: 'sunny',
-    weatherOverride: null,
-    combatPhase: 'fighting',
-    isFarmingFallback: false,
-    enemy: { ...createEnemyForStage(3, 4), hp: 1, maxHp: 10 },
-    heroAttackAcc: 5,
-    heroActionLockRemaining: 0,
-    hitStopRemaining: 0,
-  }));
+  useGameStore.setState((s) => {
+    const lowEnemy = { ...createEnemyForStage(3, 4), hp: 1, maxHp: 10 };
+    return {
+      showTitleScreen: false,
+      offlineSummary: null,
+      showVictoryModal: false,
+      autoCastSkills: false,
+      party: [{ ...s.party[0], hp: 9999 }],
+      stage: 3,
+      killsInStage: 4,
+      wavesInStage: 5,
+      biome: 'forest',
+      weather: 'sunny',
+      weatherOverride: null,
+      combatPhase: 'fighting',
+      isFarmingFallback: false,
+      enemies: [lowEnemy],
+      enemy: lowEnemy,
+      heroDebuffs: [],
+      heroAttackAcc: 5,
+      heroActionLockRemaining: 0,
+      hitStopRemaining: 0,
+    };
+  });
   useGameStore.getState().stepSimulation(0.05);
   const stWalking = useGameStore.getState();
   assert(
@@ -690,12 +753,15 @@ try {
   );
 
   // V7.5 Return-to-Title, Save Modal Pause & Base64 Backward-Compat checks
+  const dummy5 = { ...createEnemyForStage(5, 0), hp: 99999, maxHp: 99999 };
   useGameStore.setState({
     showTitleScreen: false,
     showSaveModal: false,
     activeTab: 'home',
     combatPhase: 'fighting',
-    enemy: { ...createEnemyForStage(5, 0), hp: 99999, maxHp: 99999 },
+    enemies: [dummy5],
+    enemy: dummy5,
+    heroDebuffs: [],
     heroAttackAcc: 5,
     heroActionLockRemaining: 0,
     hitStopRemaining: 0,
@@ -793,6 +859,70 @@ try {
       useGameStore.getState().learnedSkills.includes('heavy_cleave') &&
       useGameStore.getState().equippedSkillSlots[0] === 'heavy_cleave',
     'learnSkill(heavy_cleave) enables manual equipping into loadout slot 0',
+  );
+
+  // V7.12 Multi-Enemy Packs, Boss Escorts, Gentle AoE Split & High-Pressure Boss Debuffs checks
+  assert(
+    getStageWaveConfig(5).packSize === 1 &&
+      getStageWaveConfig(15).packSize === 2 &&
+      getStageWaveConfig(55).packSize === 3 &&
+      getStageWaveConfig(10).escortCount === 0 &&
+      getStageWaveConfig(20).escortCount === 1 &&
+      getStageWaveConfig(50).escortCount === 2,
+    'Stage wave config matches S1-10(5x1), S11-50(3x2), S51+(2x3), Boss escorts S10(0)/S20(1)/S50(2)',
+  );
+  assert(
+    getWhirlwindSplitFactor(1) === 1.0 &&
+      getWhirlwindSplitFactor(2) === 0.75 &&
+      getWhirlwindSplitFactor(3) === 0.6,
+    'Whirlwind gentle AoE split curve is 100% / 75% / 60%',
+  );
+
+  const testHero = useGameStore.getState().party[0];
+  const baseHeroSt = computeHeroStats(testHero, EMPTY_EQUIPPED, false, 1, []);
+  const weakHeroSt = computeHeroStats(testHero, EMPTY_EQUIPPED, false, 1, [
+    { id: 'weaken', remaining: 5, duration: 5, sourceName: 'TestBoss' },
+  ]);
+  const brokenHeroSt = computeHeroStats(testHero, EMPTY_EQUIPPED, false, 1, [
+    { id: 'armor_break', remaining: 5, duration: 5, sourceName: 'TestBoss' },
+  ]);
+  assert(
+    weakHeroSt.atk < baseHeroSt.atk &&
+      weakHeroSt.aspd < baseHeroSt.aspd &&
+      brokenHeroSt.def < baseHeroSt.def,
+    `Boss debuffs reduce stats cleanly (weaken ATK ${baseHeroSt.atk}->${weakHeroSt.atk}, ASPD ${baseHeroSt.aspd}->${weakHeroSt.aspd}; armor_break DEF ${baseHeroSt.def}->${brokenHeroSt.def})`,
+  );
+
+  useGameStore.setState((s) => {
+    const trioWave = createEnemyWaveForStage(55, 0).map((e) => ({ ...e, hp: 999999, maxHp: 999999 }));
+    return {
+      showTitleScreen: false,
+      combatPhase: 'fighting',
+      party: [{ ...s.party[0], level: 25 }],
+      learnedSkills: ['heavy_cleave', 'whirlwind', 'war_cry'],
+      equippedSkillSlots: ['heavy_cleave', 'whirlwind', 'war_cry'],
+      skills: {
+        heavy_cleave: { id: 'heavy_cleave', level: 5, cooldownRemaining: 0 },
+        whirlwind: { id: 'whirlwind', level: 5, cooldownRemaining: 0 },
+        war_cry: { id: 'war_cry', level: 5, cooldownRemaining: 0 },
+      },
+      enemies: trioWave,
+      enemy: trioWave[0],
+      heroDebuffs: [{ id: 'silence', remaining: 5, duration: 5, sourceName: 'TestBoss' }],
+      heroActionLockRemaining: 0,
+    };
+  });
+  useGameStore.getState().castSkill('whirlwind', true);
+  assert(
+    useGameStore.getState().skills.whirlwind.cooldownRemaining === 0 &&
+      useGameStore.getState().enemies.every((e) => e.hp === 999999),
+    'Silence debuff strictly blocks castSkill without consuming cooldown',
+  );
+  useGameStore.setState({ heroDebuffs: [] });
+  useGameStore.getState().castSkill('whirlwind', true);
+  assert(
+    useGameStore.getState().enemies.every((e) => e.hp < 999999),
+    'Whirlwind hits all 3 enemies simultaneously when not silenced',
   );
 
   assert(

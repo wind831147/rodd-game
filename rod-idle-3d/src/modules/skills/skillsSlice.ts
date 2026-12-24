@@ -3,6 +3,8 @@ import { getCombatNow } from '../../shared/devInspectClock';
 import { nextId, pushLog } from '../../shared/format';
 import { computeHeroStats } from '../hero/heroData';
 import { pushCappedVfxEvent, shouldTriggerClashSpark } from '../combat/combatVfxQueue';
+import { isHeroSilenced } from '../combat/combatDebuffs';
+import { applyPackDamage, getHudMainEnemy, isWaveCleared } from '../combat/combatPack';
 import { playSfx } from '../audio';
 import {
   INITIAL_SKILLS,
@@ -136,6 +138,7 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
     const s = get();
     if (s.combatPhase !== 'fighting' || s.showTitleScreen) return;
     if (s.heroActionLockRemaining > 0) return;
+    if (isHeroSilenced(s.heroDebuffs)) return;
 
     const hero = s.party[0];
     if (!isSkillUnlocked(skillId, hero.level)) return;
@@ -151,6 +154,7 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
       s.equipped,
       s.warCryRemaining > 0,
       s.skills.war_cry.level,
+      s.heroDebuffs,
     );
     const mult = def.baseMultiplier + (rt.level - 1) * def.perLevelMultiplier;
     const nextShakeAt = now - s.lastShakeAt >= 600 ? now : s.lastShakeAt;
@@ -200,27 +204,24 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
 
     if (skillId === 'whirlwind') {
       playSfx('skill_whirlwind', s.muted, s.biome);
-      const isCrit = Math.random() < Math.min(0.95, stats.critRate + 0.15);
-      const firstHitDmg = Math.max(1, Math.round(stats.atk * mult * (isCrit ? stats.critDmg : 1)));
-      const nextEnemy = { ...s.enemy, hp: Math.max(0, s.enemy.hp - firstHitDmg) };
       const comboDir: 1 | -1 = 1;
-      const pendingHits =
-        nextEnemy.hp > 0
-          ? [
-              ...s.pendingSkillHits,
-              { skillId: 'whirlwind' as SkillId, delayRemaining: 0.34, hitIndex: 1 },
-              { skillId: 'whirlwind' as SkillId, delayRemaining: 0.68, hitIndex: 2 },
-            ]
-          : s.pendingSkillHits;
+      const baseEnemies = s.enemies.length > 0 ? s.enemies : [s.enemy];
+      const packRes = applyPackDamage({
+        enemies: baseEnemies,
+        mode: 'whirlwind_aoe',
+        baseDamage: stats.atk * mult,
+        critRate: Math.min(0.95, stats.critRate + 0.15),
+        critDmg: stats.critDmg,
+        isSkill: true,
+        comboDir,
+        now,
+        vfxEvents: s.vfxEvents,
+        floatingDamages: [...s.floatingDamages, calloutFloat],
+      });
 
       let nextVfx = pushCappedVfxEvent(
-        s.vfxEvents,
-        { id: nextId(), type: 'whirlwind', isCrit, createdAt: now },
-        now,
-      );
-      nextVfx = pushCappedVfxEvent(
-        nextVfx,
-        { id: nextId(), type: 'enemy_hit', isCrit, comboDir, createdAt: now },
+        packRes.vfxEvents,
+        { id: nextId(), type: 'whirlwind', isCrit: packRes.hitCount > 1, createdAt: now },
         now,
       );
       if (shouldTriggerClashSpark(now, s.lastEnemyAttackAt)) {
@@ -231,9 +232,20 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
         );
       }
 
+      const waveAlive = !isWaveCleared(packRes.enemies);
+      const pendingHits = waveAlive
+        ? [
+            ...s.pendingSkillHits,
+            { skillId: 'whirlwind' as SkillId, delayRemaining: 0.34, hitIndex: 1 },
+            { skillId: 'whirlwind' as SkillId, delayRemaining: 0.68, hitIndex: 2 },
+          ]
+        : s.pendingSkillHits;
+      const nextMainEnemy = getHudMainEnemy(packRes.enemies) ?? s.enemy;
+
       set({
         skills: nextSkills,
-        enemy: nextEnemy,
+        enemies: packRes.enemies,
+        enemy: nextMainEnemy,
         pendingSkillHits: pendingHits,
         heroWindupRatio: 0,
         lastSkillAt: now,
@@ -243,15 +255,11 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
         lastShakeAt: nextShakeAt,
         hitStopRemaining: 0.05,
         vfxEvents: nextVfx,
-        floatingDamages: [
-          ...s.floatingDamages,
-          calloutFloat,
-          { id: nextId(), amount: firstHitDmg, isCrit, isSkill: true, createdAt: now },
-        ],
+        floatingDamages: packRes.floatingDamages,
         logs: pushLog(
           s.logs,
           'skill',
-          `${manual ? '[手動] ' : ''}施放【${def.name}】迴旋 3 段斬擊（首擊 ${firstHitDmg.toLocaleString()} 點傷害）！`,
+          `${manual ? '[手動] ' : ''}施放【${def.name}】橫掃 ${packRes.hitCount} 名敵人（首擊合計 ${packRes.totalDmg.toLocaleString()} 點傷害）！`,
         ),
       });
       return;

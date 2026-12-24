@@ -20,6 +20,20 @@ export type LogCategory = 'combat' | 'skill' | 'loot' | 'exp' | 'system';
 
 export type SkillId = 'heavy_cleave' | 'whirlwind' | 'war_cry';
 
+export type HeroDebuffId = 'weaken' | 'silence' | 'armor_break';
+
+export interface HeroDebuffRuntime {
+  id: HeroDebuffId;
+  remaining: number;
+  duration: number;
+  sourceName: string;
+}
+
+export interface EnemyDebuffSpec {
+  id: HeroDebuffId;
+  duration: number;
+}
+
 export type EnemyModelId =
   | 'forest_slime'
   | 'forest_goblin'
@@ -60,16 +74,31 @@ export interface EnemyTemplate {
 }
 
 export interface ActiveEnemy {
+  instanceId: string;
   id: EnemyModelId;
   name: string;
   biome: BiomeId;
   tier: EnemyTier;
+  isEscort?: boolean;
+  slotIndex: number;
+  originX: number;
+  originZ: number;
   hp: number;
   maxHp: number;
   atk: number;
   attackInterval: number;
   goldReward: number;
   expReward: number;
+  attackAcc: number;
+  attackCount: number;
+  telegraphing: boolean;
+  telegraphRatio: number;
+  nextIsSkill: boolean;
+  lastHitAt: number;
+  lastAttackAt: number;
+  lastSkillAt: number;
+  lastHitComboDir: 1 | -1;
+  rewarded?: boolean;
 }
 
 export interface HeroStats {
@@ -176,6 +205,9 @@ export interface FloatingDamage {
   isHeroDamage?: boolean;
   isKillCallout?: boolean;
   isSkillCallout?: boolean;
+  isDebuffCallout?: boolean;
+  originX?: number;
+  originZ?: number;
   label?: string;
   createdAt: number;
 }
@@ -191,6 +223,7 @@ export interface PendingEnemyHit {
   rawDamage: number;
   skillName: string;
   enemyName: string;
+  debuffs?: EnemyDebuffSpec[];
 }
 
 export interface BossClearBanner {
@@ -225,6 +258,7 @@ export interface CombatVfxEvent {
     | 'dash_ring';
   isCrit?: boolean;
   comboDir?: 1 | -1;
+  originX?: number;
   originY?: number;
   originZ?: number;
   color?: string;
@@ -286,12 +320,16 @@ export interface GameState {
   logs: BattleLogEntry[];
 
   enemy: ActiveEnemy;
+  enemies: ActiveEnemy[];
+  wavesInStage: number;
+  heroDebuffs: HeroDebuffRuntime[];
   combatPhase: CombatPhase;
   phaseTimer: number;
   phaseDuration: number;
   portalFlashed: boolean;
   pendingStage: number | null;
   pendingEnemy: ActiveEnemy | null;
+  pendingEnemies: ActiveEnemy[] | null;
   pendingBiomeId: BiomeId | null;
   pendingBiomeName: string | null;
   pendingWeather: WeatherType | null;

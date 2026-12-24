@@ -1,10 +1,12 @@
 import type {
   EquipSlot,
   EquipmentItem,
+  HeroDebuffRuntime,
   HeroState,
   HeroStats,
   HeroUpgrades,
 } from '../../shared/types';
+import { getDebuffStatModifiers } from '../combat/combatDebuffs';
 
 export const INITIAL_HERO: HeroState = {
   id: 'hero_rod',
@@ -49,6 +51,7 @@ export function computeHeroStats(
   equipped: Record<EquipSlot, EquipmentItem | null>,
   warCryActive: boolean,
   warCryLevel = 1,
+  heroDebuffs: HeroDebuffRuntime[] = [],
 ): HeroStats {
   const level = Math.max(1, hero.level);
   const { atkLevel, hpLevel, defLevel, critLevel, aspdLevel } = hero.upgrades;
@@ -88,7 +91,7 @@ export function computeHeroStats(
 
   let atk = Math.round((baseAtk + atkUpgradeBonus + equipAtk) * (1 + equipAtkPct));
   const maxHp = Math.round((baseHp + hpUpgradeBonus + equipHp) * (1 + equipHpPct));
-  const def = Math.round((baseDef + defUpgradeBonus + equipDef) * (1 + equipDefPct));
+  let def = Math.round((baseDef + defUpgradeBonus + equipDef) * (1 + equipDefPct));
 
   const critRate = Math.min(0.75, 0.08 + Math.max(0, critLevel - 1) * 0.0125 + equipCrit);
   const critDmg = Math.min(2.5, 1.55 + Math.max(0, critLevel - 1) * 0.026);
@@ -100,6 +103,17 @@ export function computeHeroStats(
       WAR_CRY_BASE_BONUS + Math.max(0, warCryLevel - 1) * WAR_CRY_PER_LEVEL_BONUS;
     atk = Math.round(atk * (1 + warCryBonus));
     aspd = Math.min(3.1, aspd * 1.25);
+  }
+
+  const debuffMods = getDebuffStatModifiers(heroDebuffs);
+  if (debuffMods.atkMult !== 1) {
+    atk = Math.max(1, Math.round(atk * debuffMods.atkMult));
+  }
+  if (debuffMods.aspdMult !== 1) {
+    aspd = Math.max(0.45, Number((aspd * debuffMods.aspdMult).toFixed(3)));
+  }
+  if (debuffMods.defMult !== 1) {
+    def = Math.max(0, Math.round(def * debuffMods.defMult));
   }
 
   const regen = Math.max(1, Math.round(maxHp * 0.007));

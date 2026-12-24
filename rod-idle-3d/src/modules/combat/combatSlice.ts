@@ -8,6 +8,7 @@ import type {
   DefeatReason,
   FloatingDamage,
   GameSlice,
+  HeroDebuffRuntime,
   LogCategory,
   NavTab,
   PendingEnemyHit,
@@ -17,10 +18,14 @@ import type {
 } from '../../shared/types';
 import { pushLog } from '../../shared/format';
 import { computeHeroStats } from '../hero/heroData';
-import { createEnemyForStage } from '../enemies/enemyData';
+import { createEnemyWaveForStage, getStageWaveConfig } from '../enemies/enemyData';
 import { getBiomeForStage, getStageTier, getWeatherForStage } from '../world/worldData';
 import { playSfx } from '../audio';
+import { getHudMainEnemy } from './combatPack';
 import { stepCombatSimulation } from './combatSimulation';
+
+const INITIAL_WAVE = createEnemyWaveForStage(1, 0);
+const INITIAL_WAVE_CFG = getStageWaveConfig(1);
 
 export interface CombatSlice {
   stage: number;
@@ -45,12 +50,16 @@ export interface CombatSlice {
   logs: BattleLogEntry[];
 
   enemy: ActiveEnemy;
+  enemies: ActiveEnemy[];
+  wavesInStage: number;
+  heroDebuffs: HeroDebuffRuntime[];
   combatPhase: CombatPhase;
   phaseTimer: number;
   phaseDuration: number;
   portalFlashed: boolean;
   pendingStage: number | null;
   pendingEnemy: ActiveEnemy | null;
+  pendingEnemies: ActiveEnemy[] | null;
   pendingBiomeId: BiomeId | null;
   pendingBiomeName: string | null;
   pendingWeather: WeatherType | null;
@@ -126,13 +135,17 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
     { id: 0, category: 'system', message: '歡迎來到《羅德放置 3D》！大劍戰士羅德已踏上翠綠森林浮空島。' },
   ],
 
-  enemy: createEnemyForStage(1, 0),
+  enemy: INITIAL_WAVE[0],
+  enemies: INITIAL_WAVE,
+  wavesInStage: INITIAL_WAVE_CFG.wavesInStage,
+  heroDebuffs: [],
   combatPhase: 'fighting',
   phaseTimer: 0,
   phaseDuration: 1,
   portalFlashed: false,
   pendingStage: null,
   pendingEnemy: null,
+  pendingEnemies: null,
   pendingBiomeId: null,
   pendingBiomeName: null,
   pendingWeather: null,
@@ -194,6 +207,8 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
     const biome = getBiomeForStage(safeStage);
     const hero = s.party[0];
     const stats = computeHeroStats(hero, s.equipped, false, s.skills.war_cry.level);
+    const wave = createEnemyWaveForStage(safeStage, 0);
+    const waveCfg = getStageWaveConfig(safeStage);
     playSfx('button', s.muted, biome.id);
     set({
       stage: safeStage,
@@ -201,13 +216,17 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
       zoneName: biome.name,
       weather: s.weatherOverride ?? getWeatherForStage(safeStage),
       killsInStage: 0,
+      wavesInStage: waveCfg.wavesInStage,
       isFarmingFallback: true,
       bossTimer: 0,
       combatPhase: 'fighting',
       pendingEnemy: null,
+      pendingEnemies: null,
       defeatReason: null,
       defeatEnemyName: null,
-      enemy: createEnemyForStage(safeStage, 0),
+      enemies: wave,
+      enemy: getHudMainEnemy(wave) ?? wave[0],
+      heroDebuffs: [],
       enemyAttackCount: 0,
       enemyTelegraphing: false,
       enemyTelegraphRatio: 0,
@@ -231,6 +250,8 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
     const biome = getBiomeForStage(clamped);
     const hero = s.party[0];
     const stats = computeHeroStats(hero, s.equipped, false, s.skills.war_cry.level);
+    const wave = createEnemyWaveForStage(clamped, 0);
+    const waveCfg = getStageWaveConfig(clamped);
     playSfx('button', s.muted, biome.id);
     set({
       stage: clamped,
@@ -238,13 +259,17 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
       zoneName: biome.name,
       weather: s.weatherOverride ?? getWeatherForStage(clamped),
       killsInStage: 0,
+      wavesInStage: waveCfg.wavesInStage,
       isFarmingFallback: true,
       bossTimer: 0,
       combatPhase: 'fighting',
       pendingEnemy: null,
+      pendingEnemies: null,
       defeatReason: null,
       defeatEnemyName: null,
-      enemy: createEnemyForStage(clamped, 0),
+      enemies: wave,
+      enemy: getHudMainEnemy(wave) ?? wave[0],
+      heroDebuffs: [],
       enemyAttackCount: 0,
       enemyTelegraphing: false,
       enemyTelegraphRatio: 0,
@@ -271,16 +296,22 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
     const tier = getStageTier(s.stage);
     const hero = s.party[0];
     const stats = computeHeroStats(hero, s.equipped, false, s.skills.war_cry.level);
+    const wave = createEnemyWaveForStage(s.stage, 0);
+    const waveCfg = getStageWaveConfig(s.stage);
     playSfx(tier !== 'normal' ? 'boss_roar' : 'monster_cry', s.muted, s.biome);
     set({
       killsInStage: 0,
+      wavesInStage: waveCfg.wavesInStage,
       isFarmingFallback: false,
       bossTimer: 0,
       combatPhase: 'fighting',
       pendingEnemy: null,
+      pendingEnemies: null,
       defeatReason: null,
       defeatEnemyName: null,
-      enemy: createEnemyForStage(s.stage, 0),
+      enemies: wave,
+      enemy: getHudMainEnemy(wave) ?? wave[0],
+      heroDebuffs: [],
       enemyAttackCount: 0,
       enemyTelegraphing: false,
       enemyTelegraphRatio: 0,
@@ -305,6 +336,8 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
     const tier = getStageTier(targetStage);
     const hero = s.party[0];
     const stats = computeHeroStats(hero, s.equipped, false, s.skills.war_cry.level);
+    const wave = createEnemyWaveForStage(targetStage, 0);
+    const waveCfg = getStageWaveConfig(targetStage);
     playSfx(tier !== 'normal' ? 'boss_roar' : 'monster_cry', s.muted, biome.id);
     set({
       stage: targetStage,
@@ -312,13 +345,17 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
       zoneName: biome.name,
       weather: s.weatherOverride ?? getWeatherForStage(targetStage),
       killsInStage: 0,
+      wavesInStage: waveCfg.wavesInStage,
       isFarmingFallback: false,
       bossTimer: 0,
       combatPhase: 'fighting',
       pendingEnemy: null,
+      pendingEnemies: null,
       defeatReason: null,
       defeatEnemyName: null,
-      enemy: createEnemyForStage(targetStage, 0),
+      enemies: wave,
+      enemy: getHudMainEnemy(wave) ?? wave[0],
+      heroDebuffs: [],
       enemyAttackCount: 0,
       enemyTelegraphing: false,
       enemyTelegraphRatio: 0,
@@ -345,7 +382,8 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
     const stats = computeHeroStats(hero, s.equipped, false, s.skills.war_cry.level);
     const biomeChanged = nextBiome.id !== s.biome;
     const duration = biomeChanged ? 2.7 : 1.45;
-    const targetEnemy = createEnemyForStage(clamped, 0);
+    const targetWave = createEnemyWaveForStage(clamped, 0);
+    const targetEnemy = getHudMainEnemy(targetWave) ?? targetWave[0];
     set({
       stage: s.stage,
       maxStageReached: Math.max(s.maxStageReached, clamped),
@@ -354,10 +392,13 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
       weather: s.weather,
       pendingStage: clamped,
       pendingEnemy: targetEnemy,
+      pendingEnemies: targetWave,
       pendingBiomeId: nextBiome.id,
       pendingBiomeName: nextBiome.name,
       pendingWeather: nextWeather,
       killsInStage: 0,
+      wavesInStage: getStageWaveConfig(clamped).wavesInStage,
+      heroDebuffs: [],
       isFarmingFallback: false,
       bossTimer: 0,
       enemyAttackCount: 0,

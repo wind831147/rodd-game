@@ -108,7 +108,7 @@ export function HitBurstVfx({ event }: { event: CombatVfxEvent }) {
   });
 
   return (
-    <group ref={groupRef} position={[0, 1.1, -2.2]}>
+    <group ref={groupRef} position={[event.originX ?? 0, 1.1, event.originZ ?? -2.2]}>
       {shards.map((spec, idx) => (
         <mesh key={idx} ref={(el) => { shardRefs.current[idx] = el; }}>
           <octahedronGeometry args={[1, 0]} />
@@ -254,7 +254,7 @@ export function DashRingVfx({ event }: { event: CombatVfxEvent }) {
   });
 
   return (
-    <group ref={rootRef} position={[0, 0.05, zPos]}>
+    <group ref={rootRef} position={[event.originX ?? 0, 0.05, zPos]}>
       <mesh ref={outerRef} geometry={ringGeo} rotation={[-Math.PI / 2, 0, 0]}>
         <meshStandardMaterial ref={outerMatRef} color={ringColor} emissive={ringColor} emissiveIntensity={1.15} flatShading transparent opacity={0.34} depthWrite={false} side={THREE.DoubleSide} />
       </mesh>

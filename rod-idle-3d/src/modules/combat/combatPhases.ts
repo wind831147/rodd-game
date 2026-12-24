@@ -4,6 +4,7 @@ import type {
   CombatVfxEvent,
   FloatingDamage,
   GameState,
+  HeroDebuffRuntime,
   HeroState,
   HeroStats,
   PendingEnemyHit,
@@ -12,9 +13,11 @@ import type {
 } from '../../shared/types';
 import { nextId, pushLog } from '../../shared/format';
 import { computeMitigatedDamage } from '../health/healthMath';
-import { createEnemyForStage } from '../enemies/enemyData';
+import { createEnemyWaveForStage, getStageWaveConfig } from '../enemies/enemyData';
 import { SKILLS, SKILL_ORDER, isSkillUnlocked } from '../skills/skillsData';
 import { playSfx } from '../audio';
+import { DEBUFF_META, applyHeroDebuffs, formatDebuffLogMessage } from './combatDebuffs';
+import { applyPackDamage, getHudMainEnemy, isWaveCleared } from './combatPack';
 import { pruneVfxEvents, pushCappedVfxEvent, shouldTriggerClashSpark } from './combatVfxQueue';
 
 export type CombatStoreSet = (
@@ -29,20 +32,26 @@ export function stepRespawningPhase(
 ): void {
   const nextTimer = Math.max(0, s.phaseTimer - clampedRaw);
   const vfxEvents = pruneVfxEvents(s.vfxEvents, now);
-  const floatingDamages = s.floatingDamages.filter((d) => now - d.createdAt < (d.isKillCallout ? 1350 : 1000));
+  const floatingDamages = s.floatingDamages.filter(
+    (d) => now - d.createdAt < (d.isKillCallout ? 1350 : d.isDebuffCallout ? 1200 : 1000),
+  );
   const bossClearBanner =
     s.bossClearBanner && now - s.bossClearBanner.createdAt < s.bossClearBanner.durationMs
       ? s.bossClearBanner
       : null;
 
   if (nextTimer <= 0) {
-    const arrivedEnemy = s.pendingEnemy ?? createEnemyForStage(s.stage, s.killsInStage);
-    playSfx(arrivedEnemy.tier !== 'normal' ? 'boss_roar' : 'monster_cry', s.muted, arrivedEnemy.biome);
+    const arrivedEnemies = s.pendingEnemies ?? createEnemyWaveForStage(s.stage, s.killsInStage);
+    const mainEnemy = getHudMainEnemy(arrivedEnemies) ?? arrivedEnemies[0];
+    playSfx(mainEnemy.tier !== 'normal' ? 'boss_roar' : 'monster_cry', s.muted, mainEnemy.biome);
     set({
       combatPhase: 'fighting',
       phaseTimer: 0,
-      enemy: arrivedEnemy,
+      enemies: arrivedEnemies,
+      enemy: mainEnemy,
+      wavesInStage: getStageWaveConfig(s.stage).wavesInStage,
       pendingEnemy: null,
+      pendingEnemies: null,
       enemyTelegraphing: false,
       enemyTelegraphRatio: 0,
       heroWindupRatio: 0,
@@ -70,7 +79,9 @@ export function stepWalkingTransitionPhase(
   const nextTimer = Math.max(0, s.phaseTimer - clampedRaw);
   const progress = 1 - nextTimer / Math.max(0.01, s.phaseDuration);
   let vfxEvents = pruneVfxEvents(s.vfxEvents, now);
-  const floatingDamages = s.floatingDamages.filter((d) => now - d.createdAt < (d.isKillCallout ? 1350 : 1000));
+  const floatingDamages = s.floatingDamages.filter(
+    (d) => now - d.createdAt < (d.isKillCallout ? 1350 : d.isDebuffCallout ? 1200 : 1000),
+  );
   const bossClearBanner =
     s.bossClearBanner && now - s.bossClearBanner.createdAt < s.bossClearBanner.durationMs
       ? s.bossClearBanner
@@ -79,6 +90,7 @@ export function stepWalkingTransitionPhase(
   let portalFlashed = s.portalFlashed;
   let stage = s.stage;
   let enemy = s.enemy;
+  let enemies = s.enemies;
   let biome = s.biome;
   let zoneName = s.zoneName;
   let weather = s.weather;
@@ -93,29 +105,45 @@ export function stepWalkingTransitionPhase(
   if (!portalFlashed && progress >= flashThreshold) {
     portalFlashed = true;
     playSfx('portal_warp', s.muted, s.pendingBiomeId ?? biome);
-    vfxEvents = pushCappedVfxEvent(vfxEvents, { id: nextId(), type: 'portal_flash', createdAt: now }, now);
+    vfxEvents = pushCappedVfxEvent(
+      vfxEvents,
+      { id: nextId(), type: 'portal_flash', createdAt: now },
+      now,
+    );
     if (s.pendingStage !== null) stage = s.pendingStage;
-    if (s.pendingEnemy !== null) enemy = s.pendingEnemy;
+    if (s.pendingEnemies && s.pendingEnemies.length > 0) {
+      enemies = s.pendingEnemies;
+      enemy = getHudMainEnemy(enemies) ?? enemies[0];
+    } else if (s.pendingEnemy !== null) {
+      enemy = s.pendingEnemy;
+      enemies = [s.pendingEnemy];
+    }
     if (s.pendingBiomeId) biome = s.pendingBiomeId;
     if (s.pendingBiomeName) zoneName = s.pendingBiomeName;
     if (s.pendingWeather) weather = s.weatherOverride ?? s.pendingWeather;
   }
 
   if (nextTimer <= 0) {
-    const arrivedEnemy = s.pendingEnemy ?? enemy;
+    const arrivedStage = s.pendingStage ?? stage;
+    const arrivedEnemies = s.pendingEnemies ?? enemies;
+    const arrivedEnemy = getHudMainEnemy(arrivedEnemies) ?? s.pendingEnemy ?? enemy;
     const arrivedBiome = s.pendingBiomeId ?? biome;
     playSfx(arrivedEnemy.tier !== 'normal' ? 'boss_roar' : 'monster_cry', s.muted, arrivedBiome);
     set({
       combatPhase: 'fighting',
       phaseTimer: 0,
       portalFlashed: false,
-      stage: s.pendingStage ?? stage,
+      stage: arrivedStage,
+      wavesInStage: getStageWaveConfig(arrivedStage).wavesInStage,
+      enemies: arrivedEnemies,
       enemy: arrivedEnemy,
       biome: arrivedBiome,
       zoneName: s.pendingBiomeName ?? zoneName,
       weather: s.weatherOverride ?? s.pendingWeather ?? weather,
+      heroDebuffs: [],
       pendingStage: null,
       pendingEnemy: null,
+      pendingEnemies: null,
       pendingBiomeId: null,
       pendingBiomeName: null,
       pendingWeather: null,
@@ -133,6 +161,7 @@ export function stepWalkingTransitionPhase(
       phaseTimer: nextTimer,
       portalFlashed,
       stage,
+      enemies,
       enemy,
       biome,
       zoneName,
@@ -147,7 +176,7 @@ export function stepWalkingTransitionPhase(
 
 export function resolvePendingSkillHits(
   s: GameState,
-  enemy: ActiveEnemy,
+  enemies: ActiveEnemy[],
   stats: HeroStats,
   clampedRaw: number,
   now: number,
@@ -156,6 +185,7 @@ export function resolvePendingSkillHits(
   floatingDamages: FloatingDamage[],
   logs: BattleLogEntry[],
 ): {
+  enemies: ActiveEnemy[];
   remainingHits: PendingSkillHit[];
   lastEnemyHitAt: number;
   lastEnemyHitComboDir: 1 | -1;
@@ -165,8 +195,9 @@ export function resolvePendingSkillHits(
   floatingDamages: FloatingDamage[];
   logs: BattleLogEntry[];
 } {
-  if (s.pendingSkillHits.length === 0 || enemy.hp <= 0) {
+  if (s.pendingSkillHits.length === 0 || isWaveCleared(enemies)) {
     return {
+      enemies,
       remainingHits: [],
       lastEnemyHitAt: s.lastEnemyHitAt,
       lastEnemyHitComboDir: s.lastEnemyHitComboDir,
@@ -178,6 +209,7 @@ export function resolvePendingSkillHits(
     };
   }
 
+  let curEnemies = enemies;
   let nextVfx = vfxEvents;
   let nextFloats = floatingDamages;
   let nextLogs = logs;
@@ -193,44 +225,72 @@ export function resolvePendingSkillHits(
       remainingHits.push({ ...hit, delayRemaining: nextDelay });
       continue;
     }
-    if (enemy.hp <= 0) continue;
+    if (isWaveCleared(curEnemies)) continue;
 
     const def = SKILLS[hit.skillId];
     const rt = s.skills[hit.skillId];
     const mult = def.baseMultiplier + (rt.level - 1) * def.perLevelMultiplier;
-    const isCrit = Math.random() < Math.min(0.95, stats.critRate + 0.15);
-    const dmg = Math.max(1, Math.round(stats.atk * mult * (isCrit ? stats.critDmg : 1)));
-    enemy.hp = Math.max(0, enemy.hp - dmg);
-    lastEnemyHitAt = now;
+    const isHeavy = hit.skillId === 'heavy_cleave';
+    const comboDir: 1 | -1 = isHeavy ? 1 : hit.hitIndex % 2 === 1 ? -1 : 1;
 
-    if (hit.skillId === 'heavy_cleave') {
-      const comboDir: 1 | -1 = 1;
-      lastEnemyHitComboDir = comboDir;
+    const packRes = applyPackDamage({
+      enemies: curEnemies,
+      mode: isHeavy ? 'cleave_splash' : 'whirlwind_aoe',
+      baseDamage: stats.atk * mult,
+      critRate: Math.min(0.95, stats.critRate + 0.15),
+      critDmg: stats.critDmg,
+      isSkill: true,
+      comboDir,
+      now,
+      vfxEvents: nextVfx,
+      floatingDamages: nextFloats,
+    });
+
+    curEnemies = packRes.enemies;
+    nextVfx = packRes.vfxEvents;
+    nextFloats = packRes.floatingDamages;
+    lastEnemyHitAt = now;
+    lastEnemyHitComboDir = comboDir;
+
+    if (isHeavy) {
       if (now - nextShakeAt >= 600) nextShakeAt = now;
       hitStopRemaining = Math.max(hitStopRemaining, 0.06);
       playSfx('skill_cleave', s.muted, s.biome);
-      nextVfx = pushCappedVfxEvent(nextVfx, { id: nextId(), type: 'heavy_cleave', isCrit, comboDir, createdAt: now }, now);
-      nextVfx = pushCappedVfxEvent(nextVfx, { id: nextId(), type: 'enemy_hit', isCrit, comboDir, createdAt: now }, now);
+      nextVfx = pushCappedVfxEvent(
+        nextVfx,
+        { id: nextId(), type: 'heavy_cleave', isCrit: true, comboDir, createdAt: now },
+        now,
+      );
       if (shouldTriggerClashSpark(now, s.lastEnemyAttackAt)) {
-        nextVfx = pushCappedVfxEvent(nextVfx, { id: nextId(), type: 'clash_spark', createdAt: now }, now);
+        nextVfx = pushCappedVfxEvent(
+          nextVfx,
+          { id: nextId(), type: 'clash_spark', createdAt: now },
+          now,
+        );
       }
-      nextFloats = [...nextFloats, { id: nextId(), amount: dmg, isCrit, isSkill: true, createdAt: now }];
-      nextLogs = pushLog(nextLogs, 'skill', `【${def.name}】對 ${enemy.name} 造成 ${dmg.toLocaleString()} 點${isCrit ? '暴擊' : ''}傷害！`);
+      nextLogs = pushLog(
+        nextLogs,
+        'skill',
+        packRes.hitCount > 1
+          ? `【${def.name}】重劈命中並濺射 ${packRes.hitCount} 名敵人，合計造成 ${packRes.totalDmg.toLocaleString()} 點傷害！`
+          : `【${def.name}】造成 ${packRes.totalDmg.toLocaleString()} 點傷害！`,
+      );
       continue;
     }
 
-    const comboDir: 1 | -1 = hit.hitIndex % 2 === 1 ? -1 : 1;
-    lastEnemyHitComboDir = comboDir;
-    playSfx(isCrit ? 'crit' : 'slash', s.muted, s.biome);
-    nextVfx = pushCappedVfxEvent(nextVfx, { id: nextId(), type: 'enemy_hit', isCrit, comboDir, createdAt: now }, now);
-    nextFloats = [...nextFloats, { id: nextId(), amount: dmg, isCrit, isSkill: true, createdAt: now }];
-    if (hit.hitIndex === 2 || enemy.hp <= 0) {
-      nextLogs = pushLog(nextLogs, 'skill', `【${def.name}】第 ${hit.hitIndex + 1} 段斬擊命中 ${enemy.name}，造成 ${dmg.toLocaleString()} 點傷害！`);
+    playSfx('slash', s.muted, s.biome);
+    if (hit.hitIndex === 2 || isWaveCleared(curEnemies)) {
+      nextLogs = pushLog(
+        nextLogs,
+        'skill',
+        `【${def.name}】第 ${hit.hitIndex + 1} 段橫掃 ${packRes.hitCount} 名敵人，合計造成 ${packRes.totalDmg.toLocaleString()} 點傷害！`,
+      );
     }
   }
 
   return {
-    remainingHits: enemy.hp <= 0 ? [] : remainingHits,
+    enemies: curEnemies,
+    remainingHits: isWaveCleared(curEnemies) ? [] : remainingHits,
     lastEnemyHitAt,
     lastEnemyHitComboDir,
     lastShakeAt: nextShakeAt,
@@ -244,6 +304,7 @@ export function resolvePendingSkillHits(
 export function resolvePendingEnemyHits(
   s: GameState,
   heroHp: number,
+  heroDebuffs: HeroDebuffRuntime[],
   stats: HeroStats,
   clampedRaw: number,
   now: number,
@@ -254,6 +315,7 @@ export function resolvePendingEnemyHits(
 ): {
   remainingHits: PendingEnemyHit[];
   heroHp: number;
+  heroDebuffs: HeroDebuffRuntime[];
   lastHeroHitAt: number;
   lastShakeAt: number;
   floatingDamages: FloatingDamage[];
@@ -261,10 +323,20 @@ export function resolvePendingEnemyHits(
   fatalEnemyName: string | null;
 } {
   if (s.pendingEnemyHits.length === 0) {
-    return { remainingHits: [], heroHp, lastHeroHitAt, lastShakeAt, floatingDamages, logs, fatalEnemyName: null };
+    return {
+      remainingHits: [],
+      heroHp,
+      heroDebuffs,
+      lastHeroHitAt,
+      lastShakeAt,
+      floatingDamages,
+      logs,
+      fatalEnemyName: null,
+    };
   }
 
   let nextHp = heroHp;
+  let nextDebuffs = heroDebuffs;
   let nextHeroHitAt = lastHeroHitAt;
   let nextShakeAt = lastShakeAt;
   let nextFloats = floatingDamages;
@@ -287,15 +359,58 @@ export function resolvePendingEnemyHits(
     playSfx('slash', s.muted, s.biome);
     nextFloats = [
       ...nextFloats,
-      { id: nextId(), amount: mitigated, isCrit: true, isSkill: true, isHeroDamage: true, label: hit.skillName, createdAt: now },
+      {
+        id: nextId(),
+        amount: mitigated,
+        isCrit: true,
+        isSkill: true,
+        isHeroDamage: true,
+        label: hit.skillName,
+        createdAt: now,
+      },
     ];
-    nextLogs = pushLog(nextLogs, 'combat', `⚡ ${hit.enemyName} 施放【${hit.skillName}】對羅德造成 ${mitigated.toLocaleString()} 點重創！`);
+    nextLogs = pushLog(
+      nextLogs,
+      'combat',
+      `⚡ ${hit.enemyName} 施放【${hit.skillName}】對羅德造成 ${mitigated.toLocaleString()} 點重創！`,
+    );
+
+    if (nextHp > 0 && hit.debuffs && hit.debuffs.length > 0) {
+      const debRes = applyHeroDebuffs(nextDebuffs, hit.debuffs, hit.enemyName);
+      nextDebuffs = debRes.next;
+      if (debRes.applied.length > 0) {
+        const labels = debRes.applied.map((d) => `${DEBUFF_META[d.id].icon} ${DEBUFF_META[d.id].name}！`);
+        nextFloats = [
+          ...nextFloats,
+          {
+            id: nextId(),
+            amount: 0,
+            isCrit: false,
+            isSkill: false,
+            isDebuffCallout: true,
+            label: labels.join(' '),
+            createdAt: now,
+          },
+        ];
+        nextLogs = pushLog(
+          nextLogs,
+          'combat',
+          formatDebuffLogMessage(
+            hit.enemyName,
+            debRes.applied.map((d) => d.id),
+            debRes.applied.map((d) => d.duration),
+          ),
+        );
+      }
+    }
+
     if (nextHp <= 0 && !fatalEnemyName) fatalEnemyName = hit.enemyName;
   }
 
   return {
     remainingHits: nextHp <= 0 ? [] : remainingHits,
     heroHp: nextHp,
+    heroDebuffs: nextDebuffs,
     lastHeroHitAt: nextHeroHitAt,
     lastShakeAt: nextShakeAt,
     floatingDamages: nextFloats,
@@ -324,6 +439,7 @@ export function applyHeroDefeat(
     defeatReason: 'hero_died',
     defeatEnemyName: killerName,
     bossTimer: 0,
+    heroDebuffs: [],
     enemyTelegraphing: false,
     enemyTelegraphRatio: 0,
     heroWindupRatio: 0,

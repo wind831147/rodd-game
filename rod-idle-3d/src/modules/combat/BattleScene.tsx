@@ -6,6 +6,7 @@ import { useGameStore } from '../../store/gameStore';
 import { FloatingIsland, WeatherSystem, getSkyConfig } from '../world';
 import { HeroModel } from '../hero';
 import { EnemyModel } from '../enemies';
+import { getPrimaryTarget } from './combatPack';
 import { CombatVfx } from './ImpactVfx3D';
 
 function SimulationDriver() {
@@ -94,14 +95,11 @@ function SimulationDriver() {
 export function BattleScene() {
   const biome = useGameStore((s) => s.biome);
   const weather = useGameStore((s) => s.weather);
-  const enemy = useGameStore((s) => s.enemy);
+  const enemies = useGameStore((s) => s.enemies);
+  const heroDebuffs = useGameStore((s) => s.heroDebuffs);
   const combatPhase = useGameStore((s) => s.combatPhase);
   const phaseTimer = useGameStore((s) => s.phaseTimer);
   const phaseDuration = useGameStore((s) => s.phaseDuration);
-  const enemyTelegraphing = useGameStore((s) => s.enemyTelegraphing);
-  const enemyTelegraphRatio = useGameStore((s) => s.enemyTelegraphRatio);
-  const enemyNextIsSkill = useGameStore((s) => s.enemyNextIsSkill);
-  const lastEnemyHitComboDir = useGameStore((s) => s.lastEnemyHitComboDir);
   const heroWindupRatio = useGameStore((s) => s.heroWindupRatio);
   const heroComboStep = useGameStore((s) => s.heroComboStep);
   const weaponRarity = useGameStore((s) => s.equipped.weapon?.rarity ?? 'common');
@@ -109,12 +107,12 @@ export function BattleScene() {
   const lastSkillAt = useGameStore((s) => s.lastSkillAt);
   const lastSkillId = useGameStore((s) => s.lastSkillId);
   const lastHeroHitAt = useGameStore((s) => s.lastHeroHitAt);
-  const lastEnemyHitAt = useGameStore((s) => s.lastEnemyHitAt);
-  const lastEnemyAttackAt = useGameStore((s) => s.lastEnemyAttackAt);
-  const lastEnemySkillAt = useGameStore((s) => s.lastEnemySkillAt);
   const warCryActive = useGameStore((s) => s.warCryRemaining > 0);
   const vfxEvents = useGameStore((s) => s.vfxEvents);
   const floatingDamages = useGameStore((s) => s.floatingDamages);
+
+  const primaryTargetId = getPrimaryTarget(enemies)?.instanceId ?? null;
+  const isMultiPack = enemies.length > 1;
 
   const phaseProgress =
     combatPhase === 'walking' || combatPhase === 'biome_transition'
@@ -172,25 +170,33 @@ export function BattleScene() {
         lastSkillId={lastSkillId}
         lastHeroHitAt={lastHeroHitAt}
         warCryActive={warCryActive}
+        heroDebuffs={heroDebuffs}
         combatPhase={combatPhase}
         phaseProgress={phaseProgress}
         heroWindupRatio={heroWindupRatio}
         heroComboStep={heroComboStep}
       />
 
-      <EnemyModel
-        enemyId={enemy.id}
-        tier={enemy.tier}
-        lastHitAt={lastEnemyHitAt}
-        lastAttackAt={lastEnemyAttackAt}
-        lastSkillAt={lastEnemySkillAt}
-        combatPhase={combatPhase}
-        phaseProgress={phaseProgress}
-        isTelegraphing={enemyTelegraphing}
-        enemyNextIsSkill={enemyNextIsSkill}
-        telegraphRatio={enemyTelegraphRatio}
-        lastHitComboDir={lastEnemyHitComboDir}
-      />
+      {enemies.map((e) => (
+        <EnemyModel
+          key={e.instanceId}
+          enemyId={e.id}
+          tier={e.tier}
+          originX={e.originX}
+          originZ={e.originZ}
+          isDead={e.hp <= 0}
+          isPrimaryTarget={isMultiPack && e.instanceId === primaryTargetId}
+          lastHitAt={e.lastHitAt}
+          lastAttackAt={e.lastAttackAt}
+          lastSkillAt={e.lastSkillAt}
+          combatPhase={combatPhase}
+          phaseProgress={phaseProgress}
+          isTelegraphing={e.telegraphing}
+          enemyNextIsSkill={e.nextIsSkill}
+          telegraphRatio={e.telegraphRatio}
+          lastHitComboDir={e.lastHitComboDir}
+        />
+      ))}
 
       <CombatVfx vfxEvents={vfxEvents} floatingDamages={floatingDamages} />
 

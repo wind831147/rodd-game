@@ -1,16 +1,32 @@
-import type { CombatPhase, CombatVfxEvent, FloatingDamage, GameState, HeroState, SkillId, SkillRuntime } from '../../shared/types';
+import type {
+  CombatPhase,
+  CombatVfxEvent,
+  GameState,
+  HeroState,
+  SkillId,
+  SkillRuntime,
+} from '../../shared/types';
 import { getCombatNow } from '../../shared/devInspectClock';
 import { nextId, pushLog } from '../../shared/format';
-import { computeHeroRegen, computeMitigatedDamage } from '../health/healthMath';
+import { computeHeroRegen } from '../health/healthMath';
 import { computeHeroStats, getExpToNextLevel } from '../hero/heroData';
-import { ENEMY_SKILLS, createEnemyForStage } from '../enemies/enemyData';
+import {
+  createEnemyWaveForStage,
+  getStageWaveConfig,
+} from '../enemies/enemyData';
 import { getBiomeForStage, getStageTier, getWeatherForStage } from '../world/worldData';
-import { RARITY_META, rollEquipmentDrop } from '../equipment/equipmentData';
 import { isSkillUnlocked } from '../skills/skillsData';
 import { playSfx } from '../audio';
+import { isHeroSilenced, tickHeroDebuffs } from './combatDebuffs';
+import { resolveEnemyPackTurn } from './combatEnemyTurn';
 import {
-  getEnemyCastOriginY,
-  getEnemyRangedImpactDelay,
+  applyPackDamage,
+  getHudMainEnemy,
+  getPrimaryTarget,
+  isWaveCleared,
+  settleNewlyKilledEnemies,
+} from './combatPack';
+import {
   pruneVfxEvents,
   pushCappedVfxEvent,
   shouldTriggerClashSpark,
@@ -63,8 +79,9 @@ export function stepCombatSimulation(
 
   const dt = clampedRaw * s.speed;
   const hero = s.party[0];
-  const stats = computeHeroStats(hero, s.equipped, s.warCryRemaining > 0, s.skills.war_cry.level);
+  let heroDebuffs = tickHeroDebuffs(s.heroDebuffs, dt);
   const warCryRemaining = Math.max(0, s.warCryRemaining - dt);
+  const stats = computeHeroStats(hero, s.equipped, warCryRemaining > 0, s.skills.war_cry.level, heroDebuffs);
   const skills: Record<SkillId, SkillRuntime> = {
     heavy_cleave: { ...s.skills.heavy_cleave, cooldownRemaining: Math.max(0, s.skills.heavy_cleave.cooldownRemaining - dt) },
     whirlwind: { ...s.skills.whirlwind, cooldownRemaining: Math.max(0, s.skills.whirlwind.cooldownRemaining - dt) },
@@ -74,7 +91,7 @@ export function stepCombatSimulation(
   let heroHp = computeHeroRegen(hero.hp, stats.maxHp, stats.regen, dt);
   let vfxEvents = pruneVfxEvents(s.vfxEvents, now);
   let floatingDamages = s.floatingDamages.filter(
-    (d) => now - d.createdAt < (d.isKillCallout ? 1350 : d.isSkillCallout ? 1150 : 1000),
+    (d) => now - d.createdAt < (d.isKillCallout ? 1350 : d.isDebuffCallout ? 1200 : d.isSkillCallout ? 1150 : 1000),
   );
   let bossClearBanner =
     s.bossClearBanner && now - s.bossClearBanner.createdAt < s.bossClearBanner.durationMs
@@ -84,18 +101,15 @@ export function stepCombatSimulation(
   const pushVfx = (ev: Omit<CombatVfxEvent, 'id' | 'createdAt'>): void => {
     vfxEvents = pushCappedVfxEvent(vfxEvents, { ...ev, id: nextId(), createdAt: now }, now);
   };
-  const pushFloat = (d: Omit<FloatingDamage, 'id' | 'createdAt'>): void => {
-    floatingDamages = [...floatingDamages, { ...d, id: nextId(), createdAt: now }];
-  };
 
   const heroActionLockRemaining = Math.max(0, s.heroActionLockRemaining - clampedRaw);
   const heroLocked = heroActionLockRemaining > 0;
   let heroAttackAcc = heroLocked ? s.heroAttackAcc : s.heroAttackAcc + dt;
-  let enemyAttackAcc = s.enemyAttackAcc + dt;
-  const heroInterval = 1 / Math.max(0.5, stats.aspd);
+  const heroInterval = 1 / Math.max(0.45, stats.aspd);
 
-  const enemy = { ...s.enemy };
+  let enemies = (s.enemies.length > 0 ? s.enemies : [s.enemy]).map((e) => ({ ...e }));
   let logs = s.logs;
+  let inventory = s.inventory;
   let lastAttackAt = s.lastAttackAt;
   let lastEnemyHitAt = s.lastEnemyHitAt;
   let lastEnemyHitComboDir = s.lastEnemyHitComboDir;
@@ -104,12 +118,14 @@ export function stepCombatSimulation(
   let lastEnemySkillAt = s.lastEnemySkillAt;
   let lastHeroHitAt = s.lastHeroHitAt;
   let lastShakeAt = s.lastShakeAt;
-  let enemyAttackCount = s.enemyAttackCount;
   let activeEnemySkillName = now - s.activeEnemySkillAt < 1400 ? s.activeEnemySkillName : null;
   let activeEnemySkillAt = s.activeEnemySkillAt;
 
-  // 1. Resolve visual-synced pending hero skill hits (Heavy Cleave 0.24s slam, Whirlwind follow-ups)
-  const pendingSkillRes = resolvePendingSkillHits(s, enemy, stats, clampedRaw, now, lastShakeAt, vfxEvents, floatingDamages, logs);
+  // 1. Resolve visual-synced pending hero skill hits (Heavy Cleave splash, Whirlwind AoE follow-ups)
+  const pendingSkillRes = resolvePendingSkillHits(
+    s, enemies, stats, clampedRaw, now, lastShakeAt, vfxEvents, floatingDamages, logs,
+  );
+  enemies = pendingSkillRes.enemies;
   const pendingSkillHits = pendingSkillRes.remainingHits;
   lastEnemyHitAt = pendingSkillRes.lastEnemyHitAt;
   lastEnemyHitComboDir = pendingSkillRes.lastEnemyHitComboDir;
@@ -119,39 +135,50 @@ export function stepCombatSimulation(
   floatingDamages = pendingSkillRes.floatingDamages;
   logs = pendingSkillRes.logs;
 
-  let enemyDied = enemy.hp <= 0;
-
-  // 2. Resolve visual-synced pending enemy ranged projectiles/beams arriving at Hero
+  // 2. Resolve visual-synced pending enemy ranged projectiles/beams & debuffs arriving at Hero
   let pendingEnemyHits = s.pendingEnemyHits;
-  if (!enemyDied && pendingEnemyHits.length > 0) {
-    const res = resolvePendingEnemyHits(s, heroHp, stats, clampedRaw, now, lastHeroHitAt, lastShakeAt, floatingDamages, logs);
+  if (!isWaveCleared(enemies) && pendingEnemyHits.length > 0) {
+    const res = resolvePendingEnemyHits(
+      s, heroHp, heroDebuffs, stats, clampedRaw, now, lastHeroHitAt, lastShakeAt, floatingDamages, logs,
+    );
     pendingEnemyHits = res.remainingHits;
     heroHp = res.heroHp;
+    heroDebuffs = res.heroDebuffs;
     lastHeroHitAt = res.lastHeroHitAt;
     lastShakeAt = res.lastShakeAt;
     floatingDamages = res.floatingDamages;
     logs = res.logs;
     if (heroHp <= 0) {
-      applyHeroDefeat(s, set, hero, res.fatalEnemyName ?? enemy.name, now, lastHeroHitAt, lastEnemyAttackAt, lastEnemySkillAt, vfxEvents, floatingDamages, logs);
+      applyHeroDefeat(
+        s, set, hero, res.fatalEnemyName ?? s.enemy.name, now,
+        lastHeroHitAt, lastEnemyAttackAt, lastEnemySkillAt, vfxEvents, floatingDamages, logs,
+      );
       return;
     }
   }
 
-  // 3. Auto-cast ready hero skill from equipped 3-slot bar (paused during action lock)
-  if (!enemyDied && !heroLocked && s.autoCastSkills) {
+  // 3. Auto-cast ready hero skill from equipped 3-slot bar (blocked while Silenced or action-locked)
+  if (!isWaveCleared(enemies) && !heroLocked && s.autoCastSkills && !isHeroSilenced(heroDebuffs)) {
     const preferredOrder: SkillId[] = ['war_cry', 'heavy_cleave', 'whirlwind'];
     for (const sid of preferredOrder) {
-      if (s.equippedSkillSlots.includes(sid) && isSkillUnlocked(sid, hero.level) && skills[sid].cooldownRemaining <= 0) {
+      if (
+        s.equippedSkillSlots.includes(sid) &&
+        isSkillUnlocked(sid, hero.level) &&
+        skills[sid].cooldownRemaining <= 0
+      ) {
+        const hudEnemy = getHudMainEnemy(enemies) ?? enemies[0];
         set({
           skills,
           warCryRemaining,
+          heroDebuffs,
           heroActionLockRemaining,
           heroWindupRatio: 0,
           pendingSkillHits,
           pendingEnemyHits,
           bossTimer: 0,
           party: [{ ...hero, hp: heroHp }],
-          enemy,
+          enemies,
+          enemy: hudEnemy,
           lastEnemyHitAt,
           lastEnemyHitComboDir,
           lastHeroHitAt,
@@ -166,114 +193,81 @@ export function stepCombatSimulation(
     }
   }
 
-  // 4. Hero melee normal attack (strictly ZERO camera shake on normal attacks & crits!)
-  if (!enemyDied && !heroLocked && heroAttackAcc >= heroInterval) {
+  // 4. Hero melee normal attack (single-target on primary enemy, ZERO camera shake on normal/crit!)
+  if (!isWaveCleared(enemies) && !heroLocked && heroAttackAcc >= heroInterval) {
     heroAttackAcc -= heroInterval;
-    const isCrit = Math.random() < stats.critRate;
-    const rawDmg = stats.atk * (0.92 + Math.random() * 0.16);
-    const dmg = Math.max(1, Math.round(isCrit ? rawDmg * stats.critDmg : rawDmg));
-    enemy.hp = Math.max(0, enemy.hp - dmg);
-
     heroComboStep = lastAttackAt === 0 ? 0 : heroComboStep === 0 ? 1 : 0;
     const comboDir: 1 | -1 = heroComboStep === 0 ? 1 : -1;
+    const primary = getPrimaryTarget(enemies);
+    const rawDmg = stats.atk * (0.92 + Math.random() * 0.16);
+    const packRes = applyPackDamage({
+      enemies,
+      mode: 'single',
+      baseDamage: rawDmg,
+      critRate: stats.critRate,
+      critDmg: stats.critDmg,
+      isSkill: false,
+      comboDir,
+      now,
+      vfxEvents,
+      floatingDamages,
+    });
+    enemies = packRes.enemies;
+    vfxEvents = packRes.vfxEvents;
+    floatingDamages = packRes.floatingDamages;
     lastAttackAt = now;
     lastEnemyHitAt = now;
     lastEnemyHitComboDir = comboDir;
 
-    playSfx(isCrit ? 'crit' : 'slash', s.muted, s.biome);
-    pushVfx({ type: 'slash', isCrit, comboDir });
-    pushVfx({ type: 'enemy_hit', isCrit, comboDir });
+    const wasCrit = packRes.primaryDmg > rawDmg * 1.15;
+    playSfx(wasCrit ? 'crit' : 'slash', s.muted, s.biome);
+    pushVfx({ type: 'slash', isCrit: wasCrit, comboDir });
     if (shouldTriggerClashSpark(now, lastEnemyAttackAt)) pushVfx({ type: 'clash_spark' });
-    pushFloat({ amount: dmg, isCrit, isSkill: false });
-    logs = pushLog(logs, 'combat', `羅德揮砍 ${enemy.name} 造成 ${dmg.toLocaleString()} 點${isCrit ? '暴擊' : ''}傷害`);
-
-    if (enemy.hp <= 0) enemyDied = true;
-  }
-
-  // 5. Enemy melee strike OR enemy active skill (ranged skills use visual-sync travel delay)
-  const skillCadence = enemy.tier === 'normal' ? 3 : 2;
-  if (!enemyDied && enemyAttackAcc >= enemy.attackInterval) {
-    enemyAttackAcc -= enemy.attackInterval;
-    enemyAttackCount += 1;
-    const useEnemySkill = enemyAttackCount % skillCadence === 0;
-    const skillDef = ENEMY_SKILLS[enemy.id];
-    const rawEnemyAtk = useEnemySkill ? enemy.atk * skillDef.multiplier : enemy.atk;
-    const rangedDelay = useEnemySkill ? getEnemyRangedImpactDelay(enemy.id) : 0;
-    lastEnemyAttackAt = now;
-
-    if (useEnemySkill && rangedDelay > 0) {
-      lastEnemySkillAt = now;
-      activeEnemySkillName = `${enemy.name}・${skillDef.name}`;
-      activeEnemySkillAt = now;
-      playSfx('enemy_skill', s.muted, s.biome);
-      pushVfx({ type: skillDef.vfxType, originY: getEnemyCastOriginY(enemy.id), color: skillDef.color });
-      pendingEnemyHits = [
-        ...pendingEnemyHits,
-        { delayRemaining: rangedDelay, rawDamage: rawEnemyAtk, skillName: skillDef.name, enemyName: enemy.name },
-      ];
-    } else {
-      const mitigated = computeMitigatedDamage(rawEnemyAtk, stats.def);
-      heroHp = Math.max(0, heroHp - mitigated);
-      lastHeroHitAt = now;
-
-      if (useEnemySkill) {
-        lastEnemySkillAt = now;
-        if (now - lastShakeAt >= 600) lastShakeAt = now;
-        activeEnemySkillName = `${enemy.name}・${skillDef.name}`;
-        activeEnemySkillAt = now;
-        playSfx('enemy_skill', s.muted, s.biome);
-        pushVfx({ type: skillDef.vfxType, originY: getEnemyCastOriginY(enemy.id), color: skillDef.color });
-        pushVfx({ type: 'dash_ring', originZ: -2.2, color: skillDef.color });
-        pushFloat({ amount: mitigated, isCrit: true, isSkill: true, isHeroDamage: true, label: skillDef.name });
-        logs = pushLog(logs, 'combat', `⚡ ${enemy.name} 施放【${skillDef.name}】對羅德造成 ${mitigated.toLocaleString()} 點重創！`);
-      } else {
-        playSfx('slash', s.muted, s.biome);
-        pushVfx({ type: 'enemy_strike' });
-        pushFloat({ amount: mitigated, isCrit: false, isSkill: false, isHeroDamage: true });
-      }
-
-      if (shouldTriggerClashSpark(now, Math.max(lastAttackAt, lastEnemyHitAt))) pushVfx({ type: 'clash_spark' });
-
-      if (heroHp <= 0) {
-        applyHeroDefeat(s, set, hero, enemy.name, now, lastHeroHitAt, lastEnemyAttackAt, lastEnemySkillAt, vfxEvents, floatingDamages, logs);
-        return;
-      }
+    if (primary) {
+      logs = pushLog(
+        logs,
+        'combat',
+        `羅德揮砍 ${primary.name} 造成 ${packRes.primaryDmg.toLocaleString()} 點${wasCrit ? '暴擊' : ''}傷害`,
+      );
     }
   }
 
-  // 6. Handle enemy defeat & stage/biome transition
-  if (enemyDied) {
-    playSfx('enemy_death', s.muted, s.biome);
-    pushVfx({ type: 'enemy_death' });
+  // 5. Independent attack & Boss Debuff loop for every alive enemy in the current pack
+  const enemyTurn = resolveEnemyPackTurn({
+    s, hero, enemies, dt, now, warCryRemaining, heroHp, heroDebuffs, pendingEnemyHits,
+    lastAttackAt, lastEnemyHitAt, lastHeroHitAt, lastEnemyAttackAt, lastEnemySkillAt,
+    lastShakeAt, activeEnemySkillName, activeEnemySkillAt, vfxEvents, floatingDamages, logs,
+  });
+  ({
+    heroHp, heroDebuffs, pendingEnemyHits, lastHeroHitAt, lastEnemyAttackAt,
+    lastEnemySkillAt, lastShakeAt, activeEnemySkillName, activeEnemySkillAt,
+    vfxEvents, floatingDamages, logs,
+  } = enemyTurn);
+  if (enemyTurn.fatalEnemyName) {
+    applyHeroDefeat(
+      s, set, hero, enemyTurn.fatalEnemyName, now,
+      lastHeroHitAt, lastEnemyAttackAt, lastEnemySkillAt, vfxEvents, floatingDamages, logs,
+    );
+    return;
+  }
 
-    const goldGain = enemy.goldReward;
-    const expGain = enemy.expReward;
-    const matGain = enemy.tier === 'mega_boss' ? 12 : enemy.tier === 'major_boss' ? 4 : Math.random() < 0.35 ? 1 : 0;
+  // 6. Settle any newly killed enemies (individually, immediately on death!)
+  const settle = settleNewlyKilledEnemies({
+    enemies, stage: s.stage, biome: s.biome, muted: s.muted, now,
+    inventory, vfxEvents, floatingDamages, logs, bossClearBanner,
+  });
+  ({ enemies, inventory, vfxEvents, floatingDamages, logs, bossClearBanner } = settle);
 
-    if (enemy.tier === 'normal') {
-      pushFloat({ amount: goldGain, isCrit: false, isSkill: false, isKillCallout: true, label: '⚔️ 擊倒！' });
-    } else {
-      bossClearBanner = {
-        id: nextId(),
-        stage: s.stage,
-        bossName: enemy.name,
-        tier: enemy.tier,
-        goldGain,
-        expGain,
-        createdAt: now,
-        durationMs: enemy.tier === 'mega_boss' ? 2600 : 2100,
-      };
-    }
-
-    let nextLevel = hero.level;
-    let nextExp = hero.exp + expGain;
-    let leveledUp = false;
+  let nextLevel = hero.level;
+  let nextExp = hero.exp + settle.expGain;
+  let leveledUp = false;
+  let equippedSkillSlots = s.equippedSkillSlots;
+  if (settle.expGain > 0) {
     while (nextExp >= getExpToNextLevel(nextLevel)) {
       nextExp -= getExpToNextLevel(nextLevel);
       nextLevel += 1;
       leveledUp = true;
     }
-    let equippedSkillSlots = s.equippedSkillSlots;
     if (leveledUp) {
       playSfx('level_up', s.muted, s.biome);
       logs = pushLog(logs, 'exp', `升級！羅德達到 Lv.${nextLevel}！（技能點 +${nextLevel - hero.level}）`);
@@ -281,27 +275,23 @@ export function stepCombatSimulation(
       equippedSkillSlots = unlockedRes.equippedSkillSlots;
       logs = unlockedRes.logs;
     }
+  }
 
-    const dropped = rollEquipmentDrop(s.stage, enemy.tier);
-    let inventory = s.inventory;
-    if (dropped) {
-      inventory = [dropped, ...inventory].slice(0, 40);
-      logs = pushLog(logs, 'loot', `獲得【${RARITY_META[dropped.rarity].label}】${dropped.name}（戰力 ${dropped.powerScore}）`);
-    }
-    logs = pushLog(
-      logs,
-      'loot',
-      `擊敗 ${enemy.name}！+${goldGain.toLocaleString()} 金幣、+${expGain.toLocaleString()} 經驗${matGain > 0 ? `、+${matGain} 素材` : ''}`,
-    );
+  const nextGold = s.gold + settle.goldGain;
+  const nextMaterials = s.materials + settle.matGain;
 
+  // 7. Handle full wave clear -> next wave respawn OR stage/biome transition
+  if (isWaveCleared(enemies)) {
+    const waveCfg = getStageWaveConfig(s.stage);
+    const stageTier = getStageTier(s.stage);
     let nextStage = s.stage;
     let nextKills = s.killsInStage + 1;
     let clearedFinalBoss = s.clearedFinalBoss;
     let showVictoryModal: boolean = s.showVictoryModal;
 
     if (s.isFarmingFallback) {
-      nextKills = nextKills % 5;
-    } else if (enemy.tier !== 'normal') {
+      nextKills = nextKills % waveCfg.wavesInStage;
+    } else if (stageTier !== 'normal') {
       if (s.stage === 150 && !clearedFinalBoss) {
         clearedFinalBoss = true;
         showVictoryModal = true;
@@ -309,7 +299,7 @@ export function stepCombatSimulation(
       }
       nextStage = s.stage + 1;
       nextKills = 0;
-    } else if (nextKills >= 5) {
+    } else if (nextKills >= waveCfg.wavesInStage) {
       nextStage = s.stage + 1;
       nextKills = 0;
     }
@@ -317,7 +307,8 @@ export function stepCombatSimulation(
     const nextBiome = getBiomeForStage(nextStage);
     const nextWeather = getWeatherForStage(nextStage);
     const nextTier = getStageTier(nextStage);
-    const nextEnemy = createEnemyForStage(nextStage, nextKills);
+    const nextWave = createEnemyWaveForStage(nextStage, nextKills);
+    const nextMainEnemy = getHudMainEnemy(nextWave) ?? nextWave[0];
     const biomeChanged = nextBiome.id !== s.biome;
     const stageChanged = nextStage !== s.stage;
     const nextPhase: CombatPhase = biomeChanged ? 'biome_transition' : stageChanged ? 'walking' : 'respawning';
@@ -326,17 +317,19 @@ export function stepCombatSimulation(
     if (biomeChanged) logs = pushLog(logs, 'system', `🌍 傳送門啟動！正前往全新生態區：【${nextBiome.name}】`);
     if (nextTier !== 'normal' && stageChanged) {
       pushVfx({ type: 'boss_spawn' });
+      const escortNote = nextWave.length > 1 ? `（率領 ${nextWave.length - 1} 名護衛）` : '';
       logs = pushLog(
         logs,
         'system',
         nextTier === 'mega_boss'
-          ? `👑 第 ${nextStage} 關【生態區終極大 Boss】${nextEnemy.name} 降臨！決死對決！`
-          : `⚠️ 第 ${nextStage} 關【大 Boss】${nextEnemy.name} 現身！決死對決！`,
+          ? `👑 第 ${nextStage} 關【生態區終極大 Boss】${nextMainEnemy.name}${escortNote} 降臨！決死對決！`
+          : `⚠️ 第 ${nextStage} 關【大 Boss】${nextMainEnemy.name}${escortNote} 現身！決死對決！`,
       );
     }
 
+    const clearedDebuffs = stageChanged || stageTier !== 'normal' ? [] : heroDebuffs;
     const updatedHero: HeroState = { ...hero, level: nextLevel, exp: nextExp, hp: heroHp };
-    const updatedStats = computeHeroStats(updatedHero, s.equipped, warCryRemaining > 0, s.skills.war_cry.level);
+    const updatedStats = computeHeroStats(updatedHero, s.equipped, warCryRemaining > 0, s.skills.war_cry.level, clearedDebuffs);
     updatedHero.hp =
       leveledUp || stageChanged ? updatedStats.maxHp : Math.min(updatedStats.maxHp, heroHp + updatedStats.maxHp * 0.08);
 
@@ -347,16 +340,20 @@ export function stepCombatSimulation(
       zoneName: biomeChanged ? s.zoneName : nextBiome.name,
       weather: stageChanged ? s.weather : (s.weatherOverride ?? nextWeather),
       pendingStage: stageChanged ? nextStage : null,
-      pendingEnemy: nextEnemy,
+      pendingEnemy: nextMainEnemy,
+      pendingEnemies: nextWave,
       pendingBiomeId: biomeChanged ? nextBiome.id : null,
       pendingBiomeName: biomeChanged ? nextBiome.name : null,
       pendingWeather: stageChanged ? nextWeather : null,
       killsInStage: nextKills,
+      wavesInStage: stageChanged ? s.wavesInStage : getStageWaveConfig(nextStage).wavesInStage,
       bossTimer: 0,
       clearedFinalBoss,
       showVictoryModal,
       bossClearBanner,
-      enemy,
+      enemies,
+      enemy: getHudMainEnemy(enemies) ?? enemies[0],
+      heroDebuffs: clearedDebuffs,
       enemyAttackCount: 0,
       enemyNextIsSkill: false,
       combatPhase: nextPhase,
@@ -374,8 +371,8 @@ export function stepCombatSimulation(
       pendingEnemyHits: [],
       footstepAcc: 0,
       party: [updatedHero],
-      gold: s.gold + goldGain,
-      materials: s.materials + matGain,
+      gold: nextGold,
+      materials: nextMaterials,
       inventory,
       skills,
       equippedSkillSlots,
@@ -396,7 +393,7 @@ export function stepCombatSimulation(
     return;
   }
 
-  // 7. Derive pre-emptive in-interval windup & telegraph ratios (ZERO DPS drift)
+  // 8. Sync Hero windup & HUD main enemy telegraph state (ZERO DPS drift)
   const heroWindupWindow = Math.min(0.14, heroInterval * 0.3);
   const heroTimeToHit = Math.max(0, heroInterval - heroAttackAcc);
   const heroWindupRatio =
@@ -404,22 +401,24 @@ export function stepCombatSimulation(
       ? Math.max(0, Math.min(1, 1 - heroTimeToHit / Math.max(0.001, heroWindupWindow)))
       : 0;
 
-  const nextIsSkill = (enemyAttackCount + 1) % skillCadence === 0;
-  const telegraphWindow = nextIsSkill ? 0.65 : 0.45;
-  const enemyTimeToHit = Math.max(0, enemy.attackInterval - enemyAttackAcc);
-  const enemyTelegraphing = enemyTimeToHit <= telegraphWindow;
-  const enemyTelegraphRatio = enemyTelegraphing
-    ? Math.max(0, Math.min(1, 1 - enemyTimeToHit / telegraphWindow))
-    : 0;
+  const hudEnemy = getHudMainEnemy(enemies) ?? enemies[0];
+  const anySkillTele = enemies.some((e) => e.hp > 0 && e.telegraphing && e.nextIsSkill);
+  const updatedHero: HeroState = { ...hero, level: nextLevel, exp: nextExp, hp: heroHp };
+  if (leveledUp) {
+    const lvStats = computeHeroStats(updatedHero, s.equipped, warCryRemaining > 0, s.skills.war_cry.level, heroDebuffs);
+    updatedHero.hp = lvStats.maxHp;
+  }
   const hitStopRemaining = Math.max(pendingHitStop, lastShakeAt === now ? 0.055 : 0);
 
   set({
-    party: [{ ...hero, hp: heroHp }],
-    enemy,
-    enemyAttackCount,
-    enemyNextIsSkill: nextIsSkill,
-    enemyTelegraphing,
-    enemyTelegraphRatio,
+    party: [updatedHero],
+    enemies,
+    enemy: hudEnemy,
+    heroDebuffs,
+    enemyAttackCount: hudEnemy.attackCount,
+    enemyNextIsSkill: anySkillTele || hudEnemy.nextIsSkill,
+    enemyTelegraphing: anySkillTele || hudEnemy.telegraphing,
+    enemyTelegraphRatio: hudEnemy.telegraphRatio,
     activeEnemySkillName,
     activeEnemySkillAt,
     hitStopRemaining,
@@ -430,11 +429,15 @@ export function stepCombatSimulation(
     pendingSkillHits,
     pendingEnemyHits,
     bossClearBanner,
+    gold: nextGold,
+    materials: nextMaterials,
+    inventory,
     skills,
+    equippedSkillSlots,
     warCryRemaining,
     bossTimer: 0,
     heroAttackAcc,
-    enemyAttackAcc,
+    enemyAttackAcc: hudEnemy.attackAcc,
     lastAttackAt,
     lastEnemyHitAt,
     lastEnemyAttackAt,

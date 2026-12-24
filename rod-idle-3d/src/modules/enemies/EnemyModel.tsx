@@ -22,6 +22,10 @@ export interface EnemyModelProps {
   enemyNextIsSkill?: boolean;
   telegraphRatio?: number;
   lastHitComboDir?: 1 | -1;
+  originX?: number;
+  originZ?: number;
+  isDead?: boolean;
+  isPrimaryTarget?: boolean;
 }
 
 type EmissiveMode = 'none' | 'hit' | 'telegraph' | 'skill_telegraph' | 'skill_cast';
@@ -90,6 +94,10 @@ export function EnemyModel({
   enemyNextIsSkill = false,
   telegraphRatio = 0,
   lastHitComboDir = 1,
+  originX = 0,
+  originZ = -2.2,
+  isDead = false,
+  isPrimaryTarget = false,
 }: EnemyModelProps) {
   const rootRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
@@ -130,8 +138,8 @@ export function EnemyModel({
       if (skillTelegraphInnerRef.current) skillTelegraphInnerRef.current.visible = false;
     };
 
-    if (combatPhase === 'respawning') {
-      wasRespawningRef.current = true;
+    if (combatPhase === 'respawning' || isDead) {
+      if (combatPhase === 'respawning') wasRespawningRef.current = true;
       root.visible = false;
       hideRings();
       if (emissiveModeRef.current !== 'none') {
@@ -302,7 +310,7 @@ export function EnemyModel({
       hitComboDir: lastHitComboDir,
     });
 
-    root.position.set(motion.offsetX, 0, -2.2 + motion.offsetZ);
+    root.position.set(originX + motion.offsetX, 0, originZ + motion.offsetZ);
     body.position.y = motion.offsetY;
     body.rotation.set(motion.bodyRotX, motion.bodyRotY, motion.bodyRotZ);
     body.scale.set(motion.scaleX, motion.scaleY, motion.scaleZ);
@@ -336,7 +344,13 @@ export function EnemyModel({
   const isMega = tier === 'mega_boss';
 
   return (
-    <group ref={rootRef} position={[0, 0, -2.2]}>
+    <group ref={rootRef} position={[originX, 0, originZ]}>
+      {isPrimaryTarget && tier === 'normal' && (
+        <mesh position={[0, 0.035, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.72, 0.88, 20]} />
+          <meshStandardMaterial color="#38bdf8" emissive="#0ea5e9" emissiveIntensity={0.95} flatShading transparent opacity={0.62} depthWrite={false} side={2} />
+        </mesh>
+      )}
       {isMajor && (
         <mesh ref={outerRingRef} position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[1.18, 1.46, 20]} />

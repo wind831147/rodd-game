@@ -1,6 +1,7 @@
 import { DEFAULT_DISMANTLE_RARITIES, INITIAL_EQUIPPED, normalizeItem } from '../equipment/equipmentData';
 import { INITIAL_HERO, computeHeroStats, getExpToNextLevel } from '../hero/heroData';
-import { createEnemyForStage } from '../enemies/enemyData';
+import { createEnemyWaveForStage, getStageWaveConfig } from '../enemies/enemyData';
+import { getHudMainEnemy } from '../combat/combatPack';
 import { getBiomeForStage, getWeatherForStage } from '../world/worldData';
 import {
   INITIAL_SKILLS,
@@ -121,6 +122,7 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       ...INITIAL_HERO,
       upgrades: { ...INITIAL_HERO.upgrades },
     };
+    const freshWave = createEnemyWaveForStage(1, 0);
     set({
       stage: 1,
       maxStageReached: 1,
@@ -129,6 +131,7 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       weather: getWeatherForStage(1),
       weatherOverride: null,
       killsInStage: 0,
+      wavesInStage: getStageWaveConfig(1).wavesInStage,
       isFarmingFallback: false,
       bossTimer: 0,
       clearedFinalBoss: false,
@@ -150,13 +153,16 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       materials: 0,
       speed: 1,
       activeTab: null,
-      enemy: createEnemyForStage(1, 0),
+      enemies: freshWave,
+      enemy: freshWave[0],
+      heroDebuffs: [],
       combatPhase: 'fighting',
       phaseTimer: 0,
       phaseDuration: 1,
       portalFlashed: false,
       pendingStage: null,
       pendingEnemy: null,
+      pendingEnemies: null,
       pendingBiomeId: null,
       pendingBiomeName: null,
       pendingWeather: null,
@@ -332,6 +338,7 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       nextSkills,
       heroLv,
     );
+    const importedWave = createEnemyWaveForStage(decoded.stage, 0);
     playSfx('upgrade', s.muted, biome.id);
     set({
       stage: decoded.stage,
@@ -340,13 +347,17 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       zoneName: biome.name,
       weather: getWeatherForStage(decoded.stage),
       killsInStage: 0,
+      wavesInStage: getStageWaveConfig(decoded.stage).wavesInStage,
       isFarmingFallback: false,
       bossTimer: 0,
       combatPhase: 'fighting',
       pendingEnemy: null,
+      pendingEnemies: null,
       defeatReason: null,
       defeatEnemyName: null,
-      enemy: createEnemyForStage(decoded.stage, 0),
+      enemies: importedWave,
+      enemy: getHudMainEnemy(importedWave) ?? importedWave[0],
+      heroDebuffs: [],
       enemyAttackCount: 0,
       heroActionLockRemaining: 0,
       pendingSkillHits: [],
@@ -384,11 +395,17 @@ export function rehydrateGameState(state: GameState | undefined): void {
   state.biome = biome.id;
   state.zoneName = biome.name;
   state.weather = getWeatherForStage(state.stage);
-  state.killsInStage = Math.max(0, Math.min(4, Math.floor(state.killsInStage ?? 0)));
-  state.enemy = createEnemyForStage(state.stage, state.killsInStage);
+  const waveCfg = getStageWaveConfig(state.stage);
+  state.wavesInStage = waveCfg.wavesInStage;
+  state.killsInStage = Math.max(0, Math.min(waveCfg.wavesInStage - 1, Math.floor(state.killsInStage ?? 0)));
+  const rehydratedWave = createEnemyWaveForStage(state.stage, state.killsInStage);
+  state.enemies = rehydratedWave;
+  state.enemy = getHudMainEnemy(rehydratedWave) ?? rehydratedWave[0];
+  state.heroDebuffs = [];
   state.bossTimer = 0;
   state.combatPhase = 'fighting';
   state.pendingEnemy = null;
+  state.pendingEnemies = null;
   state.heroActionLockRemaining = 0;
   state.pendingSkillHits = [];
   state.footstepAcc = 0;
