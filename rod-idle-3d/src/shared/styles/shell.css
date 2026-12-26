@@ -18,7 +18,7 @@
 /* Slide-up Drawer */
 .drawer-panel {
   width: min(760px, 96vw);
-  max-height: min(50dvh, calc(100dvh - 225px));
+  max-height: min(65dvh, calc(100dvh - 200px));
   display: flex;
   flex-direction: column;
   pointer-events: auto;
@@ -360,9 +360,10 @@
   /* Embedded defeat bar inside full-screen sheet (replaces floating compact banner) */
   .drawer-defeat-bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 5px 8px;
     padding: 7px 12px;
     background: linear-gradient(135deg, rgba(127, 29, 29, 0.92), rgba(69, 10, 10, 0.92));
     border-bottom: 1px solid rgba(251, 113, 133, 0.55);

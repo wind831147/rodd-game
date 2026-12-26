@@ -16,14 +16,14 @@ interface BiomeTheme {
 const BIOME_THEMES: Record<BiomeId, BiomeTheme> = {
   forest: {
     groundColor: '#4ade80',
-    rainGroundColor: '#166534',
-    rimColor: '#92400e',
+    rainGroundColor: '#1f8046',
+    rimColor: '#b45a1c',
     rockColor: '#64748b',
     ringColor: '#cbd5e1',
   },
   desert: {
     groundColor: '#f59e0b',
-    rainGroundColor: '#92400e',
+    rainGroundColor: '#b45a1c',
     rimColor: '#b45309',
     rockColor: '#78350f',
     ringColor: '#fed7aa',
@@ -80,7 +80,7 @@ export function FloatingIsland({
     weather === 'blizzard'
       ? '#f1f5f9'
       : weather === 'volcano'
-        ? '#292524'
+        ? '#6f6157'
         : weather === 'rain'
           ? baseTheme.rainGroundColor
           : baseTheme.groundColor;

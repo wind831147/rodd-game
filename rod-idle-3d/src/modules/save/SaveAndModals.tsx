@@ -6,9 +6,15 @@ import {
   matchesLogFilter,
 } from '../../shared/format';
 import type { LogCategory } from '../../shared/types';
+import { useEscLayer } from '../../shared/ui/useEscLayer';
 import { useGameStore } from '../../store/gameStore';
 import { RARITY_META } from '../equipment/equipmentData';
-import { MAX_OFFLINE_SECONDS, computeOfflineRatePreview } from './saveData';
+import {
+  MAX_OFFLINE_LEVEL_GAIN,
+  MAX_OFFLINE_SECONDS,
+  computeOfflineRatePreview,
+  previewOfflineClaim,
+} from './saveData';
 import './save.css';
 
 export function HomeSavePanel() {
@@ -21,7 +27,7 @@ export function HomeSavePanel() {
   const stage = useGameStore((s) => s.stage);
   const hero = useGameStore((s) => s.party[0]);
   const equipped = useGameStore((s) => s.equipped);
-  const equippedSkillSlots = useGameStore((s) => s.equippedSkillSlots);
+  const equippedSkillSlots = useGameStore((s) => s.skillSets.mob.slots);
   const logs = useGameStore((s) => s.logs);
 
   const idleRate = useMemo(
@@ -85,7 +91,7 @@ export function HomeSavePanel() {
               )}
             </span>
             <span className="home-accordion-right">
-              {idleCardOpen && <span className="idle-rate-badge">上限 24 小時</span>}
+              {idleCardOpen && <span className="idle-rate-badge">單次上限 24 小時／{MAX_OFFLINE_LEVEL_GAIN} 級</span>}
               <span className="home-accordion-chevron">{idleCardOpen ? '▴' : '▾'}</span>
             </span>
           </button>
@@ -113,7 +119,7 @@ export function HomeSavePanel() {
                 </div>
               </div>
               <div className="idle-rate-hint">
-                關閉瀏覽器、切分頁或手機鎖屏超過 1 分鐘自動累計，並連動「一鍵分解」自動保留高戰力裝備。
+                關閉瀏覽器、切分頁或手機鎖屏超過 1 分鐘自動累計，單次收益最多約 {MAX_OFFLINE_LEVEL_GAIN} 級，並連動「一鍵分解」自動保留高戰力裝備。
               </div>
             </>
           )}
@@ -173,32 +179,37 @@ export function HomeSavePanel() {
 
 export function OfflineAndVictoryModals() {
   const offlineSummary = useGameStore((s) => s.offlineSummary);
+  const inventory = useGameStore((s) => s.inventory);
+  const equipped = useGameStore((s) => s.equipped);
   const claimOfflineSummary = useGameStore((s) => s.claimOfflineSummary);
   const showVictoryModal = useGameStore((s) => s.showVictoryModal);
   const dismissVictoryModal = useGameStore((s) => s.dismissVictoryModal);
 
-  const totalGold = offlineSummary ? offlineSummary.goldEarned + offlineSummary.dismantleGold : 0;
-  const totalMaterials = offlineSummary
-    ? offlineSummary.materialsEarned + offlineSummary.dismantleMaterials
-    : 0;
+  useEscLayer(showVictoryModal, dismissVictoryModal);
+
+  // Same settlement as the claim, so the window shows what the player really gets
+  const claim = useMemo(
+    () => offlineSummary && previewOfflineClaim(offlineSummary, inventory, equipped),
+    [offlineSummary, inventory, equipped],
+  );
   const hitCap = offlineSummary ? offlineSummary.elapsedSeconds >= MAX_OFFLINE_SECONDS : false;
 
   return (
     <>
-      {offlineSummary && (
+      {offlineSummary && claim && (
         <div className="modal-backdrop">
           <div className="modal-card glass-panel-gold">
             <div className="modal-title">🌙 離線掛機收益結算</div>
             <div className="offline-subtitle">
               離線時間：{formatDuration(offlineSummary.elapsedSeconds)}
-              {hitCap ? '（已達 24 小時上限）' : ''} · 第 {offlineSummary.farmStage} 關安全農怪
+              {hitCap ? '（已達 24 小時上限）' : ''} · 第 {offlineSummary.farmStage} 關離線農怪
               <br />
               保留原關卡進度・領取後生命回滿
             </div>
             <div className="modal-stats">
               <div className="stat-card">
                 <span className="stat-card-label">獲得金幣</span>
-                <span className="stat-card-value">💰 +{formatNum(totalGold)}</span>
+                <span className="stat-card-value">💰 +{formatNum(claim.totalGold)}</span>
               </div>
               <div className="stat-card">
                 <span className="stat-card-label">
@@ -208,7 +219,7 @@ export function OfflineAndVictoryModals() {
               </div>
               <div className="stat-card">
                 <span className="stat-card-label">獲得素材</span>
-                <span className="stat-card-value">💎 +{formatNum(totalMaterials)}</span>
+                <span className="stat-card-value">💎 +{formatNum(claim.totalMaterials)}</span>
               </div>
               <div className="stat-card">
                 <span className="stat-card-label">估算討伐數</span>
@@ -216,16 +227,16 @@ export function OfflineAndVictoryModals() {
               </div>
             </div>
 
-            {(offlineSummary.keptItems.length > 0 || offlineSummary.dismantledCount > 0) && (
+            {(claim.kept.length > 0 || claim.dismantledCount > 0) && (
               <div className="offline-loot-box">
                 <div className="offline-loot-header">
                   <span>🎁 離線裝備掉落</span>
-                  <span>保留 {offlineSummary.keptItems.length} 件</span>
+                  <span>帶回 {claim.kept.length} 件</span>
                 </div>
 
-                {offlineSummary.keptItems.length > 0 && (
+                {claim.kept.length > 0 && (
                   <div className="offline-loot-list">
-                    {offlineSummary.keptItems.slice(0, 6).map((item) => {
+                    {claim.kept.slice(0, 6).map((item) => {
                       const meta = RARITY_META[item.rarity];
                       return (
                         <div
@@ -240,18 +251,20 @@ export function OfflineAndVictoryModals() {
                         </div>
                       );
                     })}
-                    {offlineSummary.keptItems.length > 6 && (
+                    {claim.kept.length > 6 && (
                       <div className="offline-loot-more">
-                        …另有 {offlineSummary.keptItems.length - 6} 件高戰力裝備已準備入包
+                        …另有 {claim.kept.length - 6} 件高戰力裝備已準備入包
                       </div>
                     )}
                   </div>
                 )}
 
-                {offlineSummary.dismantledCount > 0 && (
+                {claim.dismantledCount > 0 && (
                   <div className="offline-dismantle-note">
-                    ♻️ 已依分解設定與背包空間自動分解 {formatNum(offlineSummary.dismantledCount)} 件
-                    （額外 💰+{formatNum(offlineSummary.dismantleGold)} · 💎+{formatNum(offlineSummary.dismantleMaterials)}）
+                    ♻️ 自動分解 {formatNum(claim.dismantledCount)} 件
+                    （額外 💰+{formatNum(claim.dismantleGold)} · 💎+{formatNum(claim.dismantleMaterials)}）
+                    {claim.overflowCount > 0 &&
+                      `，其中 ${claim.overflowCount} 件是背包放不下的最弱裝備（含背包舊裝）`}
                   </div>
                 )}
               </div>

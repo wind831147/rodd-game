@@ -92,6 +92,30 @@ function applyWindupCoil(o: HeroPoseState, step: 0 | 1, ratio: number): void {
   }
 }
 
+/** 500ms: sword swings across the body, both arms brace behind it, then back to the stance */
+function applyBulwarkPose(o: HeroPoseState, p: number): void {
+  const w = p < 0.3 ? easeOut(p / 0.3) : p < 0.72 ? 1 : 1 - easeOut((p - 0.72) / 0.28);
+  o.offsetY = lerp(o.offsetY, -0.14, w); o.offsetZ = 0.14 * w;
+  o.bodyRotX = 0.06 * w; o.bodyRotY = -0.12 * w; o.headRotY = 0.1 * w;
+  blendArms(o, 1.5, 1.42, 0.1, 1.35, -0.45, 0.3, w);
+  o.leftLegRotX = 0.36 * w; o.rightLegRotX = -0.4 * w; o.capeRotX = lerp(o.capeRotX, -0.5, w);
+  o.bladeGlowHex = 0x38bdf8; o.bladeGlowBoost = 1.3 * w;
+}
+
+/** 450ms: draw back -> straight dash, tip lands at 200ms with the hit -> slide home */
+function applyThrustPose(o: HeroPoseState, p: number): void {
+  const draw = Math.min(1, p / 0.18);
+  const dash = Math.max(0, Math.min(1, (p - 0.18) / 0.26));
+  const back = Math.max(0, (p - 0.62) / 0.38);
+  const lunge = easeOut(dash) * (1 - easeOut(back));
+  const hold = draw * (1 - easeOut(back));
+  o.offsetZ = 0.16 * draw * (1 - dash) - 2.6 * lunge; o.offsetY = lerp(o.offsetY, -0.16, hold);
+  o.bodyRotX = -0.34 * lunge; o.bodyRotY = lerp(-0.4 * hold, 0.34 * hold, dash); o.headRotX = 0.24 * lunge;
+  blendArms(o, lerp(0.5, 0.16, dash), 0.04, 0, lerp(0.8, -0.5, dash), 0, -0.2, hold);
+  o.capeRotX = lerp(o.capeRotX, -1.15, lunge); o.leftLegRotX = 0.7 * lunge; o.rightLegRotX = -0.7 * lunge;
+  o.bladeGlowHex = 0xf97316; o.bladeGlowBoost = 1.7 * hold;
+}
+
 export function evaluateHeroCombatPose(inp: HeroPoseInput, out: HeroPoseState): void {
   const { now, t, combatPhase, phaseProgress, warCryActive } = inp;
   const breathe = Math.sin(t * 3.2);
@@ -123,6 +147,8 @@ export function evaluateHeroCombatPose(inp: HeroPoseInput, out: HeroPoseState): 
   const isWarCry = inp.lastSkillAt > 0 && inp.lastSkillId === 'war_cry' && skillElapsed >= 0 && skillElapsed < 650;
   const isHeavy = inp.lastSkillAt > 0 && inp.lastSkillId === 'heavy_cleave' && skillElapsed >= 0 && skillElapsed < 580;
   const isWhirl = inp.lastSkillAt > 0 && inp.lastSkillId === 'whirlwind' && skillElapsed >= 0 && skillElapsed < 1000;
+  const isBulwark = inp.lastSkillAt > 0 && inp.lastSkillId === 'iron_bulwark' && skillElapsed >= 0 && skillElapsed < 500;
+  const isThrust = inp.lastSkillAt > 0 && inp.lastSkillId === 'sunder_thrust' && skillElapsed >= 0 && skillElapsed < 450;
   const atkElapsed = now - inp.lastAttackAt;
   const isNormal = inp.lastAttackAt > 0 && atkElapsed >= 0 && atkElapsed < 400;
   const upcomingStep: 0 | 1 = inp.lastAttackAt === 0 ? 0 : inp.heroComboStep === 0 ? 1 : 0;
@@ -242,6 +268,10 @@ export function evaluateHeroCombatPose(inp: HeroPoseInput, out: HeroPoseState): 
       out.capeRotX = lerp(-1.02, -0.22, e); out.leftLegRotX = lerp(0.24, 0, e); out.rightLegRotX = lerp(-0.24, 0, e);
       out.bladeGlowBoost = 1.5 * (1 - e);
     }
+  } else if (isBulwark) {
+    applyBulwarkPose(out, skillElapsed / 500);
+  } else if (isThrust) {
+    applyThrustPose(out, skillElapsed / 450);
   } else if (isNormal) {
     // 400ms: 0-130ms burst lunge -2.75 + ~190-deg sweep matching heroComboStep, 130-400ms spring recoil
     const forehand = inp.heroComboStep === 0;

@@ -1,4 +1,4 @@
-import type { BiomeDef, BiomeId, EnemyTier, WeatherType } from '../../shared/types';
+import type { BiomeDef, BiomeId, EnemyModelId, EnemyTier, WeatherType } from '../../shared/types';
 
 export const BIOMES: Record<BiomeId, BiomeDef> = {
   forest: {
@@ -36,6 +36,13 @@ export function getBiomeForStage(stage: number): BiomeDef {
   const safeStage = Math.max(1, Math.floor(stage));
   const blockIndex = Math.floor((safeStage - 1) / 50) % BIOME_ORDER.length;
   return BIOMES[BIOME_ORDER[blockIndex]];
+}
+
+/** V7.21: the forest has a second major Boss on its 20th and 40th stage, so S10-S40 alternate */
+export function getMajorBossId(stage: number): EnemyModelId {
+  const biome = getBiomeForStage(stage);
+  const isSecondForestBoss = biome.id === 'forest' && (Math.floor(stage) % 50) % 20 === 0;
+  return isSecondForestBoss ? 'boss_horn_bison' : biome.majorBoss;
 }
 
 export function getStageTier(stage: number): EnemyTier {

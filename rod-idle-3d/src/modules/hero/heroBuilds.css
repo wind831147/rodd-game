@@ -1,0 +1,258 @@
+/* Hero Module: Build Tabs, Free Points & Re-allocation */
+
+.hero-panel-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hero-panel-wrap .tab-scroll-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hero-panel-wrap .tab-scroll-list > * {
+  flex-shrink: 0;
+}
+
+.hero-build-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hero-build-tabs {
+  flex: 1 1 300px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.hero-build-tab {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(30, 41, 59, 0.65);
+  color: #cbd5e1;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hero-build-tab.active {
+  background: rgba(245, 185, 66, 0.2);
+  border-color: rgba(251, 191, 36, 0.75);
+  color: #fde68a;
+}
+
+.hero-build-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.hero-build-tag.is-on {
+  color: #bbf7d0;
+  background: rgba(22, 101, 52, 0.6);
+}
+
+.hero-build-tag.is-off {
+  color: #cbd5e1;
+  background: rgba(71, 85, 105, 0.6);
+}
+
+.hero-build-tag.is-free {
+  color: #1c1917;
+  background: #fbbf24;
+}
+
+.hero-build-tools {
+  flex: 1 1 260px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.hero-build-tools .hud-btn,
+.hero-build-confirm-actions .hud-btn {
+  min-height: 34px;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+.hero-build-free {
+  margin-right: auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: #94a3b8;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-build-free.has-free {
+  color: #fbbf24;
+}
+
+.hero-build-confirm {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  background: rgba(69, 45, 10, 0.55);
+}
+
+.hero-build-confirm-text {
+  flex: 1 1 200px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #fef3c7;
+}
+
+.hero-build-near-advice {
+  display: block;
+  color: #fdba74;
+}
+
+.hero-build-confirm-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.hero-build-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  background: rgba(30, 41, 59, 0.68);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
+.hero-build-intro strong {
+  font-size: 13.5px;
+  color: #fde68a;
+}
+
+.hero-build-intro .hud-btn {
+  min-height: 38px;
+  padding: 6px 16px;
+}
+
+.hero-build-preview-note {
+  font-size: 11px;
+  line-height: 1.3;
+  color: #7dd3fc;
+}
+
+.next-boss-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  background: rgba(30, 24, 12, 0.72);
+  font-size: 12px;
+  line-height: 1.4;
+  color: #e2e8f0;
+}
+
+.next-boss-card strong {
+  color: #fde68a;
+}
+
+.next-boss-card.is-fit {
+  border-color: rgba(74, 222, 128, 0.4);
+  background: rgba(16, 42, 30, 0.6);
+}
+
+.next-boss-card.is-armed {
+  border-color: #fde047;
+}
+
+.next-boss-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.next-boss-fit {
+  margin-left: 10px;
+  font-weight: 700;
+  color: #86efac;
+}
+
+.next-boss-card .next-boss-btn {
+  width: 100%;
+  min-height: 40px;
+  font-size: 13px;
+  touch-action: manipulation;
+}
+
+.upgrade-row.is-placing {
+  border-color: rgba(251, 191, 36, 0.4);
+}
+
+.upgrade-place-btn {
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.4), rgba(217, 119, 6, 0.4));
+  border-color: rgba(253, 224, 71, 0.8);
+  color: #fef9c3;
+}
+
+/* Short drawers: let the whole panel scroll so the upgrade rows are not squeezed out */
+@media (max-height: 560px), (max-height: 800px) and (min-width: 641px) {
+  .hero-panel-wrap {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .hero-panel-wrap .tab-scroll-list {
+    flex: none;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 640px) {
+  .hero-panel-wrap {
+    gap: 8px;
+  }
+
+  .hero-build-tab {
+    min-height: 40px;
+    font-size: 12px;
+  }
+
+  .hero-build-tools,
+  .hero-build-tabs {
+    flex-basis: 100%;
+  }
+
+  .hero-build-tools .hud-btn,
+  .hero-build-confirm-actions .hud-btn {
+    min-height: 38px;
+  }
+}

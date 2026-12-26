@@ -1,4 +1,4 @@
-/* Guided Skill Learning & Loadout Onboarding Styles (Lv.2 / Lv.11 / Lv.21) */
+/* Guided Skill Learning & Loadout Onboarding Styles (every new skill) */
 
 @keyframes skillGuidePulse {
   0%,
@@ -25,6 +25,11 @@
   background: linear-gradient(155deg, rgba(202, 138, 4, 0.42), rgba(30, 41, 59, 0.92)) !important;
   color: #fef08a !important;
   animation: skillGuidePulse 1.5s ease-in-out infinite;
+}
+
+/* Room for the bubble between the skill bar and its tab, so it covers neither EXP nor skills */
+.bottom-nav.has-guide {
+  margin-top: 30px;
 }
 
 .nav-guide-pill {

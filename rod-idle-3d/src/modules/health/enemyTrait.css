@@ -1,0 +1,152 @@
+/* Health Module: Boss / Elite Trait Row, Next-Boss Chip & Enemy Skill Messages */
+
+.enemy-trait-row {
+  --trait-color: #cbd5e1;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--trait-color);
+  background: rgba(15, 23, 42, 0.78);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.enemy-trait-row.trait-armor {
+  --trait-color: #d6b48a;
+}
+
+.enemy-trait-row.trait-flurry {
+  --trait-color: #fb7185;
+}
+
+.enemy-trait-row.trait-crush {
+  --trait-color: #fb923c;
+}
+
+.enemy-trait-row.trait-regen {
+  --trait-color: #4ade80;
+}
+
+.enemy-trait-name {
+  color: var(--trait-color);
+  white-space: nowrap;
+}
+
+.enemy-trait-effect {
+  color: #e2e8f0;
+}
+
+.next-boss-trait-chip {
+  padding: 1px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  background: rgba(15, 23, 42, 0.72);
+  font-size: 11px;
+  font-weight: 700;
+  color: #fde68a;
+  white-space: nowrap;
+  position: relative;
+  font-family: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* A finger needs more height than the label has */
+.next-boss-trait-chip::before {
+  content: '';
+  position: absolute;
+  inset: -11px 0;
+}
+
+@keyframes enemySkillPop {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.92);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(0) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes chargePulse {
+  0%,
+  100% {
+    opacity: 0.82;
+    box-shadow: 0 0 6px rgba(249, 115, 22, 0.35);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 14px rgba(239, 68, 68, 0.65);
+  }
+}
+
+/* Trait and escorts share one line where the card is wide enough */
+.enemy-detail-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.enemy-detail-row:empty {
+  display: none;
+}
+
+.enemy-message-slot {
+  height: 28px;
+  margin-top: -4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.enemy-skill-callout {
+  padding: 3px 16px;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: #fef9c3;
+  background: linear-gradient(
+    90deg,
+    rgba(153, 27, 27, 0.94),
+    rgba(220, 38, 38, 0.9),
+    rgba(217, 119, 6, 0.9)
+  );
+  border: 1px solid rgba(253, 224, 71, 0.85);
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.55), 0 0 6px rgba(250, 204, 21, 0.38);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  animation: enemySkillPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.enemy-charge-warning {
+  padding: 3px 14px;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fed7aa;
+  background: rgba(127, 29, 29, 0.58);
+  border: 1px solid rgba(251, 146, 60, 0.72);
+  animation: chargePulse 0.65s ease-in-out infinite;
+}
+
+@media (max-width: 640px) {
+  .enemy-trait-row {
+    padding: 2px 8px;
+    font-size: 11px;
+  }
+
+  .next-boss-trait-chip {
+    font-size: 10.5px;
+  }
+}

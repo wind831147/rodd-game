@@ -1,0 +1,95 @@
+import type { EquipSlot, EquipmentItem, SalvageUndo } from '../../shared/types';
+import { RARITY_META, getSalvageReward } from './equipmentData';
+
+export const BAG_CAPACITY = 40;
+export const SALVAGE_UNDO_MS = 8000;
+
+type Equipped = Record<EquipSlot, EquipmentItem | null>;
+
+export function sumSalvageRewards(items: EquipmentItem[]): { gold: number; mat: number } {
+  return items.reduce(
+    (sum, item) => {
+      const reward = getSalvageReward(item);
+      return { gold: sum.gold + reward.gold, mat: sum.mat + reward.mat };
+    },
+    { gold: 0, mat: 0 },
+  );
+}
+
+/** Same comparison as the ▲ mark in the bag */
+export function isStrongerThanWorn(item: EquipmentItem, equipped: Equipped): boolean {
+  return item.powerScore > (equipped[item.slot]?.powerScore ?? 0);
+}
+
+/**
+ * Index of the item a full bag gives up: the lowest shown power among items that are no upgrade.
+ * Only a bag full of upgrades loses one, again the lowest. The oldest goes first on a tie.
+ */
+function findWeakest(bag: EquipmentItem[], equipped: Equipped, protectUid?: string): number {
+  let weakest = -1;
+  let weakestIsUpgrade = true;
+  for (let i = bag.length - 1; i >= 0; i -= 1) {
+    const item = bag[i];
+    if (item.uid === protectUid) continue;
+    const isUpgrade = isStrongerThanWorn(item, equipped);
+    if (
+      weakest === -1 ||
+      (weakestIsUpgrade && !isUpgrade) ||
+      (weakestIsUpgrade === isUpgrade && item.powerScore < bag[weakest].powerScore)
+    ) {
+      weakest = i;
+      weakestIsUpgrade = isUpgrade;
+    }
+  }
+  return weakest;
+}
+
+/** Puts new items in front. What does not fit is salvaged for its normal value, never dropped silently */
+export function addToBag(
+  bag: EquipmentItem[],
+  added: EquipmentItem[],
+  equipped: Equipped,
+  protectUid?: string,
+): { inventory: EquipmentItem[]; salvaged: EquipmentItem[]; gold: number; mat: number } {
+  const inventory = [...added, ...bag];
+  const salvaged: EquipmentItem[] = [];
+  while (inventory.length > BAG_CAPACITY) {
+    const index = findWeakest(inventory, equipped, protectUid);
+    salvaged.push(...inventory.splice(index, 1));
+  }
+  return { inventory, salvaged, ...sumSalvageRewards(salvaged) };
+}
+
+export function describeAutoSalvage(salvaged: EquipmentItem[], gold: number, mat: number): string {
+  const what =
+    salvaged.length === 1
+      ? `【${RARITY_META[salvaged[0].rarity].label}】${salvaged[0].name}（戰力 ${salvaged[0].powerScore.toLocaleString()}）`
+      : `最弱的 ${salvaged.length} 件`;
+  return `🎒 背包已滿，自動分解${what}：+${gold.toLocaleString()} 金幣、+${mat} 素材`;
+}
+
+export type UndoBlock = 'expired' | 'gold' | 'materials' | 'bag';
+
+interface UndoState {
+  gold: number;
+  materials: number;
+  inventory: EquipmentItem[];
+  salvageUndo: SalvageUndo | null;
+}
+
+/** An undo gives back everything or nothing, so any shortage blocks it */
+export function getUndoBlock(s: UndoState, now: number): UndoBlock | null {
+  const undo = s.salvageUndo;
+  if (!undo || now - undo.at >= SALVAGE_UNDO_MS) return 'expired';
+  if (s.gold < undo.gold) return 'gold';
+  if (s.materials < undo.mat) return 'materials';
+  if (s.inventory.length + undo.taken.length > BAG_CAPACITY) return 'bag';
+  return null;
+}
+
+/** Items return to their old places; new drops keep their order around them */
+export function putBack(bag: EquipmentItem[], taken: SalvageUndo['taken']): EquipmentItem[] {
+  const inventory = [...bag];
+  for (const { item, index } of taken) inventory.splice(Math.min(index, inventory.length), 0, item);
+  return inventory;
+}

@@ -6,8 +6,10 @@ import {
   getItemDismantleReward,
 } from '../equipment/equipmentData';
 import { computeHeroStats, getExpToNextLevel } from '../hero/heroData';
+import { syncHeroBuild } from '../hero/heroBuilds';
 import { isSkillUnlocked } from '../skills/skillsData';
 import { getBiomeForStage } from '../world/worldData';
+import { addToBag } from '../equipment/bag';
 import type {
   EquipSlot,
   EquipmentItem,
@@ -15,15 +17,18 @@ import type {
   OfflineRatePreview,
   OfflineSummary,
   Rarity,
+  RetreatMemory,
+  RetreatNote,
   SkillId,
   SkillRuntime,
+  SkillSets,
 } from '../../shared/types';
 
 export const MIN_OFFLINE_SECONDS = 60;
 export const MAX_OFFLINE_SECONDS = 86400; // 24 hours
 export const OFFLINE_EFFICIENCY = 0.45;
+export const MAX_OFFLINE_LEVEL_GAIN = 2;
 export const MAX_OFFLINE_KEPT_ITEMS = 12;
-export const INVENTORY_CAPACITY = 40;
 
 const NORMAL_DROP_CHANCE = 0.18;
 const EQUIP_SLOTS: EquipSlot[] = ['weapon', 'armor', 'accessory'];
@@ -31,6 +36,12 @@ const EQUIP_SLOTS: EquipSlot[] = ['weapon', 'armor', 'accessory'];
 export interface SavePayload {
   stage: number;
   maxStageReached?: number;
+  /** V7.21; checked by `readHpBeforeAttempt` */
+  hpBeforeAttempt?: number | null;
+  /** V7.22: older saves lack these three, see `restoreProgress` */
+  isFarmingFallback?: boolean;
+  retreatMemory?: RetreatMemory;
+  retreatNote?: RetreatNote | null;
   party: HeroState[];
   equipped?: Record<EquipSlot, EquipmentItem | null>;
   inventory?: EquipmentItem[];
@@ -38,6 +49,7 @@ export interface SavePayload {
   skills?: Record<SkillId, SkillRuntime>;
   learnedSkills?: SkillId[];
   equippedSkillSlots?: (SkillId | null)[];
+  skillSets?: SkillSets;
   gold?: number;
   materials?: number;
   clearedFinalBoss?: boolean;
@@ -48,9 +60,9 @@ export interface OfflineCalcContext {
   stage: number;
   hero: HeroState;
   equipped: Record<EquipSlot, EquipmentItem | null>;
+  /** Slots of the mob set: offline income never fights a Boss */
   equippedSkillSlots?: (SkillId | null)[];
   dismantleRarities?: Record<Rarity, boolean>;
-  inventoryCount?: number;
 }
 
 export function getSafeOfflineFarmStage(stage: number): number {
@@ -68,7 +80,13 @@ function estimateSecondsPerKill(context: OfflineCalcContext, farmStage: number):
   expPerKill: number;
 } {
   const refEnemy = createEnemyForStage(farmStage, 0);
-  const stats = computeHeroStats(context.hero, context.equipped, false, 1);
+  const stats = computeHeroStats(
+    // Offline income always farms a normal stage, so it uses the mob build
+    syncHeroBuild(context.hero, farmStage),
+    context.equipped,
+    false,
+    1,
+  );
   const avgCritMult = 1 + stats.critRate * (stats.critDmg - 1);
 
   const activeSkills = (context.equippedSkillSlots ?? []).filter(
@@ -127,7 +145,15 @@ export function computeOfflineSummary(
   const farmStage = getSafeOfflineFarmStage(context.stage);
   const { secondsPerKill, goldPerKill, expPerKill } = estimateSecondsPerKill(context, farmStage);
 
-  const killsEstimated = Math.floor((clampedSeconds / secondsPerKill) * OFFLINE_EFFICIENCY);
+  // One offline claim never exceeds MAX_OFFLINE_LEVEL_GAIN levels; gold, loot and EXP all share this kill cap
+  let expToOfflineCap = -context.hero.exp;
+  for (let i = 0; i < MAX_OFFLINE_LEVEL_GAIN; i += 1) {
+    expToOfflineCap += getExpToNextLevel(context.hero.level + i);
+  }
+  const killsEstimated = Math.min(
+    Math.floor((clampedSeconds / secondsPerKill) * OFFLINE_EFFICIENCY),
+    Math.max(1, Math.floor(expToOfflineCap / expPerKill)),
+  );
   const goldEarned = Math.round(killsEstimated * goldPerKill);
   const expEarned = Math.round(killsEstimated * expPerKill);
   const materialsEarned = Math.floor(killsEstimated * 0.12);
@@ -146,11 +172,6 @@ export function computeOfflineSummary(
     ? { ...DEFAULT_DISMANTLE_RARITIES, ...context.dismantleRarities }
     : DEFAULT_DISMANTLE_RARITIES;
   const biomeId = getBiomeForStage(farmStage).id;
-  const currentInvCount = Math.max(0, context.inventoryCount ?? 0);
-  const keepLimit = Math.min(
-    MAX_OFFLINE_KEPT_ITEMS,
-    Math.max(0, INVENTORY_CAPACITY - currentInvCount),
-  );
 
   const candidates: EquipmentItem[] = [];
   let dismantledCount = 0;
@@ -178,8 +199,9 @@ export function computeOfflineSummary(
   }
 
   candidates.sort((a, b) => b.powerScore - a.powerScore);
-  const keptItems = candidates.slice(0, keepLimit);
-  for (let i = keepLimit; i < candidates.length; i += 1) {
+  // Bag space does not matter here: a full bag gives up its own weakest items on claim
+  const keptItems = candidates.slice(0, MAX_OFFLINE_KEPT_ITEMS);
+  for (let i = MAX_OFFLINE_KEPT_ITEMS; i < candidates.length; i += 1) {
     const reward = getItemDismantleReward(candidates[i]);
     dismantledCount += 1;
     dismantleGold += reward.gold;
@@ -201,6 +223,40 @@ export function computeOfflineSummary(
   };
 }
 
+export interface OfflineClaim {
+  inventory: EquipmentItem[];
+  /** Offline items that really end up in the bag */
+  kept: EquipmentItem[];
+  /** Items the full bag gives up on top of `summary.dismantledCount`, old ones included */
+  overflowCount: number;
+  dismantledCount: number;
+  dismantleGold: number;
+  dismantleMaterials: number;
+  totalGold: number;
+  totalMaterials: number;
+}
+
+/** What claiming does to the bag right now. The result window shows it and the claim applies it */
+export function previewOfflineClaim(
+  summary: OfflineSummary,
+  bag: EquipmentItem[],
+  equipped: Record<EquipSlot, EquipmentItem | null>,
+): OfflineClaim {
+  const { inventory, salvaged, gold, mat } = addToBag(bag, summary.keptItems, equipped);
+  const dismantleGold = summary.dismantleGold + gold;
+  const dismantleMaterials = summary.dismantleMaterials + mat;
+  return {
+    inventory,
+    kept: summary.keptItems.filter((item) => !salvaged.includes(item)),
+    overflowCount: salvaged.length,
+    dismantledCount: summary.dismantledCount + salvaged.length,
+    dismantleGold,
+    dismantleMaterials,
+    totalGold: summary.goldEarned + dismantleGold,
+    totalMaterials: summary.materialsEarned + dismantleMaterials,
+  };
+}
+
 export function encodeSavePayload(payload: SavePayload): string {
   return btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
 }
@@ -208,7 +264,7 @@ export function encodeSavePayload(payload: SavePayload): string {
 export function decodeSavePayload(code: string): SavePayload | null {
   try {
     const decoded = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
-    if (!decoded || typeof decoded.stage !== 'number' || !Array.isArray(decoded.party)) {
+    if (!decoded || typeof decoded.stage !== 'number' || !decoded.party?.[0]) {
       return null;
     }
     return decoded as SavePayload;

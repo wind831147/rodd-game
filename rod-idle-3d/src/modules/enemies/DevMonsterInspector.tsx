@@ -4,10 +4,12 @@ import { nextId } from '../../shared/format';
 import { getCombatNow, resetInspectClock } from '../../shared/devInspectClock';
 import { getEnemyCastOriginY, getEnemyRangedImpactDelay, pushCappedVfxEvent } from '../combat/combatVfxQueue';
 import { useGameStore } from '../../store/gameStore';
-import { ENEMY_SKILLS, ENEMY_TEMPLATES } from './enemyData';
+import { ENEMY_TEMPLATES } from './enemyData';
+import { ENEMY_SKILLS } from './enemySkills';
 
-const ALL_ENEMY_IDS: EnemyModelId[] = [
-  'forest_slime', 'forest_goblin', 'forest_wolf', 'boss_moss_golem', 'mega_world_treant',
+export const ALL_ENEMY_IDS: EnemyModelId[] = [
+  'forest_slime', 'forest_goblin', 'forest_wolf', 'forest_wasp', 'forest_boar', 'forest_mushroom',
+  'boss_moss_golem', 'boss_horn_bison', 'mega_world_treant',
   'desert_scorpion', 'desert_mummy', 'desert_beetle', 'boss_sand_pharaoh', 'mega_sun_sphinx',
   'ice_wisp', 'ice_yeti', 'ice_knight', 'boss_frost_giant', 'mega_frost_dragon',
 ];
@@ -199,7 +201,7 @@ export function DevMonsterInspector() {
     }
   };
 
-  const triggerHero = (action: 'attack' | 'crit' | 'cleave' | 'whirlwind' | 'war_cry' | 'hero_hit') => {
+  const triggerHero = (action: 'attack' | 'crit' | 'cleave' | 'whirlwind' | 'war_cry' | 'bulwark' | 'sunder' | 'hero_hit') => {
     const now = getCombatNow();
     if (action === 'attack' || action === 'crit') {
       const isCrit = action === 'crit';
@@ -251,6 +253,25 @@ export function DevMonsterInspector() {
         vfxEvents: pushManyVfx(s.vfxEvents, [{ type: 'war_cry' }], now),
         floatingDamages: pushDmg(s.floatingDamages, { amount: 0, isCrit: false, isSkill: true, isSkillCallout: true, label: '戰吼！' }, now),
       }));
+    } else if (action === 'bulwark') {
+      useGameStore.setState((s) => ({
+        heroWindupRatio: 0, lastSkillAt: now, lastSkillId: 'iron_bulwark',
+        // A hair above the last value, so pressing it again unfolds the shield again
+        bulwarkRemaining: s.bulwarkRemaining === 8 ? 8.01 : 8,
+        floatingDamages: pushDmg(s.floatingDamages, { amount: 0, isCrit: false, isSkill: true, isSkillCallout: true, label: '不動壁壘！' }, now),
+      }));
+    } else if (action === 'sunder') {
+      useGameStore.setState((s) => ({
+        heroWindupRatio: 0, lastSkillAt: now, lastSkillId: 'sunder_thrust',
+        floatingDamages: pushDmg(s.floatingDamages, { amount: 0, isCrit: false, isSkill: true, isSkillCallout: true, label: '裂甲突刺！' }, now),
+      }));
+      scheduleAt(200, (hitNow) => {
+        useGameStore.setState((s) => ({
+          lastEnemyHitAt: hitNow, lastEnemyHitComboDir: 1,
+          vfxEvents: pushManyVfx(s.vfxEvents, [{ type: 'sunder_thrust' }, { type: 'enemy_hit', isCrit: true, comboDir: 1 }], hitNow),
+          floatingDamages: pushDmg(s.floatingDamages, { amount: 5210, isCrit: true, isSkill: true }, hitNow),
+        }));
+      });
     } else if (action === 'hero_hit') {
       useGameStore.setState((s) => ({
         lastHeroHitAt: now,
@@ -335,6 +356,8 @@ export function DevMonsterInspector() {
             <button type="button" data-inspect="hero-cleave" style={btnStyle()} onClick={() => triggerHero('cleave')}>重劈斬</button>
             <button type="button" data-inspect="hero-whirlwind" style={btnStyle()} onClick={() => triggerHero('whirlwind')}>旋風斬</button>
             <button type="button" data-inspect="hero-warcry" style={btnStyle()} onClick={() => triggerHero('war_cry')}>戰吼</button>
+            <button type="button" data-inspect="hero-bulwark" style={btnStyle()} onClick={() => triggerHero('bulwark')}>不動壁壘</button>
+            <button type="button" data-inspect="hero-sunder" style={btnStyle()} onClick={() => triggerHero('sunder')}>裂甲突刺</button>
             <button type="button" data-inspect="hero-hit" style={btnStyle()} onClick={() => triggerHero('hero_hit')}>主角受擊</button>
           </div>
 

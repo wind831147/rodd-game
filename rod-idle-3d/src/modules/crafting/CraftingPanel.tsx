@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import type { EquipmentItem } from '../../shared/types';
+import type { CraftRecipe, EquipmentItem } from '../../shared/types';
 import { RARITY_META, SLOT_LABELS, getEquipmentIcon } from '../equipment';
 import { BIOMES } from '../world';
 import { formatCompactNum, formatNum } from '../../shared/format';
+import { blockHeldKey, useTimedConfirm } from '../../shared/ui/useTimedConfirm';
 import { useGameStore } from '../../store/gameStore';
-import { CRAFT_RECIPES, getRecipeDynamicCost, getRecipePreviewPower } from './craftingData';
+import {
+  CRAFT_RECIPES,
+  getRecipeDynamicCost,
+  getRecipePreviewPower,
+} from './craftingData';
 import './crafting.css';
 
 export function CraftingPanel() {
@@ -16,6 +21,7 @@ export function CraftingPanel() {
   const equipItem = useGameStore((s) => s.equipItem);
 
   const [craftedToast, setCraftedToast] = useState<EquipmentItem | null>(null);
+  const { armedKey, press } = useTimedConfirm();
   const toastTimerRef = useRef<number | null>(null);
 
   // Preload all 9 crafting icons so frames never flash blank on first open
@@ -54,6 +60,17 @@ export function CraftingPanel() {
     }
   };
 
+  const getPowers = (recipe: CraftRecipe) => {
+    const previewPower = getRecipePreviewPower(recipe, maxStageReached);
+    const currentPower = equipped[recipe.slot]?.powerScore ?? 0;
+    return { recipe, previewPower, currentPower, isUpgrade: previewPower > currentPower };
+  };
+  const all = CRAFT_RECIPES.map(getPowers);
+  const recipes = [...all.filter((r) => r.isUpgrade), ...all.filter((r) => !r.isUpgrade)];
+  const toastIsUpgrade =
+    craftedToast !== null &&
+    craftedToast.powerScore > (equipped[craftedToast.slot]?.powerScore ?? 0);
+
   return (
     <div className="craft-panel-root">
       {craftedToast && (
@@ -68,28 +85,29 @@ export function CraftingPanel() {
             </strong>
             <span className="craft-toast-power">（戰力 {formatCompactNum(craftedToast.powerScore)}）</span>
           </div>
-          <button
-            type="button"
-            className="hud-btn hud-btn-gold craft-toast-equip-btn"
-            onClick={handleQuickEquip}
-          >
-            ⚡ 立即穿戴
-          </button>
+          {toastIsUpgrade ? (
+            <button
+              type="button"
+              className="hud-btn hud-btn-gold craft-toast-equip-btn"
+              onClick={handleQuickEquip}
+            >
+              ⚡ 立即穿戴
+            </button>
+          ) : (
+            <span className="craft-toast-power">已放入背包</span>
+          )}
         </div>
       )}
 
       <div className="tab-scroll-list">
         <div className="recipe-grid">
-          {CRAFT_RECIPES.map((recipe) => {
+          {recipes.map(({ recipe, previewPower, currentPower, isUpgrade }) => {
             const meta = RARITY_META[recipe.rarity];
             const { goldCost, materialCost, effectiveStage } = getRecipeDynamicCost(
               recipe,
               maxStageReached,
             );
             const canAfford = gold >= goldCost && materials >= materialCost;
-            const previewPower = getRecipePreviewPower(recipe, maxStageReached);
-            const currentPower = equipped[recipe.slot]?.powerScore ?? 0;
-            const isUpgrade = previewPower > currentPower;
 
             return (
               <div
@@ -146,11 +164,20 @@ export function CraftingPanel() {
                 </div>
                 <button
                   type="button"
-                  className="hud-btn hud-btn-gold"
+                  className={`hud-btn ${isUpgrade ? 'hud-btn-gold' : 'recipe-weaker-btn'}`}
                   disabled={!canAfford}
-                  onClick={() => handleCraft(recipe.id)}
+                  onKeyDown={blockHeldKey}
+                  onClick={() =>
+                    isUpgrade
+                      ? handleCraft(recipe.id)
+                      : press(recipe.id, () => handleCraft(recipe.id))
+                  }
                 >
-                  鍛造
+                  {isUpgrade
+                    ? '鍛造'
+                    : armedKey === recipe.id
+                      ? `確認？戰力 ${formatCompactNum(currentPower)} → ${formatCompactNum(previewPower)}`
+                      : '仍要鍛造'}
                 </button>
               </div>
             );

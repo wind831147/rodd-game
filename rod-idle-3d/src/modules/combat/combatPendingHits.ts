@@ -1,0 +1,287 @@
+import type {
+  ActiveEnemy,
+  BattleLogEntry,
+  CombatVfxEvent,
+  FloatingDamage,
+  GameState,
+  HeroDebuffRuntime,
+  HeroStats,
+  PendingEnemyHit,
+  PendingSkillHit,
+} from '../../shared/types';
+import { nextId, pushLog } from '../../shared/format';
+import { computeEnemyHitDamage } from '../enemies/enemyTraits';
+import { SKILLS, SUNDER_DURATION, getBulwarkReduction, getSkillMultiplier } from '../skills/skillsData';
+import { playSfx } from '../audio';
+import { DEBUFF_META, applyHeroDebuffs, formatDebuffLogMessage } from './combatDebuffs';
+import { applyPackDamage, getPrimaryTarget, isWaveCleared } from './combatPack';
+import { pushCappedVfxEvent, pushDamageFloat, shouldTriggerClashSpark } from './combatVfxQueue';
+
+export function resolvePendingSkillHits(
+  s: GameState,
+  enemies: ActiveEnemy[],
+  stats: HeroStats,
+  dt: number,
+  now: number,
+  lastShakeAt: number,
+  vfxEvents: CombatVfxEvent[],
+  floatingDamages: FloatingDamage[],
+  logs: BattleLogEntry[],
+): {
+  enemies: ActiveEnemy[];
+  remainingHits: PendingSkillHit[];
+  lastEnemyHitAt: number;
+  lastEnemyHitComboDir: 1 | -1;
+  lastShakeAt: number;
+  hitStopRemaining: number;
+  vfxEvents: CombatVfxEvent[];
+  floatingDamages: FloatingDamage[];
+  logs: BattleLogEntry[];
+} {
+  if (s.pendingSkillHits.length === 0 || isWaveCleared(enemies)) {
+    return {
+      enemies,
+      remainingHits: [],
+      lastEnemyHitAt: s.lastEnemyHitAt,
+      lastEnemyHitComboDir: s.lastEnemyHitComboDir,
+      lastShakeAt,
+      hitStopRemaining: 0,
+      vfxEvents,
+      floatingDamages,
+      logs,
+    };
+  }
+
+  let curEnemies = enemies;
+  let nextVfx = vfxEvents;
+  let nextFloats = floatingDamages;
+  let nextLogs = logs;
+  let lastEnemyHitAt = s.lastEnemyHitAt;
+  let lastEnemyHitComboDir = s.lastEnemyHitComboDir;
+  let nextShakeAt = lastShakeAt;
+  let hitStopRemaining = 0;
+  const remainingHits: PendingSkillHit[] = [];
+
+  for (const hit of s.pendingSkillHits) {
+    const nextDelay = hit.delayRemaining - dt;
+    if (nextDelay > 0) {
+      remainingHits.push({ ...hit, delayRemaining: nextDelay });
+      continue;
+    }
+    if (isWaveCleared(curEnemies)) continue;
+
+    const def = SKILLS[hit.skillId];
+    const rt = s.skills[hit.skillId];
+    const isSunder = hit.skillId === 'sunder_thrust';
+    const isHeavy = hit.skillId === 'heavy_cleave';
+    const comboDir: 1 | -1 = isHeavy || isSunder ? 1 : hit.hitIndex % 2 === 1 ? -1 : 1;
+
+    const targetsBefore = curEnemies;
+    const packRes = applyPackDamage({
+      enemies: curEnemies,
+      mode: isSunder ? 'single' : isHeavy ? 'cleave_splash' : 'whirlwind_aoe',
+      isSunder,
+      baseDamage: stats.atk * getSkillMultiplier(hit.skillId, rt.level),
+      critRate: Math.min(0.95, stats.critRate + 0.15),
+      critDmg: stats.critDmg,
+      isSkill: true,
+      comboDir,
+      now,
+      vfxEvents: nextVfx,
+      floatingDamages: nextFloats,
+    });
+
+    curEnemies = packRes.enemies;
+    nextVfx = packRes.vfxEvents;
+    nextFloats = packRes.floatingDamages;
+    lastEnemyHitAt = now;
+    lastEnemyHitComboDir = comboDir;
+
+    if (isHeavy) {
+      if (now - nextShakeAt >= 600) nextShakeAt = now;
+      hitStopRemaining = Math.max(hitStopRemaining, 0.06);
+      playSfx('skill_cleave', s.muted, s.biome);
+      nextVfx = pushCappedVfxEvent(
+        nextVfx,
+        { id: nextId(), type: 'heavy_cleave', isCrit: true, comboDir, createdAt: now },
+        now,
+      );
+      if (shouldTriggerClashSpark(now, s.lastEnemyAttackAt)) {
+        nextVfx = pushCappedVfxEvent(
+          nextVfx,
+          { id: nextId(), type: 'clash_spark', createdAt: now },
+          now,
+        );
+      }
+      nextLogs = pushLog(
+        nextLogs,
+        'skill',
+        packRes.hitCount > 1
+          ? `【${def.name}】重劈命中並濺射 ${packRes.hitCount} 名敵人，合計造成 ${packRes.totalDmg.toLocaleString()} 點傷害！`
+          : `【${def.name}】造成 ${packRes.totalDmg.toLocaleString()} 點傷害！`,
+      );
+      continue;
+    }
+
+    if (isSunder) {
+      playSfx('skill_sunder', s.muted, s.biome);
+      const target = getPrimaryTarget(targetsBefore);
+      nextVfx = pushCappedVfxEvent(
+        nextVfx,
+        { id: nextId(), type: 'sunder_thrust', originX: target?.originX, originZ: target?.originZ, createdAt: now },
+        now,
+      );
+      nextLogs = pushLog(
+        nextLogs,
+        'skill',
+        `【${def.name}】刺穿 ${target?.name ?? '敵人'} 造成 ${packRes.totalDmg.toLocaleString()} 點傷害，裂甲 ${SUNDER_DURATION} 秒！`,
+      );
+      continue;
+    }
+
+    playSfx('slash', s.muted, s.biome);
+    if (hit.hitIndex === 2 || isWaveCleared(curEnemies)) {
+      nextLogs = pushLog(
+        nextLogs,
+        'skill',
+        `【${def.name}】第 ${hit.hitIndex + 1} 段橫掃 ${packRes.hitCount} 名敵人，合計造成 ${packRes.totalDmg.toLocaleString()} 點傷害！`,
+      );
+    }
+  }
+
+  return {
+    enemies: curEnemies,
+    remainingHits: isWaveCleared(curEnemies) ? [] : remainingHits,
+    lastEnemyHitAt,
+    lastEnemyHitComboDir,
+    lastShakeAt: nextShakeAt,
+    hitStopRemaining,
+    vfxEvents: nextVfx,
+    floatingDamages: nextFloats,
+    logs: nextLogs,
+  };
+}
+
+export function resolvePendingEnemyHits(
+  s: GameState,
+  heroHp: number,
+  heroDebuffs: HeroDebuffRuntime[],
+  stats: HeroStats,
+  /** Whether 不動壁壘 is up when the hit lands counts, not when it was cast */
+  bulwarkRemaining: number,
+  dt: number,
+  now: number,
+  lastHeroHitAt: number,
+  lastShakeAt: number,
+  floatingDamages: FloatingDamage[],
+  logs: BattleLogEntry[],
+): {
+  remainingHits: PendingEnemyHit[];
+  heroHp: number;
+  heroDebuffs: HeroDebuffRuntime[];
+  lastHeroHitAt: number;
+  lastShakeAt: number;
+  floatingDamages: FloatingDamage[];
+  logs: BattleLogEntry[];
+  fatalEnemyName: string | null;
+} {
+  if (s.pendingEnemyHits.length === 0) {
+    return {
+      remainingHits: [],
+      heroHp,
+      heroDebuffs,
+      lastHeroHitAt,
+      lastShakeAt,
+      floatingDamages,
+      logs,
+      fatalEnemyName: null,
+    };
+  }
+
+  let nextHp = heroHp;
+  let nextDebuffs = heroDebuffs;
+  let nextHeroHitAt = lastHeroHitAt;
+  let nextShakeAt = lastShakeAt;
+  let nextFloats = floatingDamages;
+  let nextLogs = logs;
+  let fatalEnemyName: string | null = null;
+  const remainingHits: PendingEnemyHit[] = [];
+
+  for (const hit of s.pendingEnemyHits) {
+    const nextDelay = hit.delayRemaining - dt;
+    if (nextDelay > 0) {
+      remainingHits.push({ ...hit, delayRemaining: nextDelay });
+      continue;
+    }
+    if (nextHp <= 0) continue;
+
+    const mitigated = computeEnemyHitDamage({
+      raw: hit.rawDamage,
+      isSkill: true,
+      trait: hit.trait,
+      heroDef: stats.def,
+      heroMaxHp: stats.maxHp,
+      bulwarkReduction: bulwarkRemaining > 0 ? getBulwarkReduction(s.skills.iron_bulwark.level) : 0,
+    });
+    nextHp = Math.max(0, nextHp - mitigated);
+    nextHeroHitAt = now;
+    if (now - nextShakeAt >= 600) nextShakeAt = now;
+    playSfx('slash', s.muted, s.biome);
+    nextFloats = pushDamageFloat(nextFloats, {
+      id: nextId(),
+      amount: mitigated,
+      isCrit: true,
+      isSkill: true,
+      isHeroDamage: true,
+      label: hit.skillName,
+      createdAt: now,
+    });
+    nextLogs = pushLog(
+      nextLogs,
+      'combat',
+      `⚡ ${hit.enemyName} 施放【${hit.skillName}】對羅德造成 ${mitigated.toLocaleString()} 點重創！`,
+    );
+
+    if (nextHp > 0 && hit.debuffs && hit.debuffs.length > 0) {
+      const debRes = applyHeroDebuffs(nextDebuffs, hit.debuffs, hit.enemyName);
+      nextDebuffs = debRes.next;
+      if (debRes.applied.length > 0) {
+        const labels = debRes.applied.map((d) => `${DEBUFF_META[d.id].icon} ${DEBUFF_META[d.id].name}！`);
+        nextFloats = [
+          ...nextFloats,
+          {
+            id: nextId(),
+            amount: 0,
+            isCrit: false,
+            isSkill: false,
+            isDebuffCallout: true,
+            label: labels.join(' '),
+            createdAt: now,
+          },
+        ];
+        nextLogs = pushLog(
+          nextLogs,
+          'combat',
+          formatDebuffLogMessage(
+            hit.enemyName,
+            debRes.applied.map((d) => d.id),
+            debRes.applied.map((d) => d.duration),
+          ),
+        );
+      }
+    }
+
+    if (nextHp <= 0 && !fatalEnemyName) fatalEnemyName = hit.enemyName;
+  }
+
+  return {
+    remainingHits: nextHp <= 0 ? [] : remainingHits,
+    heroHp: nextHp,
+    heroDebuffs: nextDebuffs,
+    lastHeroHitAt: nextHeroHitAt,
+    lastShakeAt: nextShakeAt,
+    floatingDamages: nextFloats,
+    logs: nextLogs,
+    fatalEnemyName,
+  };
+}

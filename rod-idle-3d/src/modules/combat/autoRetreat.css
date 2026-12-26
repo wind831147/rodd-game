@@ -1,0 +1,97 @@
+/* V7.22: a fallen hero goes on by itself */
+.farm-retreat-notice {
+  position: fixed;
+  top: 30%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 35;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(420px, 92vw);
+  padding: 12px 20px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  font-size: 14px;
+  color: #ecfeff;
+  background: rgba(24, 10, 18, 0.92);
+  border: 1.5px solid rgba(251, 113, 133, 0.75);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.55);
+  animation: biomeFadeIn 0.2s ease-out;
+}
+
+.farm-retreat-notice strong {
+  font-size: 16px;
+  color: #ffe4e6;
+}
+
+/* Over the title of the panel, clear of everything that can be pressed often */
+.farm-retreat-notice.is-panel-open {
+  top: 8px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+}
+
+.farm-retreat-notice.is-panel-open strong {
+  font-size: 13px;
+}
+
+.defeat-countdown {
+  width: 100%;
+  min-height: 52px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex-shrink: 0;
+  color: #cffafe;
+  background: rgba(14, 116, 144, 0.32);
+  border: 1px solid rgba(103, 232, 249, 0.6);
+}
+
+.defeat-countdown strong {
+  font-size: 14.5px;
+}
+
+.defeat-countdown span {
+  font-size: 12px;
+  color: #a5f3fc;
+}
+
+.defeat-countdown.is-stopped {
+  color: #e2e8f0;
+  background: rgba(51, 65, 85, 0.5);
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.defeat-countdown.is-stopped span {
+  color: #cbd5e1;
+}
+
+.retreat-note {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 7px 7px 11px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #e2e8f0;
+}
+
+.retreat-note-text {
+  flex: 1;
+}
+
+.retreat-note-close {
+  flex-shrink: 0;
+  min-width: 36px;
+  min-height: 36px;
+}

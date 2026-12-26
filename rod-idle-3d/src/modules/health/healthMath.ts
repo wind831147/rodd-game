@@ -1,10 +1,15 @@
-export const DEF_MITIGATION_K = 1.45;
+export const DEF_MITIGATION_K = 2.2;
+
+/** Share of a raw hit that gets through defense (0..1] */
+export function getMitigationRatio(rawAtk: number, def: number): number {
+  const safeAtk = Math.max(1, rawAtk);
+  const safeDef = Math.max(0, def);
+  return safeAtk / (safeAtk + safeDef * DEF_MITIGATION_K);
+}
 
 export function computeMitigatedDamage(rawAtk: number, def: number): number {
   const safeAtk = Math.max(1, rawAtk);
-  const safeDef = Math.max(0, def);
-  const ratio = safeAtk / (safeAtk + safeDef * DEF_MITIGATION_K);
-  return Math.max(1, Math.round(safeAtk * ratio));
+  return Math.max(1, Math.round(safeAtk * getMitigationRatio(safeAtk, def)));
 }
 
 export function computeHeroRegen(

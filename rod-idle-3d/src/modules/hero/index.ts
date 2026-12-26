@@ -8,7 +8,9 @@ export {
   getUpgradeHardCap,
   getUpgradeMaxLevel,
 } from './heroData';
+export { getCheapestUpgradeCost, getUnplacedPoints } from './heroBuilds';
 export { createHeroSlice, type HeroSlice } from './heroSlice';
-export { HeroPanel, UpgradeRow, useHoldRepeat } from './HeroPanel';
+export { HeroPanel } from './HeroPanel';
+export { UpgradeRow } from './UpgradeRow';
 export { HeroModel, type HeroModelProps } from './HeroModel';
 export { WeaponPreviewModal } from './WeaponPreviewModal';

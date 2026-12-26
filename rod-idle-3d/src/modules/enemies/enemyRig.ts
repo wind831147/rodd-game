@@ -9,6 +9,10 @@ export const ENEMY_RIG_PROFILES: Record<EnemyModelId, EnemyRigProfile> = {
   forest_slime: { archetype: 'slime', attackStyle: 'bounce', skillStyle: 'ranged_spit', meleeLunge: 2.4, skillLunge: 0.44, bobAmp: 0.03, bobSpeed: 3.4 },
   forest_goblin: { archetype: 'biped', attackStyle: 'club_chop', skillStyle: 'melee_frenzy_slash', meleeLunge: 2.4, skillLunge: 2.05, bobAmp: 0.04, bobSpeed: 3.2 },
   forest_wolf: { archetype: 'quadruped', attackStyle: 'pounce_bite', skillStyle: 'melee_frenzy_slash', meleeLunge: 2.3, skillLunge: 2.0, bobAmp: 0.035, bobSpeed: 3.4 },
+  forest_wasp: { archetype: 'floating', attackStyle: 'wisp_dash', skillStyle: 'melee_frenzy_slash', meleeLunge: 2.35, skillLunge: 2.0, bobAmp: 0.12, bobSpeed: 4.6, wingRate: 30, leanScale: 0.5 },
+  forest_boar: { archetype: 'quadruped', attackStyle: 'horn_gore', skillStyle: 'melee_horn_charge', meleeLunge: 2.3, skillLunge: 2.05, bobAmp: 0.03, bobSpeed: 2.6, leanScale: 0.45 },
+  forest_mushroom: { archetype: 'slime', attackStyle: 'bounce', skillStyle: 'ranged_spit', meleeLunge: 2.2, skillLunge: 0.44, bobAmp: 0.02, bobSpeed: 1.8 },
+  boss_horn_bison: { archetype: 'quadruped', attackStyle: 'horn_gore', skillStyle: 'melee_horn_charge', meleeLunge: 1.7, skillLunge: 1.5, bobAmp: 0.035, bobSpeed: 1.9, leanScale: 0.3 },
   boss_moss_golem: { archetype: 'biped', attackStyle: 'double_slam', skillStyle: 'melee_heavy_slam', meleeLunge: 1.95, skillLunge: 1.7, bobAmp: 0.04, bobSpeed: 2.1 },
   mega_world_treant: { archetype: 'winged_colossus', attackStyle: 'double_slam', skillStyle: 'melee_heavy_slam', meleeLunge: 1.55, skillLunge: 1.42, bobAmp: 0.03, bobSpeed: 1.7 },
 
@@ -128,7 +132,7 @@ export function animateEnemyRig(rig: CapturedRig, profile: EnemyRigProfile, inp:
   let rArmX = idleArm, rArmY = 0, rArmZ = 0, rArmPy = 0, rArmPz = 0;
   let headX = breath * 0.045, headY = Math.sin(t * 1.45) * 0.055, headZ = 0;
   let jawOpen = Math.max(0, breath) * 0.05;
-  let wingRate = 2.4, wingAmp = 0.22, wingLift = 0, wingSweepY = 0;
+  let wingRate = profile.wingRate ?? 2.4, wingAmp = 0.22, wingLift = 0, wingSweepY = 0;
   let tailX = 0, tailTipX = Math.sin(t * speed * 1.7) * 0.1;
   let frontRear = 0, frontRightStrike = 0;
   let orbitScale = 1, coreScale = 1 + Math.sin(t * 4.2) * 0.08, corePz = 0;
@@ -148,6 +152,8 @@ export function animateEnemyRig(rig: CapturedRig, profile: EnemyRigProfile, inp:
       coreScale += 0.24 * (c + h * 0.8);
     } else if (sStyle === 'melee_horn_charge') {
       headX = 0.62 * c - 0.98 * h; coreScale += 0.18 * (c + h);
+      // Low heads would go through the ground: rear up instead, then come down
+      if (profile.archetype === 'quadruped') { frontRear = 0.62 * c - 0.4 * h; headX = 0.4 * c - 0.7 * h; }
     } else if (sStyle === 'melee_frenzy_slash') {
       if (aStyle === 'lance_thrust') {
         lArmX = -0.58 * c - 0.45 * h; lArmY = 0.45 * c + 0.35 * h;
@@ -198,6 +204,7 @@ export function animateEnemyRig(rig: CapturedRig, profile: EnemyRigProfile, inp:
       tailX = -0.24 * c + 0.34 * h; tailTipX = -0.18 * c + 0.42 * h;
     } else if (aStyle === 'horn_gore') {
       headX = 0.46 * c - 0.78 * h;
+      if (profile.archetype === 'quadruped') frontRightStrike = -0.7 * c + 0.4 * h;
     } else if (aStyle === 'wisp_dash') {
       orbitScale = 1 - 0.34 * c - 0.22 * h; headX += 0.18 * c + 0.24 * h; coreScale += 0.22 * (c + h);
     } else if (aStyle === 'pounce_bite') {

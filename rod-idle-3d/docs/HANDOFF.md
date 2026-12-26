@@ -1,6 +1,6 @@
 # 《羅德放置 3D》AI 交接現況總覽（HANDOFF）
 
-> **最後更新**：2026-12-25（V7.12 多隻小怪群戰、Boss 護衛小怪、AOE 溫和遞減分攤與高壓 Boss Debuff 系統）
+> **最後更新**：2026-12-26（V7.22：戰敗後自動退到守得住的關繼續農怪，農怪狀態會存檔。V7.21：森林三隻新小怪、第二隻 Boss 荊角巨牛、重選關卡不再有好處。V7.20：選最遠的關就是真的挑戰，戰敗後開 Boss 卡不先按第一下。V7.19：新技能不動壁壘與裂甲突刺、小怪與 Boss 各一組技能、快轉不再變難、戰吼調弱。V7.18：零效果強化不收錢、下一隻 Boss 卡、版面不互蓋。V7.17：分解可復原、滿包自動分解最弱裝備、匯入前備份、第 1–10 關精英與兩隻一波、飄字描邊與火山亮度；S20 以後的 Boss 數值沿用 V7.15）
 > **線上正式網址**：https://wind831147.github.io/rodd-game/
 > **GitHub 倉庫**：https://github.com/wind831147/rodd-game
 
@@ -12,25 +12,28 @@
 - **視角與版面**：第三人稱主角斜後方視角（`1C`）、全畫面 3D 浮空島＋毛玻璃懸浮 HUD（`2B`）；手機端（`<= 640px`）為無框融合頂部 HUD＋滿版 App 式功能頁＋貼底固定 5 分頁 Dock，直式手機自動調寬 `fov`。
 - **三生態區與三階敵人（150 關主線＋無盡輪迴）**：
   - `1–50 關` 翠綠森林 → `51–100 關` 灼熱沙漠 → `101–150 關` 永凍冰原。
-  - 一般關卡採**漸進多怪群戰制**（`1–10 關` 5 波 × 1 隻 → `11–50 關` 3 波 × 2 隻 → `51+ 關` 2 波 × 3 隻三角陣型；單隻擊倒即時結算掉寶與死亡碎裂，整波清完 `0.55s` `respawning` 呼吸停頓，清關開啟 A → 傳送門 → B 奔跑轉場）。
-  - **Boss 攜帶護衛與高壓 Debuff**：每 10 關大 Boss（`S10` 單挑教學、`S20–40` 攜帶 1 名護衛、`S50+` 攜帶 2 名左右翼護衛；優先清護衛同時頂部金色血條固定鎖定 Boss）與每 50 關終極大 Boss；Boss 施放技能依生態區輪替施加高壓 Debuff：**虛弱（攻/速 `-30%`）**、**沉默（封鎖主動與自動技能 `4.5–5.5s`）**、**破甲（防禦 `-35%`）**，搭配約 4 秒反打窗口維持壓迫感與操作節奏。
+  - 一般關卡採**漸進多怪群戰制**（`1–5 關` 5 波 × 1 隻 → `6–50 關` 3 波 × 2 隻 → `51+ 關` 2 波 × 3 隻三角陣型；單隻擊倒即時結算掉寶與死亡碎裂，整波清完 `0.55s` `respawning` 呼吸停頓，清關開啟 A → 傳送門 → B 奔跑轉場）。
+  - **Boss 攜帶護衛與高壓 Debuff**：每 10 關大 Boss（`S10` 單挑教學、`S20–40` 攜帶 1 名護衛、`S50+` 攜帶 2 名左右翼護衛、`S60+` 岩甲 Boss 單獨出場；優先清護衛同時頂部金色血條固定鎖定 Boss）與每 50 關終極大 Boss；Boss 施放技能依生態區輪替施加高壓 Debuff：**虛弱（攻/速 `-30%`）**、**沉默（封鎖主動與自動技能 `4.5–5.5s`）**、**破甲（防禦 `-35%`）**，搭配約 4 秒反打窗口維持壓迫感與操作節奏。
+  - **Boss 特性（V7.14）**：第 20 關起依 `岩甲 → 裂傷 → 重擊 → 再生` 循環，第 10 關沒有特性；血條下方顯示名稱與效果，前一段一般關卡會先預告。V7.16 起 Boss 名稱加上特性，模型也有對應外觀（`bossTraitLook.ts`）。每隻 Boss 各有攻擊與生命倍率（V7.15，見 `BALANCE.md` §1.3）。
+  - **森林的怪（V7.21）**：第 1–10 關維持三隻舊怪；第 11–50 關每 5 關換一組，陸續加入翠翼毒蜂、荊背野豬（一進場就衝撞）、炸孢菇（第一下就是技能）。大 Boss 第 10、30 關是魔像，第 20、40 關是荊角巨牛。第 151 關起的森林循環相同。
+  - **精英怪（V7.14）**：第 15、25、35… 關最後一波的第一隻，帶有 5 關後 Boss 的特性，擊敗多得 3 素材。 V7.17 起第 3、5、7、9 關也有，依序教重擊、裂傷、岩甲、再生（`enemies/earlyStages.ts`）；精英放大 1.2 倍並有特性色光環。
   - **AOE 技能定位差異與溫和分攤**：普攻＝單體鎖定 100%；《重劈斬》＝主目標 100%＋周圍 45% 順劈濺射；《旋風斬》＝全場 AOE 溫和遞減分攤（1 隻 100% / 2 隻各 75% / 3 隻各 60%）。
-  - **Boss 戰無時間倒數**：純血量與坦度生死對決；陣亡進入 `defeated` 倒地畫面，可在暫停狀態直接強化換裝後選擇「滿血再戰」或「退回上一關安全農怪」。
+  - **Boss 戰無時間倒數**：純血量與坦度生死對決；陣亡進入 `defeated` 倒地畫面，顯示戰敗報告（輸在哪、最多 3 條附按鈕的建議；開著面板時縮成一行），可在暫停狀態直接強化換裝後選擇再戰（**只有 Boss 關**戰敗後直接重打同一關會技能就緒，按鈕寫「滿血・技能就緒再戰」；一般關寫「滿血再戰」，保留原本冷卻、清除戰吼，否則一直死一直再戰比農怪還賺；**Boss 關**戰敗後改去別關會失去戰吼並重新冷卻，一般關倒下後離開冷卻照舊（V7.19），Boss 戰沒打完就離開則所有技能完整冷卻；農怪時按「挑戰」、選關、走路到 Boss 都不會）或「退回上一關農怪」。
 - **RO 式漸進節奏**：
   - 基礎攻速 **`1.04 次/秒`**（參考 RO 剛轉職單手劍士），每級強化 `+0.03`、`aspdLevel` 硬上限 **`48`**（橫跨三區漸進拉升至 `2.45 次/秒`），漸進拉長 TTK（前期小怪 4–6s → 中期 7–11s → 後期 10–15s；大王 18–30s；終極王 28–45s）。
-  - 4 段陡峭 RO 經驗曲線（Lv.1–15 快升 → Lv.16–45 穩升 → Lv.46–80 陡升 → Lv.81+ 高等練功），搭配自然回血 **`0.7% maxHp/s`**、**`DEF_MITIGATION_K = 1.45`** 相對抗衡減傷與「線性新手基礎血防 → `hpLevel/defLevel` 佔中後期 85%–97% 本體坦度」設計，使全段 `S1–S150` 維持真實血線壓力並徹底根治純輸出防血 ROI 倒掛。
-  - 三重自動化回歸把關：無強化／無換裝玩家於第 `7` 關（Lv.9）陣亡、不點防血之純輸出玻璃大砲於第 `20` 關大王（Lv.19）陣亡、積極均衡玩家於 `Lv.74` 順暢通關 150 關（`verify.mjs` S150 終極王 `33.5s` / `MinHP 37.6%` / 體質 `48/59/52%`；5 種子實機引擎 `balanced_active`、`dps_focused`、`drops_only_no_craft` 皆 100% 通關且 0/7 ROI 倒掛）；舊存檔裝備於載入／匯入時經 `normalizeItem` 自動遷移重算並鉗制血量上限；151+ 無盡輪迴搭配四段平滑費用維持長線推進節奏。
+  - 4 段陡峭 RO 經驗曲線（Lv.1–15 快升 → Lv.16–45 穩升 → Lv.46–80 陡升 → Lv.81+ 高等練功），搭配自然回血 **`0.7% maxHp/s`** 與 **`DEF_MITIGATION_K = 2.2`** 相對抗衡減傷。
+  - **難度定位（V7.15）**：平均配點的玩家**本來就會卡在 Boss**，農怪升級或準備 Boss 配點後才過關；只點攻擊的玩家明顯更辛苦。`verify.mjs` 以 `scripts/balanceSim.mjs` 模擬五種玩家：無強化（S8 陣亡）、只點攻擊（S20 首敗）、平均配點、兩套配點、只點攻擊並重試（目前數字見 `BALANCE.md` §2）。舊存檔裝備於載入／匯入時經 `normalizeItem` 自動遷移重算並鉗制血量上限；151+ 無盡輪迴的特性、Boss 攻擊與生命倍率沿用同特性最後數值，**尚未校準**。
   - 普通暴擊完全關閉鏡頭晃動防疲勞（僅主動技能與 Boss 技能觸發且具 600ms 節流）；施放技能主角頭頂喊招；戰吼 `0.65s` 完整舉劍咆哮硬直；旋風斬 `1.0s` 慢速迴旋＋3 段依序跳傷。
 - **啟動封面與全域導覽**：
   - 每次開啟顯示 3D 待機封面與主目錄（暫停戰鬥模擬），提供「繼續冒險／開始遊戲」、「💾 存檔備份／還原」與「重新開始遊戲（二次確認清檔）」。
   - 右上角「⋯」選單（桌機／手機統一圖示）置頂提供「🏠 回到目錄（無損暫停並返回封面）」、「💾 存檔備份／還原（單手彈窗，附一鍵複製、貼上快捷與即時解碼預覽防呆，開啟期間暫停戰鬥與隱藏 3D 浮字）」與音效開關，並將跳關／天氣／+資源收折於「🔧 預覽與除錯工具 ▾」。
-  - 所有非戰鬥功能分頁標題列右上角固定「🏠 返回主畫面」按鈕（不遮擋面板內容）；開啟分頁或彈窗時自動隱藏 3D 傷害浮字；戰敗視窗提供「🗺️ 選擇地圖」任選已解鎖關卡安全農怪。
+  - 所有非戰鬥功能分頁標題列右上角固定「🏠 返回主畫面」按鈕（不遮擋面板內容）；開啟分頁或彈窗時自動隱藏 3D 傷害浮字；戰敗視窗的「🗺️ 選擇地圖」與頂部關卡膠囊共用 `StagePicker`，任選已到達的關卡農怪；Boss 戰中離開需再按一次。
 - **五大核心分頁**：
-  - **`角色`**：5 屬性總覽、金幣強化（全部 **1:1 受角色等級牽制**，顯示 `Lv.X / 上限` 與 `需升級解鎖`）、長按連續強化、點一下左側彈出智慧 `強化10次 / 強化N次`；暴擊（49）與攻速（48）達硬上限顯示 `MAX` 鎖定花費。
-  - **`裝備`**：左半邊 3 格已穿戴（點擊圖示彈窗查看詳情含 `%` 詞條）＋左下方 `⚡ 一鍵裝備` 與 `♻️ 一鍵分解`（點擊即分解不詢問，旁附 `⚙` 品質設定彈窗，預設僅勾選普通，且**絕不分解比身上同部位更強的裝備**）；右半邊部位分類＋小格網格；裝備具「固定值＋百分比雙詞條」，點選背包裝備於下方展開左右雙欄全屬性比較（**紅優綠劣**）。
-  - **`技能`**：每 10 級漸進解鎖學習（Lv.1 純普攻 → `Lv.2` 重劈斬 → `Lv.11` 旋風斬 → `Lv.21` 戰吼），達標時**不再自動塞入配置欄**，改由底部「技能」分頁脈動氣泡（`👇 點此學技能` / `👇 點此配置技能`）與技能頁內 2 步橫幅引導玩家點擊「✨ 學習技能」並放入 3 格主動技能配置欄（拖曳＋點擊配置／互換／卸下）；單招橫排雙按鈕 **`升級 +1` / `升級 +5`** 並支援穩重節奏**長按連續升級**、剩餘技能點顯示於面板左下角、標題列保留免費重置；單招上限 **`1 + floor(角色等級 / 2)`**。
-  - **`製作`**：9 種生態區鍛造配方（預載圖示無空白框、費用與預期戰力依有效關卡動態計算，永凍冰原配方於 151+ 無盡輪迴隨最高關卡延伸）；預期戰力優於目前裝備時顯示 `▲ 提升` 角標，鍛造成功於頂部顯示 3 秒橫幅含「⚡ 立即穿戴」。
-  - **`紀錄`（`📜 冒險紀錄`）**：聚焦於「🌙 離線與背景掛機效率」卡片（預設收合精簡列、線上 45% 效率、支援最高 24 小時離線與切背景／鎖屏補算、保留 `killsInStage` 原進度且領取回滿血）與視窗自適應「完整戰鬥紀錄」（200 筆上限、聊天室模式最新在最底、預設勾選「自動捲動最新」且手動上滑暫停跟隨、6 大分類：所有／戰鬥／技能／掉寶／經驗值／系統，與主畫面小紀錄框各自獨立篩選）；Base64 存檔碼匯出／匯入已移至右上角「⋯」選單與封面頁共用彈窗。
+  - **`角色`**：5 屬性總覽、金幣強化（全部 **1:1 受角色等級牽制**，顯示 `Lv.X / 上限` 與 `需升級解鎖`）、長按連續強化、點一下左側彈出智慧 `強化10次 / 強化N次`；攻擊／生命／防禦**共用價格**；上方有 `🗡️ 小怪配點`／`👑 Boss 配點` 分頁、自由點、`🔄 重新配點`（首次免費，之後 2%）、下一隻 Boss 卡（特性、配點與推薦技能，按兩次一起換好）；暴擊（49）與攻速（48）達硬上限顯示 `MAX` 鎖定花費。
+  - **`裝備`**：左半邊 3 格已穿戴（點擊圖示彈窗查看詳情含 `%` 詞條）＋左下方 `⚡ 一鍵裝備` 與 `♻️ 一鍵分解`（點擊即分解不詢問，旁附 `⚙` 品質設定彈窗，預設僅勾選普通，且**絕不分解比身上同部位更強的裝備**）；右半邊部位分類＋小格網格；裝備具「固定值＋百分比雙詞條」，點選背包裝備展開左右雙欄全屬性比較（寬 ≥641px 取代左欄，手機在下方；V7.18）（**紅優綠劣**）。
+  - **`技能`**：每 10 級漸進解鎖學習（Lv.1 純普攻 → `Lv.2` 重劈斬 → `Lv.11` 旋風斬 → `Lv.21` 戰吼 → `Lv.26` 不動壁壘 → `Lv.31` 裂甲突刺），上方分頁切換小怪／Boss 兩組技能（V7.19，各有欄位與等級、點數相同），達標時**不再自動塞入配置欄**，改由底部「技能」分頁脈動氣泡（`👇 點此學技能` / `👇 點此配置技能`）與技能頁內 2 步橫幅引導玩家點擊「✨ 學習技能」並放入 3 格主動技能配置欄（拖曳＋點擊配置／互換／卸下）；單招橫排雙按鈕 **`升級 +1` / `升級 +5`** 並支援穩重節奏**長按連續升級**、剩餘技能點顯示於面板左下角、標題列保留免費重置（4 秒內按兩次才執行）；單招上限 **`1 + floor(角色等級 / 2)`**。
+  - **`製作`**：9 種生態區鍛造配方（預載圖示無空白框、費用與預期戰力依有效關卡動態計算，永凍冰原配方於 151+ 無盡輪迴隨最高關卡延伸）；預期戰力優於目前裝備時顯示 `▲ 提升` 角標，較弱的配方要按第二次才鍛造；鍛造成功於頂部顯示 3 秒橫幅含「⚡ 立即穿戴」。
+  - **`紀錄`（`📜 冒險紀錄`）**：聚焦於「🌙 離線與背景掛機效率」卡片（預設收合精簡列、線上 45% 效率、支援最高 24 小時且單次最多約 2 級的離線與切背景／鎖屏補算、保留 `killsInStage` 原進度且領取回滿血）與視窗自適應「完整戰鬥紀錄」（200 筆上限、聊天室模式最新在最底、預設勾選「自動捲動最新」且手動上滑暫停跟隨、6 大分類：所有／戰鬥／技能／掉寶／經驗值／系統，與主畫面小紀錄框各自獨立篩選）；Base64 存檔碼匯出／匯入已移至右上角「⋯」選單與封面頁共用彈窗。
 - **動態天氣與音效**：
   - 4 種 3D 動態天氣（晴朗／雷雨／暴雪／火山）同步改變浮空島地板材質（雷雨濕透反光＋水窪、暴雪積雪霜蓋、火山暗色玄武岩＋脈動熔岩邊緣與裂縫）。
   - Web Audio 零素材 17 種分層音效（含手機首次觸控自動解鎖與壓縮器防爆音）。
@@ -46,16 +49,20 @@
 | `shared/vfxGeometry.ts` | 模組層級快取的純 Three.js 程序化幾何（9 組漸尖菱形月牙 `BufferGeometry`、8 角星芒與起跳環） |
 | `shared/format.ts` | 數字／時間／裝備屬性格式化與日誌輔助 |
 | `shared/styles/{base,shell}.css` | 全域變數、毛玻璃基底、貼底 Dock 與手機滿版抽屜外殼 |
+| `shared/ui/useTimedConfirm.ts` | 兩段確認（4 秒內再按一次才執行；前 0.3 秒的連點不算；呼叫 `press` 的按鈕都要加 `onKeyDown={blockHeldKey}`，避免按住 Enter 自動確認） |
+| `shared/ui/useHoldRepeat.ts` | 花錢按鈕：滑鼠按下即執行；觸控放開才執行、滑動取消、長按 0.3 秒連續，連續中滑動超過 10px 或捲動也停止 |
+| `shared/ui/useEscLayer.ts` | Esc 一次只關最上層；新的彈窗都要用它，不要自己聽 `keydown` |
+| `shared/styles/touchTarget.css` | 按鈕最小高度（電腦 28／手機 36／花錢或破壞性 40），必須最後載入 |
 | `shared/ui/AppShellHud.tsx` | 跨模組 `TabDrawer` 路由、`BottomDock` 與強化紅點／提示膠囊 |
-| `modules/health/` | 減傷回血公式、主角血條、怪物／Boss 浮空血條、3D 飄浮傷害與擊倒飛字 |
-| `modules/hero/` | RO 升級曲線、人物 Slice、長按／智慧 `+10` 面板、零分配動作解算器（`heroCombatPose.ts`）與可動頭／左臂 3D 大劍戰士 |
+| `modules/health/` | 減傷回血公式、主角血條、怪物／Boss 浮空血條、特性列與下一隻 Boss 特性標籤（`EnemyTraitRow.tsx`）、3D 飄浮傷害與擊倒飛字 |
+| `modules/hero/` | RO 升級曲線、人物 Slice、兩套配點純邏輯（`heroBuilds.ts`）、依特性放點（`traitBuild.ts`）與介面（`HeroBuildBar.tsx`、`UpgradeRow.tsx`、`NextBossCard.tsx`）、一次重配（`bossPlan.ts`）、零分配動作解算器（`heroCombatPose.ts`）與可動頭／左臂 3D 大劍戰士 |
 | `modules/equipment/` | 掉寶與分解公式、裝備 Slice、左右分欄裝備欄、詳情與品質分解彈窗 |
 | `modules/skills/` | 技能定義（含 `./icons/skills/*.jpg` 圖示路徑）、技能點與免費重置 Slice、配點面板（卡片與配置欄縮圖）、ARPG 正方純圖示冷卻列（`skillIcons.css`）、程式化月牙／星芒／旋風／戰吼 VFX |
 | `modules/crafting/` | 9 種配方與生態區上限、鍛造 Slice、製作面板 |
-| `modules/enemies/` | 15 種怪物資料、風格動作編排（`enemyChoreography.ts`）、六大體型可動骨架（`enemyRig.ts`）、分區 Low-Poly 模型（`Forest/Desert/IcefieldEnemyMeshes`）、R3F 隔離容器（`EnemyModel`）、雙邊檢視列（`DevMonsterInspector`）與 6 種敵方技能特效 |
+| `modules/enemies/` | 19 種怪物資料、技能與 Debuff 輪替表（`enemySkills.ts`）、森林陣容表（`forestRoster.ts`）、Boss／精英特性規則與公式（`enemyTraits.ts`）、風格動作編排（`enemyChoreography.ts`）、六大體型可動骨架（`enemyRig.ts`）、分區 Low-Poly 模型（`Forest/Desert/IcefieldEnemyMeshes`、V7.21 新怪 `ForestNewcomerMeshes`）、R3F 隔離容器（`EnemyModel`）、Boss 受擊微閃（`bossFlash.ts`）與特性外觀（`bossTraitLook.ts` 位置表、`BossTraitParts.tsx`）、雙邊檢視列（`DevMonsterInspector`）與 6 種敵方技能特效 |
 | `modules/world/` | 生態區與天氣規則、浮空島與傳送門、4 大 3D 天氣、無框頂部列與通關橫幅 |
-| `modules/combat/` | 核心模擬迴圈 Slice、多怪波次與 AOE 分傷（`combatPack.ts`）、敵群獨立回合（`combatEnemyTurn.ts`）、Boss Debuff 狀態引擎（`combatDebuffs.ts`）、VFX 併發節流與對拍映射（`combatVfxQueue.ts`）、`BattleScene` 總成、交鋒火花／起跳環、戰鬥紀錄與戰敗畫面 |
-| `modules/save/` | 24 小時離線與背景掛機計算（動態戰力＋自動分解掉寶）、`useOfflineLifecycle` 切背景監聽、Base64 存檔 Slice、單手 `SaveTransferModal` 備份／還原彈窗、封面頁與離線／破關彈窗 |
+| `modules/combat/` | 核心模擬迴圈 Slice、多怪波次與 AOE 分傷（`combatPack.ts`）、敵群獨立回合（`combatEnemyTurn.ts`）、Boss Debuff 狀態引擎（`combatDebuffs.ts`）、VFX 併發節流與對拍映射（`combatVfxQueue.ts`）、`BattleScene` 總成、交鋒火花／起跳環、戰鬥紀錄、戰敗畫面與戰敗報告（邏輯 `defeatReport.ts`、介面 `DefeatReportView.tsx`）、戰敗後自動退關（規則 `retreatRule.ts`、執行 `autoRetreat.ts`、畫面 `AutoRetreatViews.tsx`）、重新開打（`freshFight.ts`）、選關（`StagePicker.tsx`） |
+| `modules/save/` | 24 小時／單次約 2 級上限的離線與背景掛機計算（動態戰力＋自動分解掉寶）、`useOfflineLifecycle` 切背景監聽、Base64 存檔 Slice、單手 `SaveTransferModal` 備份／還原彈窗、封面頁與離線／破關彈窗 |
 | `modules/audio/` | 手機觸控解鎖壓縮器引擎與 17 種戰鬥／世界／UI 音效配方 |
 | `store/gameStore.ts` | 43 行純 Slice 組合器＋`localStorage` 持久化（鍵名 `rod-idle-3d-save-v2`） |
 | `App.tsx` / `main.tsx` | 總畫面組裝、載入所有模組 CSS 與呼叫 `initAudioUnlock()` |
@@ -72,7 +79,7 @@ npm run dev
 # 型別檢查與正式打包（必跑）
 npm --prefix rod-idle-3d run build
 
-# 架構紅線（0 循環依賴、CSS 完整性、單檔行數）＋ 150 關三重數值回歸（必跑）
+# 架構紅線（0 循環依賴、CSS 完整性、單檔行數）＋ 150 關五種玩家數值回歸（必跑）
 npm --prefix rod-idle-3d run verify
 
 # 2D 技能／裝備 SVG 高速轉檔與 46px 實景壓力測試表（@resvg/resvg-js + sharp）
@@ -88,14 +95,49 @@ git push origin main
 
 ## 4. 給下一位 AI 的建議起點
 
+- **兩套配點的規則（改關卡、存檔或主角屬性前必讀）**：
+  - `hero.builds` 是攻擊／生命／防禦的正本；`hero.upgrades` 是「目前套用」的等級。任何會改變 `stage`、匯入、載入或重置的程式，都必須先呼叫 `syncHeroBuild(hero, stage)` 再計算 `maxHp`。
+  - 兩套的總點數（含自由點）永遠相等；價格依總點數計算，所以重新配點不會讓強化變便宜。
+  - 傷害規則只寫在 `enemyTraits.ts`；直接命中（`combatEnemyTurn.ts`）、延遲遠程命中（`combatPhases.ts`）與 `balanceSim.mjs` 都呼叫同一份函式，不可複製公式。
+
 - **接手必讀補充**：
   - [GLOSSARY.md](./GLOSSARY.md) — 專案專屬術語表與不可推翻的玩家體驗紅線（紅優綠劣、即時一鍵分解、普通暴擊免晃動、技能配置欄等）。
-  - [BALANCE.md](./BALANCE.md) — 核心數值公式、RO 節奏目標、150 關三重模擬基準與新技能比例原則。
+  - [BALANCE.md](./BALANCE.md) — 核心數值公式、RO 節奏目標、150 關模擬基準與新技能比例原則。
   - [.agents/skills/lowpoly-monster-forge/SKILL.md](../../.agents/skills/lowpoly-monster-forge/SKILL.md) — 怪物與 Boss 3D 建模專屬 Skill（含 R3F `key` 防殘留、六大骨架關節與 `?inspect=1` 瀏覽器視覺驗收流程）。
   - [.agents/skills/rod-playtest-telemetry/SKILL.md](../../.agents/skills/rod-playtest-telemetry/SKILL.md) — 雙軌真實引擎試玩與遙測 Skill（改動戰鬥、英雄、裝備、鍛造或敵人數值前後必讀；規範 Helium High 實機 Store 1–150 關多流派／多種子遙測與 Helium Medium 實機瀏覽器試玩驗證）。
   - [.agents/skills/combat-vfx-choreography/SKILL.md](../../.agents/skills/combat-vfx-choreography/SKILL.md) — 雙邊戰鬥動作編排與純 Three.js 程式化 VFX Skill（含快取幾何、對拍同步、Z 軸分層、線性 PBR 蓄力發光與手機直式防遮擋紅線）。
   - [.agents/skills/combat-visual-critic/SKILL.md](../../.agents/skills/combat-visual-critic/SKILL.md) — 獨立戰鬥視覺評論員與量化驗收 Skill（定義 `?inspect=1` 慢動作／凍結幀契約、雙視口截圖矩陣與 100 分制 `>= 85` 通過門檻）。
-- 開發模式下可開啟 `http://localhost:5173/?inspect=1` 使用輕量 **DEV 戰鬥檢視列**（正式打包確認 100% Tree-shake 移除、不污染存檔），支援 **`1× / 0.25×` 慢動作、`📸 Freeze` 凍結幀、`⚔️ 同步交鋒`**、15 隻怪物、4 種天氣、6 種怪物動作與 6 種主角招式觸發。
+- **跳關與預覽工具**：開發伺服器照舊顯示；正式版只有網址加 `?debug=1` 才出現在「⋯」選單，一般玩家看不到。
+- **裝備進背包一律走 `addToBag`（`equipment/bag.ts`）**：滿 40 件時分解最弱的一件並給錢，不可再用 `slice` 丟棄。離線結算不看背包空位，視窗與領取都用 `previewOfflineClaim`。
+- **會覆蓋進度的動作先備份**：`backupCurrentSave` 回傳 `false` 就必須停止，不可改動任何狀態。復原（`salvageUndo`）與備份（`rod-idle-3d-save-v2-backup`）都不寫進主存檔。
+- **顯示用數值不含戰吼與負面狀態（V7.18）**：`getHeroStats` 與角色頁都是；戰鬥自己另外計算。買強化一律經過 `countEffectiveLevels`。
+- **技能狀態的正本是 `skillSets`（V7.19）**：`skills[id].level` 與 `equippedSkillSlots` 只是目前套用的那一組。改技能一律走 `skillSets.ts` 的 `withSkillSet`／`syncSkillSet`，切換關卡或配點時會自動套用；玩家的改動用 `changeSkillSets`（Boss 戰中換上的技能從完整冷卻開始）。技能頁的橫幅與「點欄位會放哪一招」都由 `skillGuide.ts` 決定，不可在元件裡另外判斷；`skillPoints` 由等級算出，不可另外加減。學會、冷卻由兩組共用。
+- **進入關卡（V7.20）**：選最遠的關一律走 `challengeFurthestStage`（紅色挑戰鈕與選關共用），打贏會前進；選較低的關是農怪。按鈕文字用 `getPickLabel`，寫「挑戰」就一定會前進。
+- **換關的等待與血量（V7.21）**：規則只寫在 `combat/stageArrival.ts`，新的換關入口一律走 `startFreshFight`。選正在打的關不可重開（`isAlreadyThere`），否則又能跳過等待、免費補血。最遠關的滿血是借的：`hpBeforeAttempt` 記下出發時的比例，是選填存檔欄位，載入一律經 `readHpBeforeAttempt` 檢查。
+- **戰敗後自動退關（V7.22）**：去哪一關只由 `combat/retreatRule.ts` 的 `getRetreat` 決定，畫面、模擬與讀檔共用，不可在別處另算。
+  - `autoRetreatAt` 是 `performance.now()` 的時間點（真實時間，與倍速無關），不存檔；`null` 表示等玩家。`startFreshFight` 會清掉它與退關記憶，所以玩家自己選關就重新算起。
+  - **分頁隱藏時**：`stepSimulation` 只由 `BattleScene` 的 `useFrame` 呼叫，瀏覽器停止畫格，遊戲就整個停住。回來後的第一步發現時間已過，就退一次；離開滿 60 秒會先出現離線收益視窗，領完才退。
+  - 倒下時存的檔（血量 0）由 `restoreProgress` 直接套用同一條規則。沒有 `isFarmingFallback` 欄位的是舊存檔，照 V7.21 重打那一關；`gameStore.ts` 的 `merge` 必須讓缺少的欄位維持 `undefined`，兩者才分得出來。
+  - 取消倒數的輸入只在 `AutoRetreatViews.tsx` 的 `createCancelInput` 判斷（前 0.5 秒不算，那時開始的按壓也不算）。新增會蓋住戰敗畫面的視窗時，開啟的動作要直接呼叫 `cancelAutoRetreat`。
+  - 退關的四個欄位在每個入口應有的值如下（verify 逐一檢查）。新增入口或欄位時，這張表與檢查要一起改：
+
+    | 入口 | `isFarmingFallback` | `retreatMemory` | `retreatNote` | `autoRetreatAt` |
+    | :--- | :--- | :--- | :--- | :--- |
+    | 新遊戲、預覽跳關 | `false` | 清空 | `null` | `null` |
+    | 重新整理、匯入、還原備份 | 用存檔的 | 用存檔的 | 用存檔的 | `null` |
+    | 同上，沒有這些欄位的舊存檔 | `false` | 清空 | `null` | `null` |
+    | 打贏進下一關、第 150 關後繼續 | `false` | 清空 | `null` | `null` |
+    | 紅色挑戰、選最遠的關 | `false` | 只留挑戰前農怪的關 | `null` | `null` |
+    | 選較低的關、「前往農怪」按鈕 | `true` | 清空 | `null` | `null` |
+    | 挑戰失敗後再戰 | `false` | 只留挑戰前農怪的關 | `null` | `null` |
+    | 回標題再進來、領離線收益 | 不變 | 不變 | 不變 | 不變 |
+- **新增怪物**：要補 `EnemyModelId`、樣板、`ENEMY_SKILLS`、`ENEMY_RIG_PROFILES`、模型、`combatVfxQueue` 兩張表與檢視器清單，Boss 另加 `BOSS_BODIES`；verify 會檢查有沒有漏。`opensWithSkill` 用 `getEnemySkillCadence() - 1`，不可寫死。
+- **戰鬥計時一律用 `dt`（V7.19）**：`stepSimulation` 內決定勝負的倒數都用 `dt`（含速度），只有頓幀與轉場用真實秒數。
+- **讀檔、匯入、還原共用 `save/loadState.ts` 的 `restoreProgress`**：新增會存檔的欄位時改這一處；`gameStore.ts` 的 `merge` 讓沒有 `skillSets` 的舊存檔由舊欄位轉換，不可拿掉。
+- **敵人對主角的傷害一律用 `computeEnemyHitDamage`**（壁壘在最後一步）；主角對敵人用 `computeHitOnEnemy`（裂甲與無視護甲都在裡面）。
+- **底部面板高度**寫在 CSS 變數 `--dock-height`（`BottomDock`），要貼著面板的元素用它，不要寫死像素。狀態列 `.hero-status-row` 高度固定，不可改成有狀態才出現。
+- **驗證**：V7.17 的檢查在 `scripts/verifyV717.mjs` 與 `scripts/verifyV717Review.mjs`，V7.18 在 `scripts/verifyV718.mjs`，V7.19 在 `scripts/verifyV719.mjs` 、`scripts/verifyV719Sets.mjs` 與 `scripts/verifyV719Review.mjs`（測試要直接設定技能時用 `scripts/skillKit.mjs`，兩組一起設），由 `verify.mjs` 呼叫。 V7.20 在 `scripts/verifyV720.mjs`，V7.21 在 `scripts/verifyV721.mjs` 與 `scripts/verifyV721Arrival.mjs`，V7.22 在 `scripts/verifyV722.mjs`。
+- 開發模式下可開啟 `http://localhost:5173/?inspect=1` 使用輕量 **DEV 戰鬥檢視列**（正式打包確認 100% Tree-shake 移除、不污染存檔），支援 **`1× / 0.25×` 慢動作、`📸 Freeze` 凍結幀、`⚔️ 同步交鋒`**、19 隻怪物、4 種天氣、6 種怪物動作與 6 種主角招式觸發。
 - 修改任何功能前，先定位所屬 `src/modules/<domain>/`，只動該模組檔案，並保持單檔 `< 500 行`。
 - 若要新增第 2 位夥伴（雙人小隊），`party: HeroState[]` 已預留陣列結構，可從 `modules/hero/` 與 `modules/combat/combatSimulation.ts` 擴充。
 - 完成改版後，**務必執行 `npm run build` 與 `npm run verify`，並同步更新本檔與 `rod-idle-3d/docs/CHANGELOG.md`**！

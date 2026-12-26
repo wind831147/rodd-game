@@ -1,4 +1,6 @@
 import type { StateCreator } from 'zustand';
+import type { OfflineSummary, RetreatMemory, RetreatNote, SalvageUndo } from './saveTypes';
+import type { SkillId, SkillRuntime, SkillSet, SkillSets } from './skillTypes';
 
 export type BiomeId = 'forest' | 'desert' | 'icefield';
 
@@ -18,7 +20,9 @@ export type NavTab = 'hero' | 'items' | 'home' | 'skills' | 'craft';
 
 export type LogCategory = 'combat' | 'skill' | 'loot' | 'exp' | 'system';
 
-export type SkillId = 'heavy_cleave' | 'whirlwind' | 'war_cry';
+export type { SkillDef, SkillId, SkillLevels, SkillRuntime, SkillSet, SkillSets } from './skillTypes';
+
+export type EnemyTraitId = 'armor' | 'flurry' | 'crush' | 'regen';
 
 export type HeroDebuffId = 'weaken' | 'silence' | 'armor_break';
 
@@ -38,6 +42,10 @@ export type EnemyModelId =
   | 'forest_slime'
   | 'forest_goblin'
   | 'forest_wolf'
+  | 'forest_wasp'
+  | 'forest_boar'
+  | 'forest_mushroom'
+  | 'boss_horn_bison'
   | 'boss_moss_golem'
   | 'mega_world_treant'
   | 'desert_scorpion'
@@ -71,6 +79,10 @@ export interface EnemyTemplate {
   attackInterval: number;
   goldWeight: number;
   expWeight: number;
+  /** The first attack is the skill; Boss escorts start normally */
+  opensWithSkill?: boolean;
+  /** Share of the first attack interval already over on arrival */
+  openingAcc?: number;
 }
 
 export interface ActiveEnemy {
@@ -80,6 +92,8 @@ export interface ActiveEnemy {
   biome: BiomeId;
   tier: EnemyTier;
   isEscort?: boolean;
+  isElite?: boolean;
+  trait?: EnemyTraitId | null;
   slotIndex: number;
   originX: number;
   originZ: number;
@@ -94,6 +108,8 @@ export interface ActiveEnemy {
   telegraphing: boolean;
   telegraphRatio: number;
   nextIsSkill: boolean;
+  /** 裂甲: seconds left with less armor and regeneration */
+  sunderRemaining?: number;
   lastHitAt: number;
   lastAttackAt: number;
   lastSkillAt: number;
@@ -119,6 +135,26 @@ export interface HeroUpgrades {
   aspdLevel: number;
 }
 
+export type HeroBuildId = 'mob' | 'boss';
+
+/** One saved allocation of the three main attributes; `free` points are paid for but not placed yet */
+export interface HeroBuild {
+  atkLevel: number;
+  hpLevel: number;
+  defLevel: number;
+  free: number;
+}
+
+export interface HeroBuilds {
+  mob: HeroBuild;
+  boss: HeroBuild;
+  /** The Boss build is applied on Boss stages */
+  bossEnabled: boolean;
+  /** The Boss build was enabled at least once, so it no longer mirrors the mob build */
+  bossSplit: boolean;
+  freeResetUsed: boolean;
+}
+
 export interface HeroState {
   id: string;
   name: string;
@@ -126,7 +162,9 @@ export interface HeroState {
   level: number;
   exp: number;
   hp: number;
+  /** Currently APPLIED levels. ATK/HP/DEF are synced from `builds` + stage by syncHeroBuild() */
   upgrades: HeroUpgrades;
+  builds: HeroBuilds;
 }
 
 export interface EquipmentItem {
@@ -145,24 +183,6 @@ export interface EquipmentItem {
   defPct: number;
   critBonus: number;
   powerScore: number;
-}
-
-export interface SkillDef {
-  id: SkillId;
-  name: string;
-  icon: string;
-  description: string;
-  unlockLevel: number;
-  cooldown: number;
-  baseMultiplier: number;
-  perLevelMultiplier: number;
-  buffDuration?: number;
-}
-
-export interface SkillRuntime {
-  id: SkillId;
-  level: number;
-  cooldownRemaining: number;
 }
 
 export interface CraftRecipe {
@@ -208,8 +228,29 @@ export interface FloatingDamage {
   isDebuffCallout?: boolean;
   originX?: number;
   originZ?: number;
+  /** Fixed place 0..4 so numbers on one target do not cover each other */
+  lane?: number;
   label?: string;
   createdAt: number;
+}
+
+/** Transient summary of the last lost fight; cleared on retry, farming, loading and reset */
+export interface DefeatReport {
+  stage: number;
+  /** The Boss on Boss stages, otherwise whoever landed the last hit */
+  enemyName: string;
+  killerName: string;
+  trait: EnemyTraitId | null;
+  /** null on normal stages */
+  bossHpPct: number | null;
+  wave: number;
+  wavesInStage: number;
+  enemiesLeft: number;
+  lastHitName: string;
+  lastHitAmount: number;
+  /** Last hit as a share of the hero's max HP */
+  lastHitPct: number;
+  fightSeconds: number;
 }
 
 export interface PendingSkillHit {
@@ -224,6 +265,7 @@ export interface PendingEnemyHit {
   skillName: string;
   enemyName: string;
   debuffs?: EnemyDebuffSpec[];
+  trait?: EnemyTraitId | null;
 }
 
 export interface BossClearBanner {
@@ -244,6 +286,7 @@ export interface CombatVfxEvent {
     | 'heavy_cleave'
     | 'whirlwind'
     | 'war_cry'
+    | 'sunder_thrust'
     | 'enemy_hit'
     | 'enemy_death'
     | 'boss_spawn'
@@ -265,26 +308,20 @@ export interface CombatVfxEvent {
   createdAt: number;
 }
 
-export interface OfflineRatePreview {
-  farmStage: number;
-  secondsPerKill: number;
-  goldPerMinute: number;
-  expPerMinute: number;
-  materialsPerHour: number;
-}
+export type { OfflineRatePreview, OfflineSummary, RetreatMemory, RetreatNote, SalvageUndo } from './saveTypes';
 
-export interface OfflineSummary {
-  elapsedSeconds: number;
-  farmStage: number;
-  goldEarned: number;
-  expEarned: number;
-  materialsEarned: number;
-  killsEstimated: number;
-  levelsGained: number;
-  keptItems: EquipmentItem[];
-  dismantledCount: number;
-  dismantleGold: number;
-  dismantleMaterials: number;
+/** What a rebuild changes. An object, so a build can carry more than points later on */
+export interface RebuildPreview {
+  before: HeroBuild;
+  after: HeroBuild;
+  /** Gold for taking the points back; 0 when nothing is taken back or the first use is free */
+  fee: number;
+  /** The Boss build is switched on in the same step */
+  isEnabling: boolean;
+  /** Placed points are taken back and spread again */
+  isResetting: boolean;
+  /** Skills this build gets in the same step, always free; null when they already suit the trait */
+  skills: SkillSet | null;
 }
 
 export interface GameState {
@@ -296,6 +333,9 @@ export interface GameState {
   weatherOverride: WeatherType | null;
   killsInStage: number;
   isFarmingFallback: boolean;
+  /** HP share (0-1) when the hero last left by hand for the furthest stage; null after a win, a defeat or turning back */
+  hpBeforeAttempt: number | null;
+  /** Seconds of combat time in the current wave (the whole fight on Boss stages) */
   bossTimer: number;
   clearedFinalBoss: boolean;
   showVictoryModal: boolean;
@@ -304,11 +344,14 @@ export interface GameState {
   equipped: Record<EquipSlot, EquipmentItem | null>;
   inventory: EquipmentItem[];
   dismantleRarities: Record<Rarity, boolean>;
+  salvageUndo: SalvageUndo | null;
   skills: Record<SkillId, SkillRuntime>;
   learnedSkills: SkillId[];
   equippedSkillSlots: (SkillId | null)[];
+  skillSets: SkillSets;
   autoCastSkills: boolean;
   warCryRemaining: number;
+  bulwarkRemaining: number;
 
   gold: number;
   materials: number;
@@ -316,6 +359,9 @@ export interface GameState {
   muted: boolean;
 
   activeTab: NavTab | null;
+  /** Asks the hero panel to show the next Boss card */
+  bossCardRequest: 'open' | null;
+  openBossCard: (request: 'open' | null) => void;
   logFilter: 'all' | LogCategory;
   logs: BattleLogEntry[];
 
@@ -336,6 +382,15 @@ export interface GameState {
 
   defeatReason: DefeatReason | null;
   defeatEnemyName: string | null;
+  defeatReport: DefeatReport | null;
+  /** Defeats at the Boss fought last and the least HP it was left with. Never saved */
+  bossRecord: { stage: number; defeats: number; bestHpPct: number } | null;
+  /** `performance.now()` at which a fallen hero goes on by itself; null: waits for the player. Never saved */
+  autoRetreatAt: number | null;
+  retreatMemory: RetreatMemory;
+  retreatNote: RetreatNote | null;
+  cancelAutoRetreat: () => void;
+  dismissRetreatNote: () => void;
   bossClearBanner: BossClearBanner | null;
 
   enemyTelegraphing: boolean;
@@ -374,8 +429,9 @@ export interface GameState {
   hasExistingSave: boolean;
 
   getHeroStats: () => HeroStats;
-  getAvailableSkillPoints: () => number;
-  getTotalSpentSkillPoints: () => number;
+  /** Without a build id the skill actions use the set that is applied right now */
+  getAvailableSkillPoints: (buildId?: HeroBuildId) => number;
+  getTotalSpentSkillPoints: (buildId?: HeroBuildId) => number;
   setTab: (tab: NavTab | null) => void;
   setLogFilter: (filter: 'all' | LogCategory) => void;
   cycleSpeed: () => void;
@@ -385,38 +441,46 @@ export interface GameState {
   stepSimulation: (deltaSec: number) => void;
   castSkill: (skillId: SkillId, manual?: boolean) => void;
   learnSkill: (skillId: SkillId) => boolean;
-  equipSkillToSlot: (skillId: SkillId, slotIdx: number) => void;
-  unequipSkillSlot: (slotIdx: number) => void;
-  swapSkillSlots: (fromIdx: number, toIdx: number) => void;
+  equipSkillToSlot: (skillId: SkillId, slotIdx: number, buildId?: HeroBuildId) => void;
+  unequipSkillSlot: (slotIdx: number, buildId?: HeroBuildId) => void;
+  swapSkillSlots: (fromIdx: number, toIdx: number, buildId?: HeroBuildId) => void;
   retryBoss: () => void;
   retreatToSafeFarm: () => void;
   retryCurrentStage: () => void;
   selectFarmMapStage: (targetStage: number) => void;
 
-  upgradeStat: (key: keyof HeroUpgrades) => void;
-  upgradeStatBulk: (key: keyof HeroUpgrades, maxSteps: number) => number;
-  upgradeSkill: (skillId: SkillId) => void;
-  upgradeSkillBulk: (skillId: SkillId, maxSteps: number) => number;
-  resetSkills: () => void;
+  upgradeStat: (key: keyof HeroUpgrades, buildId?: HeroBuildId) => void;
+  upgradeStatBulk: (key: keyof HeroUpgrades, maxSteps: number, buildId?: HeroBuildId) => number;
+  placeBuildPoints: (buildId: HeroBuildId, key: keyof HeroUpgrades, maxSteps: number) => number;
+  placeBuildPointsByTrait: (buildId: HeroBuildId, trait: EnemyTraitId) => number;
+  resetBuild: (buildId: HeroBuildId) => boolean;
+  rebuildForTrait: (buildId: HeroBuildId, trait: EnemyTraitId) => RebuildPreview | null;
+  setBossBuildEnabled: (enabled: boolean) => boolean;
+  upgradeSkill: (skillId: SkillId, buildId?: HeroBuildId) => void;
+  upgradeSkillBulk: (skillId: SkillId, maxSteps: number, buildId?: HeroBuildId) => number;
+  resetSkills: (buildId?: HeroBuildId) => void;
   equipItem: (uid: string) => void;
   autoEquipBest: () => void;
   dismantleItem: (uid: string) => void;
   dismantleAllLower: () => void;
   dismantleByRarities: (rarities: Rarity[]) => { count: number; goldGain: number; matGain: number };
   setDismantleRarities: (next: Record<Rarity, boolean>) => void;
+  undoSalvage: () => boolean;
+  clearSalvageUndo: (id: number) => void;
   craftRecipe: (recipeId: string) => EquipmentItem | null;
 
   startGameFromTitle: () => void;
   returnToTitle: () => void;
   openSaveModal: () => void;
   closeSaveModal: () => void;
-  resetNewGame: () => void;
+  resetNewGame: () => boolean;
   claimOfflineSummary: () => void;
   checkOfflineProgress: () => void;
   touchLastSavedAt: () => void;
   dismissVictoryModal: () => void;
   exportSaveCode: () => string;
-  importSaveCode: (code: string) => boolean;
+  importSaveCode: (code: string, reason?: 'import' | 'new_game' | 'restore') => boolean;
+  restoreBackup: (savedAt: number) => boolean;
 
   debugJumpStage: (targetStage: number) => void;
   debugGrantResources: (gold: number, materials: number) => void;

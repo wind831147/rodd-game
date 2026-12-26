@@ -6,22 +6,33 @@ import type {
   CombatPhase,
   CombatVfxEvent,
   DefeatReason,
+  DefeatReport,
   FloatingDamage,
   GameSlice,
+  GameState,
   HeroDebuffRuntime,
   LogCategory,
   NavTab,
   PendingEnemyHit,
   PendingSkillHit,
+  RetreatMemory,
+  RetreatNote,
   SkillId,
   WeatherType,
 } from '../../shared/types';
 import { pushLog } from '../../shared/format';
 import { computeHeroStats } from '../hero/heroData';
-import { createEnemyWaveForStage, getStageWaveConfig } from '../enemies/enemyData';
+import { syncHeroBuild } from '../hero/heroBuilds';
+import { createEnemyWaveForStage } from '../enemies/enemyData';
+import { getStageWaveConfig } from '../enemies/stageWaves';
 import { getBiomeForStage, getStageTier, getWeatherForStage } from '../world/worldData';
+import { syncSkillSet } from '../skills/skillSets';
 import { playSfx } from '../audio';
 import { getHudMainEnemy } from './combatPack';
+import { getRetreatStage } from './defeatReport';
+import { leaveFight, retryFight, startFreshFight } from './freshFight';
+import { NO_RETREAT_MEMORY, getHomeStage } from './retreatRule';
+import { getHpRatio, isAlreadyThere, isFarmStage } from './stageArrival';
 import { stepCombatSimulation } from './combatSimulation';
 
 const INITIAL_WAVE = createEnemyWaveForStage(1, 0);
@@ -36,6 +47,7 @@ export interface CombatSlice {
   weatherOverride: WeatherType | null;
   killsInStage: number;
   isFarmingFallback: boolean;
+  hpBeforeAttempt: number | null;
   bossTimer: number;
   clearedFinalBoss: boolean;
   showVictoryModal: boolean;
@@ -66,6 +78,11 @@ export interface CombatSlice {
 
   defeatReason: DefeatReason | null;
   defeatEnemyName: string | null;
+  defeatReport: DefeatReport | null;
+  bossRecord: GameState['bossRecord'];
+  autoRetreatAt: number | null;
+  retreatMemory: RetreatMemory;
+  retreatNote: RetreatNote | null;
   bossClearBanner: BossClearBanner | null;
 
   enemyTelegraphing: boolean;
@@ -102,6 +119,9 @@ export interface CombatSlice {
   retreatToSafeFarm: () => void;
   retryCurrentStage: () => void;
   selectFarmMapStage: (targetStage: number) => void;
+  /** Stops the countdown of a lost attempt, for this defeat only */
+  cancelAutoRetreat: () => void;
+  dismissRetreatNote: () => void;
   setTab: (tab: NavTab | null) => void;
   setLogFilter: (filter: 'all' | LogCategory) => void;
   cycleSpeed: () => void;
@@ -111,9 +131,39 @@ export interface CombatSlice {
   debugSetWeather: (weather: WeatherType | null) => void;
 }
 
+/**
+ * Choosing the stage the hero is in changes nothing (V7.21): a restart would heal and skip the pause.
+ * Only a farm flag that does not fit the stage is put right, e.g. after a reload.
+ */
+function stayInStage(s: GameState): Partial<GameState> {
+  const isFarming = isFarmStage(s, s.stage);
+  return isFarming === s.isFarmingFallback ? {} : { isFarmingFallback: isFarming };
+}
+
+/**
+ * A real attempt at the furthest stage: winning opens the next one. Shared by the red challenge button
+ * and the stage picker.
+ */
+function challengeFurthestStage(s: GameState): Partial<GameState> {
+  const stage = s.maxStageReached;
+  if (isAlreadyThere(s, stage)) return stayInStage(s);
+  const isBoss = getStageTier(stage) !== 'normal';
+  playSfx(isBoss ? 'boss_roar' : 'monster_cry', s.muted, getBiomeForStage(stage).id);
+  return {
+    ...startFreshFight(s, stage, s.stage === stage ? retryFight : leaveFight),
+    isFarmingFallback: false,
+    // Losing this attempt leads back to the stage the hero farmed before it
+    retreatMemory: { ...NO_RETREAT_MEMORY, homeStage: getHomeStage(s) },
+    // Full HP is lent for this attempt: see getStageArrival
+    hpBeforeAttempt: s.combatPhase === 'defeated' ? null : getHpRatio(s),
+    logs: pushLog(s.logs, 'system', `再次挑戰第 ${stage} 關！`),
+  };
+}
+
 export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
   stage: 1,
   maxStageReached: 1,
+  hpBeforeAttempt: null,
   biome: 'forest',
   zoneName: '翠綠森林',
   weather: getWeatherForStage(1),
@@ -152,6 +202,11 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
 
   defeatReason: null,
   defeatEnemyName: null,
+  defeatReport: null,
+  autoRetreatAt: null,
+  retreatMemory: NO_RETREAT_MEMORY,
+  retreatNote: null,
+  bossRecord: null,
   bossClearBanner: null,
 
   enemyTelegraphing: false,
@@ -203,174 +258,68 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
 
   retreatToSafeFarm: () => {
     const s = get();
-    const safeStage = Math.max(1, s.stage - 1);
-    const biome = getBiomeForStage(safeStage);
-    const hero = s.party[0];
-    const stats = computeHeroStats(hero, s.equipped, false, s.skills.war_cry.level);
-    const wave = createEnemyWaveForStage(safeStage, 0);
-    const waveCfg = getStageWaveConfig(safeStage);
-    playSfx('button', s.muted, biome.id);
+    const safeStage = getRetreatStage(s);
+    playSfx('button', s.muted, getBiomeForStage(safeStage).id);
     set({
-      stage: safeStage,
-      biome: biome.id,
-      zoneName: biome.name,
-      weather: s.weatherOverride ?? getWeatherForStage(safeStage),
-      killsInStage: 0,
-      wavesInStage: waveCfg.wavesInStage,
+      ...startFreshFight(s, safeStage, leaveFight),
       isFarmingFallback: true,
-      bossTimer: 0,
-      combatPhase: 'fighting',
-      pendingEnemy: null,
-      pendingEnemies: null,
-      defeatReason: null,
-      defeatEnemyName: null,
-      enemies: wave,
-      enemy: getHudMainEnemy(wave) ?? wave[0],
-      heroDebuffs: [],
-      enemyAttackCount: 0,
-      enemyTelegraphing: false,
-      enemyTelegraphRatio: 0,
-      heroWindupRatio: 0,
-      heroComboStep: 0,
-      lastEnemyHitComboDir: 1,
-      party: [{ ...hero, hp: stats.maxHp }],
-      heroActionLockRemaining: 0,
-      pendingSkillHits: [],
-      pendingEnemyHits: [],
-      heroAttackAcc: 0,
-      enemyAttackAcc: 0,
-      footstepAcc: 0,
-      logs: pushLog(s.logs, 'system', `已退回第 ${safeStage} 關安全農怪累積金幣與裝備！強化完可隨時再次挑戰。`),
+      logs: pushLog(s.logs, 'system', `已退回第 ${safeStage} 關農怪！這裡也可能倒下；強化完可隨時再次挑戰。`),
     });
   },
 
   selectFarmMapStage: (targetStage) => {
     const s = get();
     const clamped = Math.max(1, Math.min(s.maxStageReached, Math.floor(targetStage)));
+    // The furthest stage is always a real attempt (V7.20): farming it would never open the next one
+    if (clamped === s.maxStageReached) {
+      set(challengeFurthestStage(s));
+      return;
+    }
+    if (isAlreadyThere(s, clamped)) {
+      set(stayInStage(s));
+      return;
+    }
     const biome = getBiomeForStage(clamped);
-    const hero = s.party[0];
-    const stats = computeHeroStats(hero, s.equipped, false, s.skills.war_cry.level);
-    const wave = createEnemyWaveForStage(clamped, 0);
-    const waveCfg = getStageWaveConfig(clamped);
     playSfx('button', s.muted, biome.id);
     set({
-      stage: clamped,
-      biome: biome.id,
-      zoneName: biome.name,
-      weather: s.weatherOverride ?? getWeatherForStage(clamped),
-      killsInStage: 0,
-      wavesInStage: waveCfg.wavesInStage,
+      ...startFreshFight(s, clamped, leaveFight),
       isFarmingFallback: true,
-      bossTimer: 0,
-      combatPhase: 'fighting',
-      pendingEnemy: null,
-      pendingEnemies: null,
-      defeatReason: null,
-      defeatEnemyName: null,
-      enemies: wave,
-      enemy: getHudMainEnemy(wave) ?? wave[0],
-      heroDebuffs: [],
-      enemyAttackCount: 0,
-      enemyTelegraphing: false,
-      enemyTelegraphRatio: 0,
-      heroWindupRatio: 0,
-      heroComboStep: 0,
-      lastEnemyHitComboDir: 1,
-      heroActionLockRemaining: 0,
-      pendingSkillHits: [],
-      pendingEnemyHits: [],
-      party: [{ ...hero, hp: stats.maxHp }],
-      heroAttackAcc: 0,
-      enemyAttackAcc: 0,
-      footstepAcc: 0,
       logs: pushLog(
         s.logs,
         'system',
-        `🗺️ 已切換至【${biome.name}】第 ${clamped} 關安全農怪！隨時可點擊「再次挑戰」重返最高關卡。`,
+        `🗺️ 已切換至【${biome.name}】第 ${clamped} 關${getStageTier(clamped) === 'normal' ? '農怪' : '的 Boss'}！隨時可點擊「挑戰」重返最高關卡。`,
       ),
     });
   },
 
   retryCurrentStage: () => {
     const s = get();
-    const tier = getStageTier(s.stage);
-    const hero = s.party[0];
-    const stats = computeHeroStats(hero, s.equipped, false, s.skills.war_cry.level);
-    const wave = createEnemyWaveForStage(s.stage, 0);
-    const waveCfg = getStageWaveConfig(s.stage);
-    playSfx(tier !== 'normal' ? 'boss_roar' : 'monster_cry', s.muted, s.biome);
+    if (isAlreadyThere(s, s.stage)) {
+      set(stayInStage(s));
+      return;
+    }
+    const isBoss = getStageTier(s.stage) !== 'normal';
+    playSfx(isBoss ? 'boss_roar' : 'monster_cry', s.muted, s.biome);
     set({
-      killsInStage: 0,
-      wavesInStage: waveCfg.wavesInStage,
-      isFarmingFallback: false,
-      bossTimer: 0,
-      combatPhase: 'fighting',
-      pendingEnemy: null,
-      pendingEnemies: null,
-      defeatReason: null,
-      defeatEnemyName: null,
-      enemies: wave,
-      enemy: getHudMainEnemy(wave) ?? wave[0],
-      heroDebuffs: [],
-      enemyAttackCount: 0,
-      enemyTelegraphing: false,
-      enemyTelegraphRatio: 0,
-      heroWindupRatio: 0,
-      heroComboStep: 0,
-      lastEnemyHitComboDir: 1,
-      heroActionLockRemaining: 0,
-      pendingSkillHits: [],
-      pendingEnemyHits: [],
-      party: [{ ...hero, hp: stats.maxHp }],
-      heroAttackAcc: 0,
-      enemyAttackAcc: 0,
-      footstepAcc: 0,
+      ...startFreshFight(s, s.stage, retryFight),
+      // Losing while farming and trying again is still farming; the red button leads back up
+      isFarmingFallback: s.isFarmingFallback && s.stage < s.maxStageReached,
+      retreatMemory: { ...NO_RETREAT_MEMORY, homeStage: s.isFarmingFallback ? null : getHomeStage(s) },
       logs: pushLog(s.logs, 'system', `滿血復活！重新挑戰第 ${s.stage} 關！`),
     });
   },
 
+  cancelAutoRetreat: () => {
+    const { autoRetreatAt, isFarmingFallback } = get();
+    // Too late once the time is up: the next step leaves, e.g. when the tab was hidden meanwhile
+    if (autoRetreatAt === null || isFarmingFallback || performance.now() >= autoRetreatAt) return;
+    set({ autoRetreatAt: null });
+  },
+
+  dismissRetreatNote: () => set({ retreatNote: null }),
+
   retryBoss: () => {
-    const s = get();
-    const targetStage = s.maxStageReached;
-    const biome = getBiomeForStage(targetStage);
-    const tier = getStageTier(targetStage);
-    const hero = s.party[0];
-    const stats = computeHeroStats(hero, s.equipped, false, s.skills.war_cry.level);
-    const wave = createEnemyWaveForStage(targetStage, 0);
-    const waveCfg = getStageWaveConfig(targetStage);
-    playSfx(tier !== 'normal' ? 'boss_roar' : 'monster_cry', s.muted, biome.id);
-    set({
-      stage: targetStage,
-      biome: biome.id,
-      zoneName: biome.name,
-      weather: s.weatherOverride ?? getWeatherForStage(targetStage),
-      killsInStage: 0,
-      wavesInStage: waveCfg.wavesInStage,
-      isFarmingFallback: false,
-      bossTimer: 0,
-      combatPhase: 'fighting',
-      pendingEnemy: null,
-      pendingEnemies: null,
-      defeatReason: null,
-      defeatEnemyName: null,
-      enemies: wave,
-      enemy: getHudMainEnemy(wave) ?? wave[0],
-      heroDebuffs: [],
-      enemyAttackCount: 0,
-      enemyTelegraphing: false,
-      enemyTelegraphRatio: 0,
-      heroWindupRatio: 0,
-      heroComboStep: 0,
-      lastEnemyHitComboDir: 1,
-      heroActionLockRemaining: 0,
-      pendingSkillHits: [],
-      pendingEnemyHits: [],
-      party: [{ ...hero, hp: stats.maxHp }],
-      heroAttackAcc: 0,
-      enemyAttackAcc: 0,
-      footstepAcc: 0,
-      logs: pushLog(s.logs, 'system', `再次挑戰第 ${targetStage} 關！`),
-    });
+    set(challengeFurthestStage(get()));
   },
 
   debugJumpStage: (targetStage) => {
@@ -378,7 +327,7 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
     const clamped = Math.max(1, targetStage);
     const nextBiome = getBiomeForStage(clamped);
     const nextWeather = getWeatherForStage(clamped);
-    const hero = s.party[0];
+    const hero = syncHeroBuild(s.party[0], clamped);
     const stats = computeHeroStats(hero, s.equipped, false, s.skills.war_cry.level);
     const biomeChanged = nextBiome.id !== s.biome;
     const duration = biomeChanged ? 2.7 : 1.45;
@@ -400,6 +349,7 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
       wavesInStage: getStageWaveConfig(clamped).wavesInStage,
       heroDebuffs: [],
       isFarmingFallback: false,
+      hpBeforeAttempt: null,
       bossTimer: 0,
       enemyAttackCount: 0,
       combatPhase: biomeChanged ? 'biome_transition' : 'walking',
@@ -408,6 +358,10 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
       portalFlashed: false,
       defeatReason: null,
       defeatEnemyName: null,
+      defeatReport: null,
+      autoRetreatAt: null,
+      retreatMemory: NO_RETREAT_MEMORY,
+      retreatNote: null,
       enemyTelegraphing: false,
       enemyTelegraphRatio: 0,
       heroWindupRatio: 0,
@@ -418,6 +372,7 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
       pendingSkillHits: [],
       pendingEnemyHits: [],
       party: [{ ...hero, hp: stats.maxHp }],
+      ...syncSkillSet(s.skills, s.skillSets, hero.builds, clamped),
       heroAttackAcc: 0,
       enemyAttackAcc: 0,
       footstepAcc: 0,

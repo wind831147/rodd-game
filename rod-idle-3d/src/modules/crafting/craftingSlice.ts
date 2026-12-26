@@ -1,4 +1,5 @@
 import { playSfx } from '../audio';
+import { addToBag, describeAutoSalvage } from '../equipment/bag';
 import { RARITY_META } from '../equipment/equipmentData';
 import { pushLog } from '../../shared/format';
 import type { EquipmentItem, GameSlice } from '../../shared/types';
@@ -17,15 +18,21 @@ export const createCraftingSlice: GameSlice<CraftingSlice> = (set, get) => ({
     if (s.gold < goldCost || s.materials < materialCost) return null;
     playSfx('level_up', s.muted, s.biome);
     const crafted = craftEquipment(recipe, s.maxStageReached);
+    // The item just paid for stays, even when it is the weakest
+    const bag = addToBag(s.inventory, [crafted], s.equipped, crafted.uid);
+    let logs = pushLog(
+      s.logs,
+      'loot',
+      `鍛造成功！獲得【${RARITY_META[crafted.rarity].label}】${crafted.name}`,
+    );
+    if (bag.salvaged.length > 0) {
+      logs = pushLog(logs, 'loot', describeAutoSalvage(bag.salvaged, bag.gold, bag.mat));
+    }
     set({
-      gold: s.gold - goldCost,
-      materials: s.materials - materialCost,
-      inventory: [crafted, ...s.inventory].slice(0, 40),
-      logs: pushLog(
-        s.logs,
-        'loot',
-        `鍛造成功！獲得【${RARITY_META[crafted.rarity].label}】${crafted.name}`,
-      ),
+      gold: s.gold - goldCost + bag.gold,
+      materials: s.materials - materialCost + bag.mat,
+      inventory: bag.inventory,
+      logs,
       lastSavedAt: Date.now(),
     });
     return crafted;

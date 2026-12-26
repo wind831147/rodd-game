@@ -1,6 +1,8 @@
 import { useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
+import type { Vector3 } from 'three';
+import type { ActiveEnemy, FloatingDamage } from '../../shared/types';
 import { getCombatDelta, getCombatNow, isInspectPaused } from '../../shared/devInspectClock';
 import { useGameStore } from '../../store/gameStore';
 import { FloatingIsland, WeatherSystem, getSkyConfig } from '../world';
@@ -9,6 +11,31 @@ import { EnemyModel } from '../enemies';
 import { getPrimaryTarget } from './combatPack';
 import { CombatVfx } from './ImpactVfx3D';
 
+type Vec3 = [number, number, number];
+
+interface ViewControls {
+  target: Vector3;
+  update: () => void;
+}
+
+interface CameraView {
+  position: Vec3;
+  target: Vec3;
+  fov: number;
+}
+
+/** Boss heads stay below the enemy card; portrait phones look more head-on so side enemies fit the width */
+const WIDE_VIEW: CameraView = { position: [-3.8, 4.59, 8.63], target: [0, 1.5, -0.4], fov: 44 };
+const NARROW_VIEW: CameraView = { ...WIDE_VIEW, fov: 51 };
+const PORTRAIT_VIEW: CameraView = { position: [-3.7, 4.3, 8.5], target: [-0.2, 1.0, -0.4], fov: 58 };
+
+function getCameraView(aspect: number): CameraView {
+  return aspect < 0.72 ? PORTRAIT_VIEW : aspect < 1.0 ? NARROW_VIEW : WIDE_VIEW;
+}
+
+/** Gives dark bodies an edge against dark lava rock */
+const VOLCANO_FILL_INTENSITY = 0.35;
+
 function SimulationDriver() {
   const stepSimulation = useGameStore((s) => s.stepSimulation);
   const lastShakeAt = useGameStore((s) => s.lastShakeAt);
@@ -16,10 +43,11 @@ function SimulationDriver() {
   const lastEnemySkillAt = useGameStore((s) => s.lastEnemySkillAt);
   const combatPhase = useGameStore((s) => s.combatPhase);
   const { camera, size } = useThree();
-  const basePos = useRef<[number, number, number]>([-3.2, 3.6, 7.2]);
-  const swoopOffset = useRef<[number, number, number]>([0, 0, 0]);
+  const controls = useThree((state) => state.controls) as ViewControls | null;
+  const basePos = useRef<Vec3>([...WIDE_VIEW.position]);
+  const swoopOffset = useRef<Vec3>([0, 0, 0]);
   const phaseClock = useRef(0);
-  const lastFov = useRef(44);
+  const lastView = useRef<CameraView | null>(null);
 
   useFrame((_, delta) => {
     const combatDelta = getCombatDelta(delta);
@@ -27,13 +55,19 @@ function SimulationDriver() {
       stepSimulation(combatDelta);
     }
 
-    // Responsive FOV for portrait phones so Hero & Boss stay framed cleanly between top/bottom HUD
-    const aspect = size.width / Math.max(1, size.height);
-    const targetFov = aspect < 0.72 ? 58 : aspect < 1.0 ? 51 : 44;
-    if ('fov' in camera && Math.abs(lastFov.current - targetFov) > 0.2) {
-      lastFov.current = targetFov;
-      camera.fov = targetFov;
+    // Only when the screen shape changes class: the player's own rotate / zoom must survive every other frame
+    const view = getCameraView(size.width / Math.max(1, size.height));
+    if (controls && 'fov' in camera && lastView.current !== view) {
+      lastView.current = view;
+      camera.fov = view.fov;
       camera.updateProjectionMatrix();
+      camera.position.set(...view.position);
+      controls.target.set(...view.target);
+      controls.update();
+      for (let i = 0; i < 3; i += 1) {
+        basePos.current[i] = view.position[i];
+        swoopOffset.current[i] = 0;
+      }
     }
 
     const now = getCombatNow();
@@ -92,6 +126,18 @@ function SimulationDriver() {
   return null;
 }
 
+/** The damage number of a hit carries the same timestamp as the hit itself */
+function isLatestHitStrong(enemy: ActiveEnemy, floats: FloatingDamage[]): boolean {
+  if (enemy.tier === 'normal') return false;
+  return floats.some(
+    (d) =>
+      (d.isCrit || d.isSkill) &&
+      !d.isHeroDamage &&
+      d.createdAt === enemy.lastHitAt &&
+      d.originX === enemy.originX,
+  );
+}
+
 export function BattleScene() {
   const biome = useGameStore((s) => s.biome);
   const weather = useGameStore((s) => s.weather);
@@ -125,7 +171,7 @@ export function BattleScene() {
     <Canvas
       shadows
       dpr={[1, 2]}
-      camera={{ position: [-3.2, 3.6, 7.2], fov: 44, near: 0.1, far: 100 }}
+      camera={{ position: WIDE_VIEW.position, fov: WIDE_VIEW.fov, near: 0.1, far: 100 }}
       style={{ width: '100%', height: '100%', display: 'block' }}
     >
       {/* Dynamic sky background & atmospheric fog attached directly to Scene root */}
@@ -153,6 +199,9 @@ export function BattleScene() {
         shadow-camera-bottom={-9}
         shadow-bias={-0.0005}
       />
+
+      {/* Cold rim from behind and the left: only the volcano needs it, elsewhere it is off */}
+      <directionalLight position={[-7, 6, -5]} color="#93c5fd" intensity={weather === 'volcano' ? VOLCANO_FILL_INTENSITY : 0} />
 
       <WeatherSystem weather={weather} biome={biome} />
 
@@ -182,6 +231,9 @@ export function BattleScene() {
           key={e.instanceId}
           enemyId={e.id}
           tier={e.tier}
+          trait={e.trait}
+          isElite={e.isElite}
+          isStrongHit={isLatestHitStrong(e, floatingDamages)}
           originX={e.originX}
           originZ={e.originZ}
           isDead={e.hp <= 0}
@@ -203,7 +255,7 @@ export function BattleScene() {
       <SimulationDriver />
 
       <OrbitControls
-        target={[0, 1.0, -0.4]}
+        makeDefault
         enablePan={false}
         minDistance={5.2}
         maxDistance={12.5}

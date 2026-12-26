@@ -1,18 +1,26 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import type * as THREE from 'three';
-import type { CombatPhase, EnemyModelId, EnemyTier } from '../../shared/types';
+import * as THREE from 'three';
+import type { CombatPhase, EnemyModelId, EnemyTier, EnemyTraitId } from '../../shared/types';
 import { getCombatDelta, getCombatNow } from '../../shared/devInspectClock';
+import { BossTraitParts } from './BossTraitParts';
+import { createBossFlash, stepBossFlash } from './bossFlash';
 import { ENEMY_TEMPLATES } from './enemyData';
 import { computeEnemyBodyMotion, createEnemyBodyMotion, type EnemyBodyMotion } from './enemyChoreography';
 import { ENEMY_RIG_PROFILES, animateEnemyRig, captureEnemyRig, type CapturedRig } from './enemyRig';
 import { ForestEnemyMeshes } from './ForestEnemyMeshes';
+import { ForestNewcomerMeshes, isForestNewcomer } from './ForestNewcomerMeshes';
 import { DesertEnemyMeshes } from './DesertEnemyMeshes';
 import { IcefieldEnemyMeshes } from './IcefieldEnemyMeshes';
 
 export interface EnemyModelProps {
   enemyId: EnemyModelId;
   tier: EnemyTier;
+  /** Extra parts on Boss bodies, a coloured ring under elites */
+  trait?: EnemyTraitId | null;
+  isElite?: boolean;
+  /** The latest hit was a skill or a crit */
+  isStrongHit?: boolean;
   lastHitAt: number;
   lastAttackAt: number;
   lastSkillAt?: number;
@@ -37,11 +45,52 @@ const MODE_HEX: Record<Exclude<EmissiveMode, 'none'>, number> = {
   skill_cast: 0xf43f5e,
 };
 
+const ELITE_SCALE = 1.2;
+/** Same hues as the trait parts on Boss bodies, light enough to read on every ground */
+const ELITE_RING_COLOR: Record<EnemyTraitId, string> = {
+  armor: '#e7d3ae',
+  flurry: '#ef4444',
+  crush: '#fb923c',
+  regen: '#4ade80',
+};
+
 function EnemySilhouette({ enemyId }: { enemyId: EnemyModelId }) {
+  if (isForestNewcomer(enemyId)) return <ForestNewcomerMeshes enemyId={enemyId} />;
   const biome = ENEMY_TEMPLATES[enemyId].biome;
   if (biome === 'forest') return <ForestEnemyMeshes enemyId={enemyId} />;
   if (biome === 'desert') return <DesertEnemyMeshes enemyId={enemyId} />;
   return <IcefieldEnemyMeshes enemyId={enemyId} />;
+}
+
+/** Eyes, core and gems. The body, wings and horns of the late Bosses glow faintly and must keep their colour */
+const BOSS_ACCENT_THRESHOLD = 1;
+/** A cream glow of 0.1 still greyed out dark bodies, so the glint brightens each material's own colour */
+const BOSS_FLASH_TINT = 2.5;
+
+function rememberEmissive(mat: THREE.MeshStandardMaterial) {
+  if (mat.userData.origEmissiveHex !== undefined) return;
+  mat.userData.origEmissiveHex = mat.emissive.getHex();
+  mat.userData.origEmissiveIntensity = mat.emissiveIntensity;
+}
+
+/** Adds the glint on top of each material's own glow; eyes and cores are left alone */
+function applyBossFlash(group: THREE.Group, strength: number) {
+  group.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || mesh.userData.isTraitPart) return;
+    const mat = mesh.material as THREE.MeshStandardMaterial | undefined;
+    if (!mat || !mat.isMeshStandardMaterial) return;
+    rememberEmissive(mat);
+    const origInt = mat.userData.origEmissiveIntensity as number;
+    mat.emissive.setHex(mat.userData.origEmissiveHex as number);
+    mat.emissiveIntensity = origInt;
+    if (origInt > BOSS_ACCENT_THRESHOLD && mat.userData.origEmissiveHex !== 0) return;
+    mat.emissive.multiplyScalar(origInt);
+    mat.emissive.r += mat.color.r * strength * BOSS_FLASH_TINT;
+    mat.emissive.g += mat.color.g * strength * BOSS_FLASH_TINT;
+    mat.emissive.b += mat.color.b * strength * BOSS_FLASH_TINT;
+    mat.emissiveIntensity = 1;
+  });
 }
 
 function applyEmissiveOverride(
@@ -50,17 +99,15 @@ function applyEmissiveOverride(
   bodyIntensity = 0.28,
   hexOverride?: number,
   accentIntensity?: number,
+  accentThreshold = 0.2,
 ) {
   group.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
-    if (!mesh.isMesh) return;
+    if (!mesh.isMesh || mesh.userData.isTraitPart) return;
     const mat = mesh.material as THREE.MeshStandardMaterial | undefined;
     if (!mat || !mat.isMeshStandardMaterial) return;
 
-    if (mat.userData.origEmissiveHex === undefined) {
-      mat.userData.origEmissiveHex = mat.emissive.getHex();
-      mat.userData.origEmissiveIntensity = mat.emissiveIntensity;
-    }
+    rememberEmissive(mat);
 
     const origHex = mat.userData.origEmissiveHex as number;
     const origInt = mat.userData.origEmissiveIntensity as number;
@@ -68,7 +115,7 @@ function applyEmissiveOverride(
     if (mode === 'none') {
       mat.emissive.setHex(origHex);
       mat.emissiveIntensity = origInt;
-    } else if (accentIntensity !== undefined && origHex !== 0x000000 && origInt > 0.2) {
+    } else if (accentIntensity !== undefined && origHex !== 0x000000 && origInt > accentThreshold) {
       // Preserve natural eye/core/rune glow and pulse cleanly without washing out opaque body albedo
       mat.emissive.setHex(hexOverride ?? MODE_HEX[mode]);
       mat.emissiveIntensity = Math.max(origInt, accentIntensity);
@@ -85,6 +132,9 @@ function applyEmissiveOverride(
 export function EnemyModel({
   enemyId,
   tier,
+  trait = null,
+  isElite = false,
+  isStrongHit = false,
   lastHitAt,
   lastAttackAt,
   lastSkillAt = 0,
@@ -111,6 +161,7 @@ export function EnemyModel({
   const rigRef = useRef<CapturedRig>({});
   const bodyMotionRef = useRef<EnemyBodyMotion>(createEnemyBodyMotion());
   const emissiveModeRef = useRef<EmissiveMode>('none');
+  const bossFlashRef = useRef(createBossFlash());
   const wasRespawningRef = useRef(false);
   const spawnAtRef = useRef(0);
   const animTimeRef = useRef(0);
@@ -260,9 +311,16 @@ export function EnemyModel({
       }
 
       // Strict Emissive Ceilings (NO silhouette washout; preserve eyes/armor/bark/biome colors!)
-      if (isHit) {
-        const hitInt = Math.min(0.3, 0.3 * (0.35 + 0.65 * hitStrength));
-        applyEmissiveOverride(body, 'hit', hitInt, 0xfff3c4);
+      const isBoss = tier !== 'normal';
+      const accentThreshold = isBoss ? BOSS_ACCENT_THRESHOLD : undefined;
+      const flashInt = isBoss
+        ? stepBossFlash(bossFlashRef.current, lastHitAt, isStrongHit, now)
+        : isHit
+          ? 0.3 * (0.35 + 0.65 * hitStrength)
+          : 0;
+      if (flashInt > 0) {
+        if (isBoss) applyBossFlash(body, flashInt);
+        else applyEmissiveOverride(body, 'hit', flashInt, 0xfff3c4);
         emissiveModeRef.current = 'hit';
       } else if (isSkillCast) {
         // Restore natural body albedo cleanly on cast release (zero orange/pink statue washout)
@@ -274,12 +332,12 @@ export function EnemyModel({
         if (enemyNextIsSkill) {
           const pulse = 0.5 + 0.5 * Math.sin(t * 26);
           const accentInt = Math.min(0.75, 0.45 + 0.22 * clampedTele + pulse * 0.08);
-          applyEmissiveOverride(body, 'skill_telegraph', 0, 0xec4899, accentInt);
+          applyEmissiveOverride(body, 'skill_telegraph', 0, 0xec4899, accentInt, accentThreshold);
           emissiveModeRef.current = 'skill_telegraph';
         } else {
           const pulse = 0.5 + 0.5 * Math.sin(t * 18);
           const accentInt = Math.min(0.65, 0.38 + 0.2 * clampedTele + pulse * 0.07);
-          applyEmissiveOverride(body, 'telegraph', 0, 0xf59e0b, accentInt);
+          applyEmissiveOverride(body, 'telegraph', 0, 0xf59e0b, accentInt, accentThreshold);
           emissiveModeRef.current = 'telegraph';
         }
       } else if (emissiveModeRef.current !== 'none') {
@@ -344,11 +402,24 @@ export function EnemyModel({
   const isMega = tier === 'mega_boss';
 
   return (
-    <group ref={rootRef} position={[originX, 0, originZ]}>
+    <group ref={rootRef} position={[originX, 0, originZ]} scale={isElite ? ELITE_SCALE : 1}>
+      {isElite && trait && (
+        <mesh ref={outerRingRef} position={[0, 0.045, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.92, 1.16, 6]} />
+          <meshStandardMaterial color="#000000" emissive={ELITE_RING_COLOR[trait]} emissiveIntensity={1.1} transparent opacity={0.9} depthWrite={false} side={2} />
+        </mesh>
+      )}
       {isPrimaryTarget && tier === 'normal' && (
         <mesh position={[0, 0.035, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.72, 0.88, 20]} />
           <meshStandardMaterial color="#38bdf8" emissive="#0ea5e9" emissiveIntensity={0.95} flatShading transparent opacity={0.62} depthWrite={false} side={2} />
+        </mesh>
+      )}
+      {isPrimaryTarget && tier === 'normal' && (
+        // The part behind the hero shines through, so the target stays readable on phones
+        <mesh position={[0, 0.035, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.72, 0.88, 20]} />
+          <meshBasicMaterial color="#38bdf8" transparent opacity={0.5} depthWrite={false} depthFunc={THREE.GreaterDepth} side={2} />
         </mesh>
       )}
       {isMajor && (
@@ -383,6 +454,7 @@ export function EnemyModel({
       {/* CRITICAL: key={enemyId} forces a clean Three.js remount so materials & transforms NEVER leak across swaps */}
       <group ref={bodyRef}>
         <EnemySilhouette key={enemyId} enemyId={enemyId} />
+        {trait && tier !== 'normal' && <BossTraitParts enemyId={enemyId} trait={trait} />}
       </group>
     </group>
   );

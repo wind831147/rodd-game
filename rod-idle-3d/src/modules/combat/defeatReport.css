@@ -1,0 +1,159 @@
+/* Combat Module: Defeat Report (cause + next steps) & One-line Summary */
+
+/* The whole card scrolls when the screen is too short (landscape phones); nothing inside may shrink */
+.defeat-card > * {
+  flex-shrink: 0;
+}
+
+.defeat-report {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #e2e8f0;
+}
+
+.defeat-report > * {
+  flex-shrink: 0;
+}
+
+.defeat-boss-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.defeat-boss-track {
+  flex: 1;
+  height: 11px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+}
+
+.defeat-boss-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #d97706, #fbbf24);
+}
+
+.defeat-boss-pct {
+  font-size: 14px;
+  font-weight: 900;
+  color: #fde68a;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.defeat-wave-line {
+  font-size: 13px;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.defeat-verdict {
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff1f2;
+}
+
+.defeat-trait {
+  --trait-color: #cbd5e1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--trait-color);
+  background: rgba(15, 23, 42, 0.78);
+}
+
+.defeat-trait strong {
+  color: var(--trait-color);
+}
+
+.defeat-trait.trait-armor {
+  --trait-color: #d6b48a;
+}
+
+.defeat-trait.trait-flurry {
+  --trait-color: #fb7185;
+}
+
+.defeat-trait.trait-crush {
+  --trait-color: #fb923c;
+}
+
+.defeat-trait.trait-regen {
+  --trait-color: #4ade80;
+}
+
+.defeat-trait-counter {
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.defeat-last-hit strong {
+  color: #fca5a5;
+  white-space: nowrap;
+}
+
+.defeat-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 10px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(251, 191, 36, 0.32);
+  background: rgba(30, 41, 59, 0.6);
+  text-align: left;
+}
+
+.defeat-suggestions-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.defeat-suggestion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.defeat-suggestion-btn {
+  min-width: 92px;
+  min-height: 34px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+.defeat-suggestion-done {
+  font-size: 12px;
+  font-weight: 700;
+  color: #86efac;
+}
+
+.defeat-compact-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.defeat-summary-line {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #fde68a;
+}
+
+.drawer-defeat-bar .defeat-summary-line {
+  flex: 1 0 100%;
+}

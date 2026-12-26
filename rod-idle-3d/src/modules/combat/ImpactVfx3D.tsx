@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { CombatVfxEvent, FloatingDamage } from '../../shared/types';
 import { getCombatDelta } from '../../shared/devInspectClock';
 import { getDashRingGeometry, getStarSpikeGeometry } from '../../shared/vfxGeometry';
-import { SlashArcVfx, WarCryVfx, WhirlwindVfx } from '../skills';
+import { BulwarkShieldVfx, SlashArcVfx, SunderThrustVfx, WarCryVfx, WhirlwindVfx } from '../skills';
 import {
   EnemyAcidVfx,
   EnemyDarkSlashVfx,
@@ -332,6 +332,8 @@ export function CombatVfx({ vfxEvents, floatingDamages }: CombatVfxProps) {
             return <WhirlwindVfx key={event.id} />;
           case 'war_cry':
             return <WarCryVfx key={event.id} />;
+          case 'sunder_thrust':
+            return <SunderThrustVfx key={event.id} event={event} />;
           case 'enemy_hit':
           case 'enemy_death':
             return <HitBurstVfx key={event.id} event={event} />;
@@ -359,6 +361,8 @@ export function CombatVfx({ vfxEvents, floatingDamages }: CombatVfxProps) {
             return null;
         }
       })}
+
+      <BulwarkShieldVfx />
 
       <FloatingDamageNumbers floatingDamages={floatingDamages} />
     </group>

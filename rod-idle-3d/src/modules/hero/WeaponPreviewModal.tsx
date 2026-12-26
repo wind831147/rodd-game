@@ -1,4 +1,5 @@
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import { useEscLayer } from '../../shared/ui/useEscLayer';
 import { createPortal } from 'react-dom';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
@@ -97,6 +98,7 @@ function StudioStage() {
 }
 
 export function WeaponPreviewModal({ open, onClose }: WeaponPreviewModalProps) {
+  useEscLayer(open, onClose);
   const [weaponType, setWeaponType] = useState<PrototypeWeaponType>('two_hand_sword');
   const [poseMode, setPoseMode] = useState<PrototypePoseMode>('idle');
   const [cameraPreset, setCameraPreset] = useState<CameraPresetId>('rear34');

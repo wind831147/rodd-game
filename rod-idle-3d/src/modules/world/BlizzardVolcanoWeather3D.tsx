@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { BiomeId, WeatherType } from '../../shared/types';
+import { EMBER_GOLD_SEEDS, EMBER_HALF_COUNT, EMBER_RED_SEEDS } from './emberSeeds';
 import { RainWeather, SunnyWeather, seededUnit } from './SunnyRainWeather3D';
 
 // ==================== BLIZZARD ====================
@@ -173,40 +174,6 @@ const MAGMA_PLUME_SEEDS: MagmaChunkSeed[] = Array.from({ length: 8 }, (_, i) => 
   scale: 0.32 + (i % 3) * 0.14,
 }));
 
-interface EmberSeed {
-  x: number;
-  z: number;
-  yOffset: number;
-  riseSpeed: number;
-  swirlAmp: number;
-  swirlFreq: number;
-  phase: number;
-  scale: number;
-}
-
-const EMBER_HALF_COUNT = 40; // 40 bright gold-orange + 40 crimson-orange = 80 rising embers
-const EMBER_GOLD_SEEDS: EmberSeed[] = Array.from({ length: EMBER_HALF_COUNT }, (_, i) => ({
-  x: (seededUnit(i * 5 + 41) - 0.5) * 18,
-  z: (seededUnit(i * 5 + 42) - 0.5) * 16,
-  yOffset: seededUnit(i * 5 + 43) * 12,
-  riseSpeed: 2.0 + seededUnit(i * 5 + 44) * 2.1,
-  swirlAmp: 0.35 + seededUnit(i * 5 + 45) * 0.55,
-  swirlFreq: 1.5 + seededUnit(i * 5 + 46) * 1.4,
-  phase: seededUnit(i * 5 + 47) * Math.PI * 2,
-  scale: 0.65 + seededUnit(i * 5 + 48) * 0.85,
-}));
-
-const EMBER_RED_SEEDS: EmberSeed[] = Array.from({ length: EMBER_HALF_COUNT }, (_, i) => ({
-  x: (seededUnit(i * 5 + 91) - 0.5) * 18,
-  z: (seededUnit(i * 5 + 92) - 0.5) * 16,
-  yOffset: seededUnit(i * 5 + 93) * 12,
-  riseSpeed: 1.8 + seededUnit(i * 5 + 94) * 2.2,
-  swirlAmp: 0.4 + seededUnit(i * 5 + 95) * 0.5,
-  swirlFreq: 1.4 + seededUnit(i * 5 + 96) * 1.6,
-  phase: seededUnit(i * 5 + 97) * Math.PI * 2,
-  scale: 0.6 + seededUnit(i * 5 + 98) * 0.8,
-}));
-
 export function VolcanoWeather({ biome }: { biome: BiomeId }) {
   const craterMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const craterLightRef = useRef<THREE.PointLight>(null);
@@ -217,8 +184,9 @@ export function VolcanoWeather({ biome }: { biome: BiomeId }) {
   const emberRedRef = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
-  const rockColor = biome === 'icefield' ? '#1e293b' : '#292524';
-  const rockDark = biome === 'icefield' ? '#0f172a' : '#1c1917';
+  // Hazy, lighter than any Boss body: dark Bosses used to melt into a dark mountain
+  const rockColor = biome === 'icefield' ? '#7c8ba1' : '#b3a6ab';
+  const rockDark = biome === 'icefield' ? '#66758c' : '#968a93';
 
   useFrame((state) => {
     const t = state.clock.elapsedTime;

@@ -1,201 +1,29 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
-} from 'react';
+import { useCallback, useState } from 'react';
 import { formatNum } from '../../shared/format';
-import type { HeroUpgrades } from '../../shared/types';
+import type { HeroBuildId, HeroStats, HeroUpgrades } from '../../shared/types';
 import { useGameStore } from '../../store/gameStore';
-import {
-  UPGRADE_META,
-  computeBulkUpgrade,
-  getUpgradeCost,
-  getUpgradeHardCap,
-  getUpgradeMaxLevel,
-} from './heroData';
+import { BossBuildIntro, HeroBuildBar } from './HeroBuildBar';
+import { getAppliedBuildId, getBuildStage } from './heroBuilds';
+import { UPGRADE_META, computeHeroStats, countEffectiveLevels } from './heroData';
+import { NextBossCard } from './NextBossCard';
+import { UpgradeRow } from './UpgradeRow';
 import { WeaponPreviewModal } from './WeaponPreviewModal';
 
-export function useHoldRepeat(onTick: () => void, disabled: boolean) {
-  const onTickRef = useRef(onTick);
-  const disabledRef = useRef(disabled);
-  const delayRef = useRef<number | null>(null);
-  const intervalRef = useRef<number | null>(null);
-  const activeRef = useRef(false);
+const formatPct = (v: number) => `${Math.round(v * 1000) / 10}%`;
 
-  onTickRef.current = onTick;
-  disabledRef.current = disabled;
-
-  const stop = useCallback(() => {
-    activeRef.current = false;
-    if (delayRef.current !== null) {
-      window.clearTimeout(delayRef.current);
-      delayRef.current = null;
-    }
-    if (intervalRef.current !== null) {
-      window.clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-    window.removeEventListener('pointerup', stop);
-    window.removeEventListener('pointercancel', stop);
-    window.removeEventListener('blur', stop);
-  }, []);
-
-  useEffect(() => {
-    if (disabled) {
-      stop();
-    }
-  }, [disabled, stop]);
-
-  useEffect(() => stop, [stop]);
-
-  const onPointerDown = useCallback(
-    (e: ReactPointerEvent<HTMLButtonElement>) => {
-      if (disabledRef.current) return;
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      e.preventDefault();
-      stop();
-      activeRef.current = true;
-      onTickRef.current();
-
-      window.addEventListener('pointerup', stop);
-      window.addEventListener('pointercancel', stop);
-      window.addEventListener('blur', stop);
-
-      delayRef.current = window.setTimeout(() => {
-        delayRef.current = null;
-        if (!activeRef.current || disabledRef.current) {
-          stop();
-          return;
-        }
-        onTickRef.current();
-        intervalRef.current = window.setInterval(() => {
-          if (!activeRef.current || disabledRef.current) {
-            stop();
-            return;
-          }
-          onTickRef.current();
-        }, 80);
-      }, 300);
-    },
-    [stop],
-  );
-
-  const onKeyDown = useCallback((e: ReactKeyboardEvent<HTMLButtonElement>) => {
-    if (disabledRef.current) return;
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      onTickRef.current();
-    }
-  }, []);
-
-  const onContextMenu = useCallback((e: ReactMouseEvent<HTMLButtonElement>) => {
-    e.preventDefault();
-  }, []);
-
-  return {
-    onPointerDown,
-    onPointerUp: stop,
-    onPointerLeave: stop,
-    onPointerCancel: stop,
-    onKeyDown,
-    onContextMenu,
-  };
-}
-
-interface UpgradeRowProps {
-  upgradeKey: keyof HeroUpgrades;
-  label: string;
-  desc: string;
-  level: number;
-  heroLevel: number;
-  gold: number;
-  isSmartActive: boolean;
-  onSingleUpgrade: (key: keyof HeroUpgrades) => void;
-  onBulkUpgrade: (key: keyof HeroUpgrades) => void;
-}
-
-export function UpgradeRow({
-  upgradeKey,
-  label,
-  desc,
-  level,
-  heroLevel,
-  gold,
-  isSmartActive,
-  onSingleUpgrade,
-  onBulkUpgrade,
-}: UpgradeRowProps) {
-  const hardCap = getUpgradeHardCap(upgradeKey);
-  const maxLv = getUpgradeMaxLevel(upgradeKey, heroLevel);
-  const isHardMaxed = level >= hardCap;
-  const isLevelCapped = !isHardMaxed && level >= maxLv;
-  const isCapped = isHardMaxed || isLevelCapped;
-  const remainingCap = Math.max(0, maxLv - level);
-  const cost = getUpgradeCost(level);
-  const canAffordSingle = !isCapped && gold >= cost;
-  const bulk =
-    isSmartActive && !isCapped ? computeBulkUpgrade(level, gold, Math.min(10, remainingCap)) : null;
-  const bulkDisabled = isCapped || !bulk || bulk.count === 0;
-
-  const singleHoldProps = useHoldRepeat(
-    useCallback(() => onSingleUpgrade(upgradeKey), [onSingleUpgrade, upgradeKey]),
-    !canAffordSingle,
-  );
-
-  const bulkHoldProps = useHoldRepeat(
-    useCallback(() => onBulkUpgrade(upgradeKey), [onBulkUpgrade, upgradeKey]),
-    bulkDisabled,
-  );
-
-  const bulkLabel = bulk && bulk.count >= 1 && bulk.count < 10 ? `強化${bulk.count}次` : '強化10次';
-  const bulkDisplayCost = bulk ? (bulk.count > 0 ? bulk.totalCost : bulk.fullTenCost) : 0;
-
-  return (
-    <div className={`upgrade-row ${isSmartActive ? 'has-smart-bulk' : ''}`}>
-      <div className="upgrade-row-info">
-        <div className="upgrade-row-title">
-          {label}{' '}
-          <span className="upgrade-row-lv">
-            Lv.{level}
-            {isHardMaxed ? ' (MAX)' : ` / ${maxLv}`}
-          </span>
-        </div>
-        <div className="upgrade-row-desc">{desc}</div>
-      </div>
-
-      <div className="upgrade-row-actions">
-        {isSmartActive && bulk && (
-          <button
-            type="button"
-            className="hud-btn upgrade-bulk-btn hold-upgrade-btn"
-            disabled={bulkDisabled}
-            {...bulkHoldProps}
-          >
-            <span className="upgrade-btn-main">{bulkLabel}</span>
-            <span className="upgrade-btn-cost">💰 {formatNum(bulkDisplayCost)}</span>
-          </button>
-        )}
-
-        <button
-          type="button"
-          className="hud-btn hud-btn-gold upgrade-single-btn hold-upgrade-btn"
-          disabled={!canAffordSingle}
-          {...singleHoldProps}
-        >
-          <span className="upgrade-btn-main">
-            {isHardMaxed ? '已達上限' : isLevelCapped ? '需升級解鎖' : '強化 +1'}
-          </span>
-          <span className="upgrade-btn-cost">
-            {isHardMaxed ? 'MAX' : isLevelCapped ? `需角色 Lv.${level + 1}` : `💰 ${formatNum(cost)}`}
-          </span>
-        </button>
-      </div>
-    </div>
-  );
+/** What one more level brings, e.g. 「攻擊 78 → 83」 */
+function describeGain(key: keyof HeroUpgrades, now: HeroStats, next: HeroStats): string {
+  if (key === 'atkLevel') return `攻擊 ${now.atk.toLocaleString()} → ${next.atk.toLocaleString()}`;
+  if (key === 'hpLevel') return `生命 ${now.maxHp.toLocaleString()} → ${next.maxHp.toLocaleString()}`;
+  if (key === 'defLevel') return `防禦 ${now.def.toLocaleString()} → ${next.def.toLocaleString()}`;
+  if (key === 'aspdLevel') return `攻速 ${now.aspd.toFixed(2)} → ${next.aspd.toFixed(2)}`;
+  // Crit rate and crit damage reach their caps at different levels; only what moves is named
+  return [
+    now.critRate !== next.critRate && `暴擊 ${formatPct(now.critRate)} → ${formatPct(next.critRate)}`,
+    now.critDmg !== next.critDmg && `暴傷 ${formatPct(now.critDmg)} → ${formatPct(next.critDmg)}`,
+  ]
+    .filter(Boolean)
+    .join('・');
 }
 
 export function HeroPanel() {
@@ -203,29 +31,50 @@ export function HeroPanel() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const hero = useGameStore((s) => s.party[0]);
   const gold = useGameStore((s) => s.gold);
-  const getHeroStats = useGameStore((s) => s.getHeroStats);
+  const equipped = useGameStore((s) => s.equipped);
+  const appliedBuild = useGameStore((s) => getAppliedBuildId(s.party[0].builds, getBuildStage(s)));
+  // Time stops on a defeat, so the shout would seem to last forever there
+  const isWarCryActive = useGameStore((s) => s.warCryRemaining > 0 && s.combatPhase !== 'defeated');
+  const warCryLevel = useGameStore((s) => s.skills.war_cry.level);
   const upgradeStatBulk = useGameStore((s) => s.upgradeStatBulk);
+  const placeBuildPoints = useGameStore((s) => s.placeBuildPoints);
 
-  const stats = getHeroStats();
+  // Opens on the build in use, so a defeat at a Boss leads straight to the Boss build
+  const [selectedBuild, setSelectedBuild] = useState<HeroBuildId>(appliedBuild);
 
-  const handleSingleUpgrade = useCallback(
-    (key: keyof HeroUpgrades) => {
+  const showIntro = selectedBuild === 'boss' && !hero.builds.bossEnabled;
+  const editedBuild = hero.builds[selectedBuild];
+  const isPreview = !showIntro && selectedBuild !== appliedBuild;
+  const editedUpgrades: HeroUpgrades = {
+    ...hero.upgrades,
+    atkLevel: editedBuild.atkLevel,
+    hpLevel: editedBuild.hpLevel,
+    defLevel: editedBuild.defLevel,
+  };
+  // Without war cry and debuffs, so the numbers do not depend on the moment the panel is opened
+  const getStatsWith = (upgrades: HeroUpgrades, warCry = false) =>
+    computeHeroStats({ ...hero, upgrades }, equipped, warCry, warCryLevel);
+  const stats = getStatsWith(editedUpgrades);
+  const shout = isWarCryActive && !isPreview ? getStatsWith(editedUpgrades, true) : null;
+
+  const handleBuy = useCallback(
+    (key: keyof HeroUpgrades, steps: number) => {
       setLastUpgradedKey(key);
-      upgradeStatBulk(key, 1);
+      upgradeStatBulk(key, steps, selectedBuild);
     },
-    [upgradeStatBulk],
+    [upgradeStatBulk, selectedBuild],
   );
 
-  const handleBulkUpgrade = useCallback(
-    (key: keyof HeroUpgrades) => {
+  const handlePlace = useCallback(
+    (key: keyof HeroUpgrades, steps: number) => {
       setLastUpgradedKey(key);
-      upgradeStatBulk(key, 10);
+      placeBuildPoints(selectedBuild, key, steps);
     },
-    [upgradeStatBulk],
+    [placeBuildPoints, selectedBuild],
   );
 
   return (
-    <>
+    <div className="hero-panel-wrap">
       <div className="tab-sticky-top">
         <div className="stats-summary-grid">
           <div className="stat-card">
@@ -251,9 +100,60 @@ export function HeroPanel() {
             <span className="stat-card-value">{stats.aspd.toFixed(2)}/s</span>
           </div>
         </div>
-        <div className="upgrade-hold-tip">
-          💡 能力強化上限隨角色等級 1:1 開放（目前上限 Lv.{hero.level}）・長按可連續強化
-        </div>
+        <HeroBuildBar
+          hero={hero}
+          gold={gold}
+          selected={selectedBuild}
+          applied={appliedBuild}
+          onSelect={setSelectedBuild}
+        />
+      </div>
+
+      <div className="tab-scroll-list">
+        <NextBossCard />
+        {showIntro ? (
+          <BossBuildIntro hero={hero} />
+        ) : (
+          <>
+            {isPreview && (
+              <div className="hero-build-preview-note">
+                👁️ 上方是這套配點的預覽數值，目前戰鬥使用另一套
+              </div>
+            )}
+            <div className="upgrade-hold-tip">
+              {shout ? (
+                <strong className="hero-shout-tag">
+                  🔥 戰吼中：攻擊 ×{(shout.atk / stats.atk).toFixed(1)}、攻速 ×
+                  {(shout.aspd / stats.aspd).toFixed(2)}（未計入上方）
+                </strong>
+              ) : (
+                <>💡 攻擊、生命、防禦同價・上限 Lv.{hero.level}・長按連續強化</>
+              )}
+            </div>
+            <div className="upgrade-list">
+              {UPGRADE_META.map((u) => (
+                <UpgradeRow
+                  key={`${selectedBuild}-${u.key}`}
+                  upgradeKey={u.key}
+                  label={u.label}
+                  gain={describeGain(
+                    u.key,
+                    stats,
+                    getStatsWith({ ...editedUpgrades, [u.key]: editedUpgrades[u.key] + 1 }),
+                  )}
+                  usefulRoom={countEffectiveLevels({ ...hero, upgrades: editedUpgrades }, equipped, u.key, 10)}
+                  upgrades={hero.upgrades}
+                  build={editedBuild}
+                  heroLevel={hero.level}
+                  gold={gold}
+                  isSmartActive={lastUpgradedKey === u.key}
+                  onBuy={handleBuy}
+                  onPlace={handlePlace}
+                />
+              ))}
+            </div>
+          </>
+        )}
         {import.meta.env.DEV && (
           <div className="hero-preview-launch-row">
             <span className="hero-preview-launch-text">
@@ -270,28 +170,9 @@ export function HeroPanel() {
         )}
       </div>
 
-      <div className="tab-scroll-list">
-        <div className="upgrade-list">
-          {UPGRADE_META.map((u) => (
-            <UpgradeRow
-              key={u.key}
-              upgradeKey={u.key}
-              label={u.label}
-              desc={u.desc}
-              level={hero.upgrades[u.key]}
-              heroLevel={hero.level}
-              gold={gold}
-              isSmartActive={lastUpgradedKey === u.key}
-              onSingleUpgrade={handleSingleUpgrade}
-              onBulkUpgrade={handleBulkUpgrade}
-            />
-          ))}
-        </div>
-      </div>
-
       {import.meta.env.DEV && (
         <WeaponPreviewModal open={previewOpen} onClose={() => setPreviewOpen(false)} />
       )}
-    </>
+    </div>
   );
 }

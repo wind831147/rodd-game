@@ -6,11 +6,15 @@ import type {
   CombatVfxEvent,
   EquipmentItem,
   FloatingDamage,
+  GameState,
 } from '../../shared/types';
 import { nextId, pushLog } from '../../shared/format';
+import { addToBag, describeAutoSalvage } from '../equipment/bag';
 import { RARITY_META, rollEquipmentDrop } from '../equipment/equipmentData';
+import { ELITE_BONUS_MATERIALS, computeHitOnEnemy } from '../enemies/enemyTraits';
+import { SUNDER_DURATION } from '../skills/skillsData';
 import { playSfx } from '../audio';
-import { pushCappedVfxEvent } from './combatVfxQueue';
+import { pushCappedVfxEvent, pushDamageFloat } from './combatVfxQueue';
 
 export const HEAVY_CLEAVE_SPLASH_RATIO = 0.45;
 
@@ -62,6 +66,7 @@ export interface PackDamageResult {
   enemies: ActiveEnemy[];
   killed: ActiveEnemy[];
   primaryDmg: number;
+  primaryWasCrit: boolean;
   totalDmg: number;
   hitCount: number;
   vfxEvents: CombatVfxEvent[];
@@ -76,6 +81,8 @@ export function applyPackDamage(params: {
   critDmg: number;
   isSkill: boolean;
   comboDir: 1 | -1;
+  /** 裂甲突刺: goes through armor, then leaves the target 裂甲 */
+  isSunder?: boolean;
   now: number;
   vfxEvents: CombatVfxEvent[];
   floatingDamages: FloatingDamage[];
@@ -97,6 +104,7 @@ export function applyPackDamage(params: {
       enemies: nextEnemies,
       killed: [],
       primaryDmg: 0,
+      primaryWasCrit: false,
       totalDmg: 0,
       hitCount: 0,
       vfxEvents: params.vfxEvents,
@@ -111,6 +119,7 @@ export function applyPackDamage(params: {
   let nextFloats = params.floatingDamages;
   const killed: ActiveEnemy[] = [];
   let primaryDmg = 0;
+  let primaryWasCrit = false;
   let totalDmg = 0;
   let hitCount = 0;
 
@@ -126,14 +135,18 @@ export function applyPackDamage(params: {
           : 1.0;
 
     const isCrit = Math.random() < critRate;
-    const dmg = Math.max(1, Math.round(baseDamage * dmgScale * (isCrit ? critDmg : 1)));
+    const dmg = computeHitOnEnemy(baseDamage * dmgScale * (isCrit ? critDmg : 1), target, params.isSunder);
 
     target.hp = Math.max(0, target.hp - dmg);
+    if (params.isSunder) target.sunderRemaining = SUNDER_DURATION;
     target.lastHitAt = now;
     target.lastHitComboDir = comboDir;
     hitCount += 1;
     totalDmg += dmg;
-    if (isPrimary) primaryDmg = dmg;
+    if (isPrimary) {
+      primaryDmg = dmg;
+      primaryWasCrit = isCrit;
+    }
 
     nextVfx = pushCappedVfxEvent(
       nextVfx,
@@ -148,18 +161,15 @@ export function applyPackDamage(params: {
       },
       now,
     );
-    nextFloats = [
-      ...nextFloats,
-      {
-        id: nextId(),
-        amount: dmg,
-        isCrit,
-        isSkill,
-        originX: target.originX,
-        originZ: target.originZ,
-        createdAt: now,
-      },
-    ];
+    nextFloats = pushDamageFloat(nextFloats, {
+      id: nextId(),
+      amount: dmg,
+      isCrit,
+      isSkill,
+      originX: target.originX,
+      originZ: target.originZ,
+      createdAt: now,
+    });
 
     if (target.hp <= 0) {
       killed.push(target);
@@ -170,6 +180,7 @@ export function applyPackDamage(params: {
     enemies: nextEnemies,
     killed,
     primaryDmg,
+    primaryWasCrit,
     totalDmg,
     hitCount,
     vfxEvents: nextVfx,
@@ -184,6 +195,7 @@ export function settleNewlyKilledEnemies(params: {
   muted: boolean;
   now: number;
   inventory: EquipmentItem[];
+  equipped: GameState['equipped'];
   vfxEvents: CombatVfxEvent[];
   floatingDamages: FloatingDamage[];
   logs: BattleLogEntry[];
@@ -218,7 +230,7 @@ export function settleNewlyKilledEnemies(params: {
     killedCount += 1;
     goldGain += e.goldReward;
     expGain += e.expReward;
-    const enemyMat =
+    const baseMat =
       e.tier === 'mega_boss'
         ? 12
         : e.tier === 'major_boss'
@@ -228,6 +240,7 @@ export function settleNewlyKilledEnemies(params: {
             : Math.random() < 0.35
               ? 1
               : 0;
+    const enemyMat = baseMat + (e.isElite ? ELITE_BONUS_MATERIALS : 0);
     matGain += enemyMat;
 
     playSfx('enemy_death', params.muted, params.biome);
@@ -254,7 +267,7 @@ export function settleNewlyKilledEnemies(params: {
           isKillCallout: true,
           originX: e.originX,
           originZ: e.originZ,
-          label: e.isEscort ? '⚔️ 護衛擊破！' : '⚔️ 擊倒！',
+          label: e.isEscort ? '⚔️ 護衛擊破！' : e.isElite ? '⚔️ 精英擊破！' : '⚔️ 擊倒！',
           createdAt: params.now,
         },
       ];
@@ -275,12 +288,18 @@ export function settleNewlyKilledEnemies(params: {
     if (!e.isEscort) {
       const dropped = rollEquipmentDrop(params.stage, e.tier);
       if (dropped) {
-        inventory = [dropped, ...inventory].slice(0, 40);
+        const bag = addToBag(inventory, [dropped], params.equipped);
+        inventory = bag.inventory;
+        goldGain += bag.gold;
+        matGain += bag.mat;
         logs = pushLog(
           logs,
           'loot',
           `獲得【${RARITY_META[dropped.rarity].label}】${dropped.name}（戰力 ${dropped.powerScore}）`,
         );
+        if (bag.salvaged.length > 0) {
+          logs = pushLog(logs, 'loot', describeAutoSalvage(bag.salvaged, bag.gold, bag.mat));
+        }
       }
     }
 

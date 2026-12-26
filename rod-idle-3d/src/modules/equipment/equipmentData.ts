@@ -274,6 +274,37 @@ export function getItemDismantleReward(item: EquipmentItem): { gold: number; mat
   };
 }
 
+/** The one price of a salvaged item: buttons, previews and the full-bag rule all pay this */
+export function getSalvageReward(item: EquipmentItem): { gold: number; mat: number } {
+  const meta = RARITY_META[item.rarity];
+  return {
+    gold: meta.dismantleGold * Math.max(1, Math.floor(item.stageFound / 5)),
+    mat: meta.dismantleMat,
+  };
+}
+
+/** What one-tap salvage takes: the ticked rarities, never an item stronger than the worn one */
+export function getDismantleBatch(
+  inventory: EquipmentItem[],
+  equipped: Record<EquipSlot, EquipmentItem | null>,
+  rarities: Rarity[],
+): { kept: EquipmentItem[]; count: number; goldGain: number; matGain: number } {
+  const kept: EquipmentItem[] = [];
+  let goldGain = 0;
+  let matGain = 0;
+  for (const item of inventory) {
+    const cur = equipped[item.slot];
+    if (!rarities.includes(item.rarity) || !cur || item.powerScore > cur.powerScore) {
+      kept.push(item);
+      continue;
+    }
+    const reward = getSalvageReward(item);
+    goldGain += reward.gold;
+    matGain += reward.mat;
+  }
+  return { kept, count: inventory.length - kept.length, goldGain, matGain };
+}
+
 export function normalizeItem(item: EquipmentItem | null): EquipmentItem | null {
   if (!item) return null;
   const safeStage = Math.max(1, Math.floor(item.stageFound || 1));

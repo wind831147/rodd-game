@@ -1,12 +1,52 @@
 import { playSfx } from '../audio';
 import { pushLog } from '../../shared/format';
-import type { EquipSlot, EquipmentItem, GameSlice, Rarity } from '../../shared/types';
+import type { EquipSlot, EquipmentItem, GameSlice, GameState, Rarity, SalvageUndo } from '../../shared/types';
+import {
+  getUndoBlock,
+  isStrongerThanWorn,
+  putBack,
+  sumSalvageRewards,
+} from './bag';
 import {
   DEFAULT_DISMANTLE_RARITIES,
   INITIAL_EQUIPPED,
   RARITY_META,
+  getDismantleBatch,
   normalizeItem,
 } from './equipmentData';
+
+let salvageId = 0;
+
+/** Every salvage button ends here, so each one pays the same, is logged and can be taken back */
+function commitSalvage(
+  set: (partial: Partial<GameState>) => void,
+  s: GameState,
+  shouldTake: (item: EquipmentItem) => boolean,
+  verb: string,
+): { count: number; goldGain: number; matGain: number } {
+  const taken: SalvageUndo['taken'] = [];
+  s.inventory.forEach((item, index) => {
+    if (shouldTake(item)) taken.push({ item, index });
+  });
+  if (taken.length === 0) return { count: 0, goldGain: 0, matGain: 0 };
+
+  playSfx('dismantle', s.muted, s.biome);
+  const { gold, mat } = sumSalvageRewards(taken.map((t) => t.item));
+  salvageId += 1;
+  set({
+    inventory: s.inventory.filter((item) => !shouldTake(item)),
+    gold: s.gold + gold,
+    materials: s.materials + mat,
+    salvageUndo: { id: salvageId, at: performance.now(), taken, gold, mat },
+    logs: pushLog(
+      s.logs,
+      'loot',
+      `♻️ ${verb}共 ${taken.length} 件：+${gold.toLocaleString()} 金幣、+${mat} 素材`,
+    ),
+    lastSavedAt: Date.now(),
+  });
+  return { count: taken.length, goldGain: gold, matGain: mat };
+}
 
 export interface EquipmentSlice {
   equipped: Record<EquipSlot, EquipmentItem | null>;
@@ -18,12 +58,17 @@ export interface EquipmentSlice {
   dismantleAllLower: () => void;
   dismantleByRarities: (rarities: Rarity[]) => { count: number; goldGain: number; matGain: number };
   setDismantleRarities: (next: Record<Rarity, boolean>) => void;
+  salvageUndo: SalvageUndo | null;
+  /** Takes the last salvage back. False when that is no longer possible in full */
+  undoSalvage: () => boolean;
+  clearSalvageUndo: (id: number) => void;
 }
 
 export const createEquipmentSlice: GameSlice<EquipmentSlice> = (set, get) => ({
   equipped: { ...INITIAL_EQUIPPED },
   inventory: [],
   dismantleRarities: { ...DEFAULT_DISMANTLE_RARITIES },
+  salvageUndo: null,
 
   setDismantleRarities: (next) => {
     playSfx('button', get().muted, get().biome);
@@ -71,90 +116,53 @@ export const createEquipmentSlice: GameSlice<EquipmentSlice> = (set, get) => ({
   },
 
   dismantleItem: (uid) => {
-    const s = get();
-    const item = s.inventory.find((i) => i.uid === uid);
-    if (!item) return;
-    playSfx('dismantle', s.muted, s.biome);
-    const meta = RARITY_META[item.rarity];
-    set({
-      inventory: s.inventory.filter((i) => i.uid !== uid),
-      gold: s.gold + meta.dismantleGold * Math.max(1, Math.floor(item.stageFound / 5)),
-      materials: s.materials + meta.dismantleMat,
-      lastSavedAt: Date.now(),
-    });
+    commitSalvage(set, get(), (item) => item.uid === uid, '分解');
   },
 
   dismantleAllLower: () => {
     const s = get();
-    let goldAdd = 0;
-    let matAdd = 0;
-    const kept: EquipmentItem[] = [];
-    for (const item of s.inventory) {
-      const cur = s.equipped[item.slot];
-      if (cur && item.powerScore <= cur.powerScore) {
-        const meta = RARITY_META[item.rarity];
-        goldAdd += meta.dismantleGold * Math.max(1, Math.floor(item.stageFound / 5));
-        matAdd += meta.dismantleMat;
-      } else {
-        kept.push(item);
-      }
-    }
-    if (goldAdd > 0 || matAdd > 0) {
-      playSfx('dismantle', s.muted, s.biome);
-    }
-    set({
-      inventory: kept,
-      gold: s.gold + goldAdd,
-      materials: s.materials + matAdd,
-      logs:
-        goldAdd > 0 || matAdd > 0
-          ? pushLog(s.logs, 'loot', `批次分解完成：+${goldAdd} 金幣、+${matAdd} 素材`)
-          : s.logs,
-      lastSavedAt: Date.now(),
-    });
+    commitSalvage(
+      set,
+      s,
+      (item) => s.equipped[item.slot] !== null && !isStrongerThanWorn(item, s.equipped),
+      '批次分解',
+    );
   },
 
   dismantleByRarities: (rarities) => {
     const s = get();
-    if (!rarities || rarities.length === 0) {
-      return { count: 0, goldGain: 0, matGain: 0 };
-    }
-    const raritySet = new Set<Rarity>(rarities);
-    let count = 0;
-    let goldGain = 0;
-    let matGain = 0;
-    const kept: EquipmentItem[] = [];
-
-    for (const item of s.inventory) {
-      const cur = s.equipped[item.slot];
-      const isBetterThanEquipped = !cur || item.powerScore > cur.powerScore;
-      if (raritySet.has(item.rarity) && !isBetterThanEquipped) {
-        const meta = RARITY_META[item.rarity];
-        count += 1;
-        goldGain += meta.dismantleGold * Math.max(1, Math.floor(item.stageFound / 5));
-        matGain += meta.dismantleMat;
-      } else {
-        kept.push(item);
-      }
-    }
-
-    if (count === 0) {
-      return { count: 0, goldGain: 0, matGain: 0 };
-    }
-
-    playSfx('dismantle', s.muted, s.biome);
+    const { kept } = getDismantleBatch(s.inventory, s.equipped, rarities ?? []);
+    const keptItems = new Set(kept);
     const labels = rarities.map((r) => RARITY_META[r].label).join('／');
+    return commitSalvage(
+      set,
+      s,
+      (item) => !keptItems.has(item),
+      `品質篩選分解（${labels}）`,
+    );
+  },
+
+  undoSalvage: () => {
+    const s = get();
+    const undo = s.salvageUndo;
+    if (!undo || getUndoBlock(s, performance.now()) !== null) return false;
+    playSfx('button', s.muted, s.biome);
     set({
-      inventory: kept,
-      gold: s.gold + goldGain,
-      materials: s.materials + matGain,
+      inventory: putBack(s.inventory, undo.taken),
+      gold: s.gold - undo.gold,
+      materials: s.materials - undo.mat,
+      salvageUndo: null,
       logs: pushLog(
         s.logs,
         'loot',
-        `♻️ 品質篩選分解（${labels}）共 ${count} 件：+${goldGain.toLocaleString()} 金幣、+${matGain} 素材`,
+        `↩️ 已復原 ${undo.taken.length} 件裝備：-${undo.gold.toLocaleString()} 金幣、-${undo.mat} 素材`,
       ),
       lastSavedAt: Date.now(),
     });
-    return { count, goldGain, matGain };
+    return true;
+  },
+
+  clearSalvageUndo: (id) => {
+    if (get().salvageUndo?.id === id) set({ salvageUndo: null });
   },
 });

@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { formatNum } from '../../shared/format';
 import type { WeatherType } from '../../shared/types';
+import { useEscLayer } from '../../shared/ui/useEscLayer';
 import { useGameStore } from '../../store/gameStore';
+import { StagePicker } from '../combat/StagePicker';
 import { WEATHER_META } from './worldData';
 
 const DEBUG_WEATHERS: { value: WeatherType | null; label: string }[] = [
@@ -11,6 +13,10 @@ const DEBUG_WEATHERS: { value: WeatherType | null; label: string }[] = [
   { value: 'blizzard', label: '❄️ 暴雪' },
   { value: 'volcano', label: '🌋 火山' },
 ];
+
+/** Players of the published game must not jump stages by accident; `?debug=1` brings the tools back */
+const HAS_DEBUG_TOOLS =
+  import.meta.env.DEV || new URLSearchParams(window.location.search).get('debug') === '1';
 
 const DEBUG_JUMPS: { stage: number; label: string }[] = [
   { stage: 1, label: '#1 森林' },
@@ -24,18 +30,25 @@ const DEBUG_JUMPS: { stage: number; label: string }[] = [
 
 export function TopBar() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [stagePickerOpen, setStagePickerOpen] = useState(false);
   const [previewToolsOpen, setPreviewToolsOpen] = useState(false);
   const stage = useGameStore((s) => s.stage);
   const zoneName = useGameStore((s) => s.zoneName);
   const weather = useGameStore((s) => s.weather);
   const weatherOverride = useGameStore((s) => s.weatherOverride);
   const killsInStage = useGameStore((s) => s.killsInStage);
+  const wavesInStage = useGameStore((s) => s.wavesInStage);
+  // The defeat screen brings its own picker
+  const canPickStage = useGameStore((s) => s.combatPhase !== 'defeated');
   const enemyTier = useGameStore((s) => s.enemy.tier);
   const heroLevel = useGameStore((s) => s.party[0].level);
   const gold = useGameStore((s) => s.gold);
   const materials = useGameStore((s) => s.materials);
   const speed = useGameStore((s) => s.speed);
   const muted = useGameStore((s) => s.muted);
+  const activeTab = useGameStore((s) => s.activeTab);
+  const setTab = useGameStore((s) => s.setTab);
+  const cancelAutoRetreat = useGameStore((s) => s.cancelAutoRetreat);
   const cycleSpeed = useGameStore((s) => s.cycleSpeed);
   const toggleMute = useGameStore((s) => s.toggleMute);
   const returnToTitle = useGameStore((s) => s.returnToTitle);
@@ -44,19 +57,52 @@ export function TopBar() {
   const debugGrantResources = useGameStore((s) => s.debugGrantResources);
   const debugSetWeather = useGameStore((s) => s.debugSetWeather);
 
+  useEffect(() => {
+    if (!canPickStage) setStagePickerOpen(false);
+  }, [canPickStage]);
+  // One overlay at a time: a panel closes the menus, and the menus close the panel
+  useEffect(() => {
+    if (!activeTab) return;
+    setStagePickerOpen(false);
+    setMenuOpen(false);
+  }, [activeTab]);
+  useEscLayer(stagePickerOpen, () => setStagePickerOpen(false));
+  useEscLayer(menuOpen, () => setMenuOpen(false));
+
   const weatherMeta = WEATHER_META[weather];
   const closeMenu = () => setMenuOpen(false);
+  const closePanel = () => {
+    if (activeTab) setTab(null);
+  };
+  const toggleMenu = () => {
+    closePanel();
+    cancelAutoRetreat();
+    setStagePickerOpen(false);
+    setMenuOpen((v) => !v);
+  };
 
   return (
     <header className="top-bar glass-panel-gold">
       <div className="top-row-main">
         <div className="top-zone-group">
-          <span className="stage-pill">
+          <button
+            type="button"
+            className="stage-pill"
+            disabled={!canPickStage}
+            title="選擇關卡"
+            aria-expanded={stagePickerOpen && canPickStage}
+            onClick={() => {
+              closePanel();
+              setMenuOpen(false);
+              setStagePickerOpen((v) => !v);
+            }}
+          >
             {zoneName} #{stage}
-          </span>
+            <span aria-hidden="true">▾</span>
+          </button>
           {enemyTier === 'normal' && (
-            <div className="kill-pips top-pips-mobile" aria-label={`討伐進度 ${killsInStage}/5`}>
-              {[0, 1, 2, 3, 4].map((idx) => (
+            <div className="kill-pips top-pips-mobile" aria-label={`討伐進度 ${killsInStage}/${wavesInStage}`}>
+              {Array.from({ length: wavesInStage }, (_, idx) => (
                 <span key={idx} className={`pip ${idx < killsInStage ? 'filled' : ''}`} />
               ))}
             </div>
@@ -74,7 +120,7 @@ export function TopBar() {
           <button
             type="button"
             className={`hud-btn ${menuOpen ? 'hud-btn-gold' : ''}`}
-            onClick={() => setMenuOpen((v) => !v)}
+            onClick={toggleMenu}
             title="系統與功能選單"
             aria-label="展開功能選單"
             aria-expanded={menuOpen}
@@ -100,7 +146,7 @@ export function TopBar() {
         <button
           type="button"
           className={`hud-btn ${menuOpen ? 'hud-btn-gold' : ''}`}
-          onClick={() => setMenuOpen((v) => !v)}
+          onClick={toggleMenu}
           title="系統與功能選單"
           aria-label="展開功能選單"
           aria-expanded={menuOpen}
@@ -108,6 +154,12 @@ export function TopBar() {
           ⋯
         </button>
       </div>
+
+      {stagePickerOpen && canPickStage && (
+        <div className="stage-picker-pop glass-panel-gold">
+          <StagePicker initialStage={stage} onClose={() => setStagePickerOpen(false)} />
+        </div>
+      )}
 
       {menuOpen && (
         <div className="debug-menu glass-panel-gold" role="menu" aria-label="系統選單">
@@ -144,7 +196,7 @@ export function TopBar() {
             </button>
           </div>
 
-          <button
+          {HAS_DEBUG_TOOLS && <button
             type="button"
             className="menu-preview-toggle"
             aria-expanded={previewToolsOpen}
@@ -152,9 +204,9 @@ export function TopBar() {
           >
             <span>🔧 預覽與除錯工具</span>
             <span>{previewToolsOpen ? '▴' : '▾'}</span>
-          </button>
+          </button>}
 
-          {previewToolsOpen && (
+          {HAS_DEBUG_TOOLS && previewToolsOpen && (
             <div className="menu-preview-body">
               <div className="debug-grid">
                 {DEBUG_JUMPS.map((j) => (
@@ -203,7 +255,8 @@ export function TopBar() {
 
 export function WorldBanners() {
   const combatPhase = useGameStore((s) => s.combatPhase);
-  const bossClearBanner = useGameStore((s) => s.bossClearBanner);
+  // An open panel stays readable: the reward is also in the battle log
+  const bossClearBanner = useGameStore((s) => (s.activeTab === null ? s.bossClearBanner : null));
   const pendingStage = useGameStore((s) => s.pendingStage);
   const pendingBiomeName = useGameStore((s) => s.pendingBiomeName);
   const stage = useGameStore((s) => s.stage);
@@ -247,11 +300,6 @@ export function WorldBanners() {
         </div>
       )}
 
-      {combatPhase === 'walking' && (
-        <div className="walking-banner-pill">
-          🌀 羅德正跑向傳送門 — 前往第 #{targetStage} 關！
-        </div>
-      )}
     </>
   );
 }

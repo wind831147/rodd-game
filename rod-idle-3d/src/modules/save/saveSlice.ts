@@ -1,48 +1,28 @@
 import { DEFAULT_DISMANTLE_RARITIES, INITIAL_EQUIPPED, normalizeItem } from '../equipment/equipmentData';
 import { INITIAL_HERO, computeHeroStats, getExpToNextLevel } from '../hero/heroData';
-import { createEnemyWaveForStage, getStageWaveConfig } from '../enemies/enemyData';
+import { syncHeroBuild } from '../hero/heroBuilds';
+import { createEnemyWaveForStage } from '../enemies/enemyData';
+import { getStageWaveConfig } from '../enemies/stageWaves';
 import { getHudMainEnemy } from '../combat/combatPack';
+import { NO_RETREAT_MEMORY } from '../combat/retreatRule';
 import { getBiomeForStage, getWeatherForStage } from '../world/worldData';
-import {
-  INITIAL_SKILLS,
-  normalizeEquippedSkillSlots,
-  normalizeLearnedSkills,
-} from '../skills/skillsData';
+import { createFreshSkills } from '../skills/skillsData';
+import { createFreshSkillSet } from '../skills/skillSets';
 import { playSfx } from '../audio';
 import { formatDuration, formatNum, pushLog } from '../../shared/format';
 import type {
   EquipmentItem,
   GameSlice,
-  GameState,
   OfflineSummary,
-  SkillId,
-  SkillRuntime,
 } from '../../shared/types';
 import {
-  INVENTORY_CAPACITY,
   MIN_OFFLINE_SECONDS,
   computeOfflineSummary,
   decodeSavePayload,
-  encodeSavePayload,
+  previewOfflineClaim,
 } from './saveData';
-
-const FALLBACK_SKILLS: Record<SkillId, SkillRuntime> = {
-  heavy_cleave: { ...INITIAL_SKILLS.heavy_cleave },
-  whirlwind: { ...INITIAL_SKILLS.whirlwind },
-  war_cry: { ...INITIAL_SKILLS.war_cry },
-};
-
-function clampPartyHpToRecomputedMax(
-  party: GameState['party'],
-  equipped: GameState['equipped'],
-  warCryLevel: number,
-): GameState['party'] {
-  if (!party?.[0]) return party;
-  const hero = party[0];
-  const recomputed = computeHeroStats(hero, equipped, false, warCryLevel);
-  const nextHp = hero.hp > 0 ? Math.max(1, Math.min(hero.hp, recomputed.maxHp)) : 0;
-  return [{ ...hero, hp: nextHp }, ...party.slice(1)];
-}
+import { restoreProgress } from './loadState';
+import { backupCurrentSave, buildSaveCode, readBackups, type BackupReason } from './saveBackup';
 
 export interface SaveSlice {
   lastSavedAt: number;
@@ -56,13 +36,14 @@ export interface SaveSlice {
   returnToTitle: () => void;
   openSaveModal: () => void;
   closeSaveModal: () => void;
-  resetNewGame: () => void;
+  resetNewGame: () => boolean;
   claimOfflineSummary: () => void;
   checkOfflineProgress: () => void;
   touchLastSavedAt: () => void;
   dismissVictoryModal: () => void;
   exportSaveCode: () => string;
-  importSaveCode: (code: string) => boolean;
+  importSaveCode: (code: string, reason?: BackupReason) => boolean;
+  restoreBackup: (savedAt: number) => boolean;
 }
 
 export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
@@ -98,6 +79,7 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
 
   openSaveModal: () => {
     const s = get();
+    s.cancelAutoRetreat();
     playSfx('button', s.muted, s.biome);
     set({ showSaveModal: true });
   },
@@ -111,6 +93,7 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
   resetNewGame: () => {
     const s = get();
     playSfx('button', s.muted, 'forest');
+    if (!backupCurrentSave(s, 'new_game')) return false;
     if (typeof window !== 'undefined' && window.localStorage) {
       try {
         window.localStorage.removeItem('rod-idle-3d-save-v2');
@@ -118,37 +101,34 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
         // ignore storage errors
       }
     }
-    const freshHero = {
-      ...INITIAL_HERO,
-      upgrades: { ...INITIAL_HERO.upgrades },
-    };
+    const freshHero = syncHeroBuild(INITIAL_HERO, 1);
     const freshWave = createEnemyWaveForStage(1, 0);
     set({
       stage: 1,
       maxStageReached: 1,
+      isFarmingFallback: false,
+      hpBeforeAttempt: null,
       biome: 'forest',
       zoneName: '翠綠森林',
       weather: getWeatherForStage(1),
       weatherOverride: null,
       killsInStage: 0,
       wavesInStage: getStageWaveConfig(1).wavesInStage,
-      isFarmingFallback: false,
       bossTimer: 0,
       clearedFinalBoss: false,
       showVictoryModal: false,
       party: [freshHero],
       equipped: { ...INITIAL_EQUIPPED },
       inventory: [],
+      salvageUndo: null,
       dismantleRarities: { ...DEFAULT_DISMANTLE_RARITIES },
-      skills: {
-        heavy_cleave: { ...INITIAL_SKILLS.heavy_cleave },
-        whirlwind: { ...INITIAL_SKILLS.whirlwind },
-        war_cry: { ...INITIAL_SKILLS.war_cry },
-      },
+      skills: createFreshSkills(),
       learnedSkills: [],
-      equippedSkillSlots: [null, null, null],
+      equippedSkillSlots: createFreshSkillSet().slots,
+      skillSets: { mob: createFreshSkillSet(), boss: createFreshSkillSet() },
       autoCastSkills: true,
       warCryRemaining: 0,
+      bulwarkRemaining: 0,
       gold: 0,
       materials: 0,
       speed: 1,
@@ -168,6 +148,11 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       pendingWeather: null,
       defeatReason: null,
       defeatEnemyName: null,
+      defeatReport: null,
+      autoRetreatAt: null,
+      retreatMemory: NO_RETREAT_MEMORY,
+      retreatNote: null,
+      bossRecord: null,
       bossClearBanner: null,
       enemyTelegraphing: false,
       enemyNextIsSkill: false,
@@ -177,6 +162,7 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       hitStopRemaining: 0,
       heroActionLockRemaining: 0,
       pendingSkillHits: [],
+      pendingEnemyHits: [],
       heroAttackAcc: 0,
       enemyAttackAcc: 0,
       footstepAcc: 0,
@@ -203,6 +189,7 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
         },
       ],
     });
+    return true;
   },
 
   claimOfflineSummary: () => {
@@ -223,42 +210,33 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
     const updatedStats = computeHeroStats(updatedHeroBase, s.equipped, s.warCryRemaining > 0, s.skills.war_cry.level);
     const updatedHero = {
       ...updatedHeroBase,
-      hp: updatedStats.maxHp,
+      // Still down: the way out of the defeat screen heals. A living hero there would load as if the fight went on
+      hp: s.combatPhase === 'defeated' ? 0 : updatedStats.maxHp,
     };
 
-    const totalGold = summary.goldEarned + summary.dismantleGold;
-    const totalMat = summary.materialsEarned + summary.dismantleMaterials;
-    const nextInventory = [...summary.keptItems, ...s.inventory].slice(0, INVENTORY_CAPACITY);
-    const nextLearned = normalizeLearnedSkills(
-      s.learnedSkills,
-      s.equippedSkillSlots,
-      s.skills,
-      nextLevel,
-    );
-    const nextSlots = normalizeEquippedSkillSlots(s.equippedSkillSlots, nextLevel, nextLearned);
-
+    const claim = previewOfflineClaim(summary, s.inventory, s.equipped);
     playSfx(leveledUp ? 'level_up' : 'upgrade', s.muted, s.biome);
 
     const lootNote =
-      summary.keptItems.length > 0
-        ? `、裝備 ${summary.keptItems.length} 件`
+      claim.kept.length > 0
+        ? `、裝備 ${claim.kept.length} 件`
         : '';
     const dismantleNote =
-      summary.dismantledCount > 0 ? `（自動分解 ${summary.dismantledCount} 件）` : '';
+      claim.dismantledCount > 0
+        ? `（自動分解 ${claim.dismantledCount} 件${claim.overflowCount > 0 ? `，其中 ${claim.overflowCount} 件因背包已滿` : ''}）`
+        : '';
 
     set({
       party: [updatedHero],
-      gold: s.gold + totalGold,
-      materials: s.materials + totalMat,
-      inventory: nextInventory,
-      learnedSkills: nextLearned,
-      equippedSkillSlots: nextSlots,
+      gold: s.gold + claim.totalGold,
+      materials: s.materials + claim.totalMaterials,
+      inventory: claim.inventory,
       offlineSummary: null,
       lastSavedAt: Date.now(),
       logs: pushLog(
         s.logs,
         'system',
-        `🌙 領取 ${formatDuration(summary.elapsedSeconds)} 離線收益：💰+${formatNum(totalGold)}、✨+${formatNum(summary.expEarned)}、💎+${formatNum(totalMat)}${lootNote}${dismantleNote}`,
+        `🌙 領取 ${formatDuration(summary.elapsedSeconds)} 離線收益：💰+${formatNum(claim.totalGold)}、✨+${formatNum(summary.expEarned)}、💎+${formatNum(claim.totalMaterials)}${lootNote}${dismantleNote}`,
       ),
     });
   },
@@ -273,9 +251,8 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       stage: s.stage,
       hero: s.party[0],
       equipped: s.equipped,
-      equippedSkillSlots: s.equippedSkillSlots,
+      equippedSkillSlots: s.skillSets.mob.slots,
       dismantleRarities: s.dismantleRarities,
-      inventoryCount: s.inventory.length,
     });
     if (summary.killsEstimated <= 0) return;
 
@@ -290,91 +267,76 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
 
   dismissVictoryModal: () => set({ showVictoryModal: false }),
 
-  exportSaveCode: () => {
-    const s = get();
-    return encodeSavePayload({
-      stage: s.stage,
-      maxStageReached: s.maxStageReached,
-      party: s.party,
-      equipped: s.equipped,
-      inventory: s.inventory,
-      dismantleRarities: s.dismantleRarities,
-      skills: s.skills,
-      learnedSkills: s.learnedSkills,
-      equippedSkillSlots: s.equippedSkillSlots,
-      gold: s.gold,
-      materials: s.materials,
-      clearedFinalBoss: s.clearedFinalBoss,
-      lastSavedAt: Date.now(),
-    });
+  exportSaveCode: () => buildSaveCode(get()),
+
+  restoreBackup: (savedAt) => {
+    const backup = readBackups().find((b) => b.savedAt === savedAt);
+    // The replaced progress becomes the newest backup, so this can be taken back too
+    if (!backup || !get().importSaveCode(backup.code, 'restore')) return false;
+    if (backup.unclaimedSeconds > 0) {
+      set({ lastSavedAt: Date.now() - backup.unclaimedSeconds * 1000 });
+      get().checkOfflineProgress();
+    }
+    return true;
   },
 
-  importSaveCode: (code) => {
+  importSaveCode: (code, reason = 'import') => {
     const decoded = decodeSavePayload(code);
     if (!decoded) return false;
 
     const s = get();
-    const biome = getBiomeForStage(decoded.stage);
     const eq = decoded.equipped ?? INITIAL_EQUIPPED;
     const normalizedEquipped = {
       weapon: normalizeItem(eq.weapon),
       armor: normalizeItem(eq.armor),
       accessory: normalizeItem(eq.accessory),
     };
-    const nextSkills = decoded.skills ?? {
-      heavy_cleave: { ...FALLBACK_SKILLS.heavy_cleave },
-      whirlwind: { ...FALLBACK_SKILLS.whirlwind },
-      war_cry: { ...FALLBACK_SKILLS.war_cry },
-    };
-    const clampedParty = clampPartyHpToRecomputedMax(
-      decoded.party,
-      normalizedEquipped,
-      nextSkills.war_cry?.level ?? 1,
-    );
-    const heroLv = clampedParty?.[0]?.level ?? 1;
-    const nextLearned = normalizeLearnedSkills(
-      decoded.learnedSkills,
-      decoded.equippedSkillSlots,
-      nextSkills,
-      heroLv,
-    );
-    const importedWave = createEnemyWaveForStage(decoded.stage, 0);
+    const { hasFallen: _, ...progress } = restoreProgress({ ...decoded, equipped: normalizedEquipped });
+    const { stage } = progress;
+    const biome = getBiomeForStage(stage);
+    const importedWave = createEnemyWaveForStage(stage, 0);
+    if (!backupCurrentSave(s, reason)) return false;
     playSfx('upgrade', s.muted, biome.id);
     set({
-      stage: decoded.stage,
       maxStageReached: decoded.maxStageReached ?? decoded.stage,
       biome: biome.id,
       zoneName: biome.name,
-      weather: getWeatherForStage(decoded.stage),
+      weather: getWeatherForStage(stage),
       killsInStage: 0,
-      wavesInStage: getStageWaveConfig(decoded.stage).wavesInStage,
-      isFarmingFallback: false,
+      wavesInStage: getStageWaveConfig(stage).wavesInStage,
       bossTimer: 0,
       combatPhase: 'fighting',
+      phaseTimer: 0,
+      phaseDuration: 1,
+      portalFlashed: false,
+      pendingStage: null,
       pendingEnemy: null,
       pendingEnemies: null,
+      pendingBiomeId: null,
+      pendingBiomeName: null,
+      pendingWeather: null,
       defeatReason: null,
       defeatEnemyName: null,
+      defeatReport: null,
+      autoRetreatAt: null,
+      bossRecord: null,
       enemies: importedWave,
       enemy: getHudMainEnemy(importedWave) ?? importedWave[0],
       heroDebuffs: [],
       enemyAttackCount: 0,
       heroActionLockRemaining: 0,
       pendingSkillHits: [],
+      pendingEnemyHits: [],
       footstepAcc: 0,
-      party: clampedParty,
+      ...progress,
+      warCryRemaining: 0,
+      bulwarkRemaining: 0,
       equipped: normalizedEquipped,
       inventory: (decoded.inventory ?? []).map((i: EquipmentItem) => normalizeItem(i)!),
+      salvageUndo: null,
       dismantleRarities: decoded.dismantleRarities
         ? { ...DEFAULT_DISMANTLE_RARITIES, ...decoded.dismantleRarities }
         : { ...DEFAULT_DISMANTLE_RARITIES },
-      skills: nextSkills,
-      learnedSkills: nextLearned,
-      equippedSkillSlots: normalizeEquippedSkillSlots(
-        decoded.equippedSkillSlots,
-        heroLv,
-        nextLearned,
-      ),
       gold: decoded.gold ?? 0,
       materials: decoded.materials ?? 0,
       clearedFinalBoss: Boolean(decoded.clearedFinalBoss),
@@ -382,79 +344,9 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       showVictoryModal: false,
       activeTab: null,
       hasExistingSave: true,
-      logs: pushLog(s.logs, 'system', `存檔碼匯入成功！已回到第 ${decoded.stage} 關。`),
+      logs: pushLog(s.logs, 'system', `${reason === 'restore' ? '已還原備份' : '存檔碼匯入成功'}！已回到第 ${stage} 關。`),
       lastSavedAt: Date.now(),
     });
     return true;
   },
 });
-
-export function rehydrateGameState(state: GameState | undefined): void {
-  if (!state) return;
-  const biome = getBiomeForStage(state.stage);
-  state.biome = biome.id;
-  state.zoneName = biome.name;
-  state.weather = getWeatherForStage(state.stage);
-  const waveCfg = getStageWaveConfig(state.stage);
-  state.wavesInStage = waveCfg.wavesInStage;
-  state.killsInStage = Math.max(0, Math.min(waveCfg.wavesInStage - 1, Math.floor(state.killsInStage ?? 0)));
-  const rehydratedWave = createEnemyWaveForStage(state.stage, state.killsInStage);
-  state.enemies = rehydratedWave;
-  state.enemy = getHudMainEnemy(rehydratedWave) ?? rehydratedWave[0];
-  state.heroDebuffs = [];
-  state.bossTimer = 0;
-  state.combatPhase = 'fighting';
-  state.pendingEnemy = null;
-  state.pendingEnemies = null;
-  state.heroActionLockRemaining = 0;
-  state.pendingSkillHits = [];
-  state.footstepAcc = 0;
-  state.showTitleScreen = true;
-  state.hasExistingSave = true;
-
-  const heroLevel = state.party?.[0]?.level ?? 1;
-  state.learnedSkills = normalizeLearnedSkills(
-    state.learnedSkills,
-    state.equippedSkillSlots,
-    state.skills,
-    heroLevel,
-  );
-  state.equippedSkillSlots = normalizeEquippedSkillSlots(
-    state.equippedSkillSlots,
-    heroLevel,
-    state.learnedSkills,
-  );
-  state.dismantleRarities = state.dismantleRarities
-    ? { ...DEFAULT_DISMANTLE_RARITIES, ...state.dismantleRarities }
-    : { ...DEFAULT_DISMANTLE_RARITIES };
-
-  state.equipped = {
-    weapon: normalizeItem(state.equipped.weapon),
-    armor: normalizeItem(state.equipped.armor),
-    accessory: normalizeItem(state.equipped.accessory),
-  };
-  state.inventory = state.inventory.map((i) => normalizeItem(i)!);
-  state.party = clampPartyHpToRecomputedMax(
-    state.party,
-    state.equipped,
-    state.skills?.war_cry?.level ?? 1,
-  );
-
-  const elapsed = Math.floor((Date.now() - (state.lastSavedAt || Date.now())) / 1000);
-  if (elapsed >= MIN_OFFLINE_SECONDS && state.party?.[0]) {
-    const summary = computeOfflineSummary(elapsed, {
-      stage: state.stage,
-      hero: state.party[0],
-      equipped: state.equipped,
-      equippedSkillSlots: state.equippedSkillSlots,
-      dismantleRarities: state.dismantleRarities,
-      inventoryCount: state.inventory.length,
-    });
-    if (summary.killsEstimated > 0) {
-      // Keep rewards pending until the user clicks Claim; preserve lastSavedAt until claimed
-      state.offlineSummary = summary;
-      return;
-    }
-  }
-  state.lastSavedAt = Date.now();
-}

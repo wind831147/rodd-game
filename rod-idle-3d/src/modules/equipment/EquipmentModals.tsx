@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom';
 import { BIOMES } from '../world';
 import { formatNum } from '../../shared/format';
+import { useEscLayer } from '../../shared/ui/useEscLayer';
 import type { EquipSlot, EquipmentItem, Rarity } from '../../shared/types';
 import { RARITY_META, RARITY_ORDER, SLOT_LABELS, getEquipmentIcon } from './equipmentData';
 import './equipmentModals.css';
@@ -12,6 +13,7 @@ interface EquippedDetailModalProps {
 }
 
 export function EquippedDetailModal({ item, onClose, onFilterSlot }: EquippedDetailModalProps) {
+  useEscLayer(item !== null, onClose);
   if (!item || typeof document === 'undefined') return null;
 
   const meta = RARITY_META[item.rarity];
@@ -137,6 +139,8 @@ export function EquippedDetailModal({ item, onClose, onFilterSlot }: EquippedDet
 export interface DismantlePreview {
   byRarity: Record<Rarity, number>;
   count: number;
+  /** Ticked, but stronger than the worn item, so salvage leaves them */
+  keptStronger: number;
   goldGain: number;
   matGain: number;
 }
@@ -158,6 +162,7 @@ export function BatchDismantleModal({
   onCancel,
   onSave,
 }: BatchDismantleModalProps) {
+  useEscLayer(open, onCancel);
   if (!open || typeof document === 'undefined') return null;
 
   return createPortal(
@@ -168,7 +173,7 @@ export function BatchDismantleModal({
       >
         <div className="modal-title">⚙ 一鍵分解品質設定</div>
         <div className="dismantle-instant-warning">
-          ⚠️ 注意：一旦勾選品質並儲存，之後點擊「一鍵分解」就會直接分解所選品質的背包裝備，不再跳出確認視窗！（身上已穿戴裝備絕不會被分解）
+          ⚠️ 注意：一旦勾選品質並儲存，之後點擊「一鍵分解」就會直接分解所選品質的背包裝備，不再跳出確認視窗（8 秒內可復原）！（身上已穿戴裝備絕不會被分解）
         </div>
 
         <div className="dismantle-rarity-list">
@@ -205,9 +210,10 @@ export function BatchDismantleModal({
         </div>
 
         <div className="dismantle-preview-box">
-          目前背包符合條件：<strong>{preview.count}</strong> 件 → 💰{' '}
+          目前會分解：<strong>{preview.count}</strong> 件 → 💰{' '}
           <strong>{formatNum(preview.goldGain)}</strong> 金幣 / 💎{' '}
           <strong>{formatNum(preview.matGain)}</strong> 素材
+          {preview.keptStronger > 0 && <div>另有 {preview.keptStronger} 件比身上強或部位未穿戴，會保留</div>}
         </div>
 
         <div className="dismantle-modal-actions">

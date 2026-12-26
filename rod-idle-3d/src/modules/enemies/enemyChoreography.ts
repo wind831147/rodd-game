@@ -39,6 +39,10 @@ export interface EnemyRigProfile {
   skillLunge: number;
   bobAmp: number;
   bobSpeed: number;
+  /** Idle wing beat; default 2.4 */
+  wingRate?: number;
+  /** Share of the body lean that is kept; long bodies would push their feet through the ground. Default 1 */
+  leanScale?: number;
 }
 
 export interface EnemyBodyMotion {
@@ -318,6 +322,7 @@ export function computeEnemyBodyMotion(
     out.scaleX *= 1 + h * 0.1; out.scaleY *= 1 - h * 0.1; out.scaleZ *= 1 + h * 0.06;
   }
 
+  if (profile.leanScale !== undefined) out.bodyRotX *= profile.leanScale;
   if (profile.archetype !== 'floating' && out.offsetY < 0) out.offsetY = 0;
   return out;
 }

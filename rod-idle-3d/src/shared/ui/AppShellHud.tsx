@@ -1,15 +1,11 @@
+import { useEffect, useRef } from 'react';
 import type { EquipSlot, NavTab } from '../types';
 import { formatNum } from '../format';
+import { useEscLayer } from './useEscLayer';
 import { useGameStore } from '../../store/gameStore';
-import { HeroPanel, getUpgradeCost, getUpgradeMaxLevel } from '../../modules/hero';
+import { HeroPanel, getCheapestUpgradeCost, getUnplacedPoints } from '../../modules/hero';
 import { EquipmentPanel } from '../../modules/equipment';
-import {
-  SKILL_ORDER,
-  SkillActionBar,
-  SkillsPanel,
-  getSkillMaxLevel,
-  isSkillUnlocked,
-} from '../../modules/skills';
+import { SkillActionBar, SkillsPanel, getSkillTodo } from '../../modules/skills';
 import {
   CRAFT_RECIPES,
   CraftingPanel,
@@ -18,6 +14,7 @@ import {
 } from '../../modules/crafting';
 import { HomeSavePanel } from '../../modules/save';
 import { HeroVitalBars } from '../../modules/health';
+import { DefeatSummaryLine, getFarmLabel, getRetreatStage, getRetryLabel } from '../../modules/combat';
 
 const TABS: { id: NavTab; label: string; drawerTitle?: string }[] = [
   { id: 'hero', label: '角色' },
@@ -30,44 +27,23 @@ const TABS: { id: NavTab; label: string; drawerTitle?: string }[] = [
 export function useUpgradeHints() {
   const maxStageReached = useGameStore((s) => s.maxStageReached);
   const hero = useGameStore((s) => s.party[0]);
-  const skills = useGameStore((s) => s.skills);
   const learnedSkills = useGameStore((s) => s.learnedSkills);
-  const equippedSkillSlots = useGameStore((s) => s.equippedSkillSlots);
+  const skillSets = useGameStore((s) => s.skillSets);
   const gold = useGameStore((s) => s.gold);
   const materials = useGameStore((s) => s.materials);
   const equipped = useGameStore((s) => s.equipped);
   const inventory = useGameStore((s) => s.inventory);
-  const availableSkillPoints = useGameStore((s) => s.getAvailableSkillPoints());
 
-  const u = hero.upgrades;
-  const upgradeKeys: (keyof typeof u)[] = ['atkLevel', 'hpLevel', 'defLevel', 'critLevel', 'aspdLevel'];
-  const minStatCost = Math.min(
-    ...upgradeKeys
-      .filter((k) => u[k] < getUpgradeMaxLevel(k, hero.level))
-      .map((k) => getUpgradeCost(u[k])),
-  );
-  const canUpgradeStat = Number.isFinite(minStatCost) && gold >= minStatCost;
-  const maxSkillLv = getSkillMaxLevel(hero.level);
-  const unlearnedCount = SKILL_ORDER.filter(
-    (id) => isSkillUnlocked(id, hero.level) && !learnedSkills.includes(id),
-  ).length;
-  const hasEmptySkillSlot = equippedSkillSlots.some((slot) => slot === null);
-  const unequippedLearnedCount = learnedSkills.filter(
-    (id) => isSkillUnlocked(id, hero.level) && !equippedSkillSlots.includes(id),
-  ).length;
+  const canUpgradeStat =
+    gold >= getCheapestUpgradeCost(hero, equipped) || getUnplacedPoints(hero.builds) > 0;
+  const skillTodo = getSkillTodo(skillSets, learnedSkills, hero);
   const skillGuideLabel =
-    unlearnedCount > 0
+    skillTodo.unlearned > 0
       ? '👇 點此學技能'
-      : unequippedLearnedCount > 0 && hasEmptySkillSlot
+      : skillTodo.unequipped > 0
         ? '👇 點此配置技能'
         : null;
-  const hasAllocatableSkill = SKILL_ORDER.some(
-    (id) =>
-      isSkillUnlocked(id, hero.level) &&
-      learnedSkills.includes(id) &&
-      skills[id].level < maxSkillLv,
-  );
-  const canUpgradeSkill = availableSkillPoints > 0 && hasAllocatableSkill;
+  const canUpgradeSkill = skillTodo.points > 0;
 
   const slots: EquipSlot[] = ['weapon', 'armor', 'accessory'];
   let betterEquipCount = 0;
@@ -98,7 +74,7 @@ export function useUpgradeHints() {
   } else if (canUpgradeSkill) {
     topHint = {
       tab: 'skills',
-      text: `⚡ 有 ${availableSkillPoints} 點技能點可分配！`,
+      text: `⚡ 有 ${skillTodo.points} 點技能點可分配！`,
       tone: 'skill',
     };
   } else if (canCraft) {
@@ -111,10 +87,10 @@ export function useUpgradeHints() {
     canUpgradeStat,
     betterEquipCount,
     canUpgradeSkill,
-    unlearnedCount,
-    unequippedLearnedCount,
+    unlearnedCount: skillTodo.unlearned,
+    unequippedLearnedCount: skillTodo.unequipped,
     skillGuideLabel,
-    availableSkillPoints,
+    availableSkillPoints: skillTodo.points,
     canCraft,
     topHint,
   };
@@ -127,10 +103,11 @@ export function TabDrawer() {
   const materials = useGameStore((s) => s.materials);
   const combatPhase = useGameStore((s) => s.combatPhase);
   const stage = useGameStore((s) => s.stage);
+  const isFarmingFallback = useGameStore((s) => s.isFarmingFallback);
   const retreatToSafeFarm = useGameStore((s) => s.retreatToSafeFarm);
   const retryCurrentStage = useGameStore((s) => s.retryCurrentStage);
-  const spentSkillPoints = useGameStore((s) => s.getTotalSpentSkillPoints());
-  const resetSkills = useGameStore((s) => s.resetSkills);
+
+  useEscLayer(activeTab !== null, () => setTab(null));
 
   if (!activeTab) return null;
 
@@ -142,18 +119,8 @@ export function TabDrawer() {
       <div className="drawer-header">
         <div className="drawer-header-left">
           <span className="drawer-title">{title}</span>
-          {activeTab === 'skills' ? (
-            <div className="drawer-skill-tools">
-              <button
-                type="button"
-                className="hud-btn drawer-reset-sp-btn"
-                disabled={spentSkillPoints === 0}
-                onClick={resetSkills}
-              >
-                🔄 免費重置
-              </button>
-            </div>
-          ) : (
+          {/* Skills cost no gold, and their points stand next to the set they belong to */}
+          {activeTab !== 'skills' && (
             <span className="drawer-live-wallet">
               💰 {formatNum(gold)} · 💎 {formatNum(materials)}
             </span>
@@ -169,8 +136,9 @@ export function TabDrawer() {
         </button>
       </div>
 
-      {combatPhase === 'defeated' && (
+      {combatPhase === 'defeated' && !isFarmingFallback && (
         <div className="drawer-defeat-bar">
+          <DefeatSummaryLine />
           <span>☠️ 戰敗強化中</span>
           <div className="defeat-compact-actions">
             <button
@@ -180,7 +148,7 @@ export function TabDrawer() {
                 retryCurrentStage();
               }}
             >
-              ⚔️ 滿血再戰 (#{stage})
+              {getRetryLabel(stage)}
             </button>
             <button
               className="hud-btn defeat-compact-retreat"
@@ -189,7 +157,7 @@ export function TabDrawer() {
                 retreatToSafeFarm();
               }}
             >
-              🔄 安全農怪
+              {getFarmLabel(getRetreatStage({ stage, isFarmingFallback }))}
             </button>
           </div>
         </div>
@@ -210,6 +178,19 @@ export function BottomDock() {
   const activeTab = useGameStore((s) => s.activeTab);
   const setTab = useGameStore((s) => s.setTab);
   const hints = useUpgradeHints();
+  const isDefeated = useGameStore((s) => s.combatPhase === 'defeated');
+  const dockRef = useRef<HTMLElement | null>(null);
+
+  // The battle log pill stands on the dock, whose height differs per screen and font
+  useEffect(() => {
+    const dock = dockRef.current;
+    if (!dock) return;
+    const observer = new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--dock-height', `${dock.offsetHeight}px`);
+    });
+    observer.observe(dock);
+    return () => observer.disconnect();
+  }, []);
 
   const getTabBadge = (tabId: NavTab): { show: boolean; count?: number } => {
     if (tabId === 'hero') return { show: hints.canUpgradeStat };
@@ -227,26 +208,29 @@ export function BottomDock() {
     return { show: false };
   };
 
+  const showSkillGuide = activeTab !== 'skills' && Boolean(hints.skillGuideLabel);
+  // The bubble makes the dock taller, which would push an open panel into the defeat banner; the tab still pulses
+  const showGuideBubble = showSkillGuide && activeTab === null && !isDefeated;
+
   return (
-    <footer className="bottom-dock glass-panel">
+    <footer ref={dockRef} className="bottom-dock glass-panel">
       <div className="hero-skill-row">
         <HeroVitalBars />
         <SkillActionBar />
       </div>
 
-      <nav className="bottom-nav">
+      <nav className={`bottom-nav ${showGuideBubble ? 'has-guide' : ''}`}>
         {TABS.map((tab) => {
           const badge = getTabBadge(tab.id);
-          const showSkillGuide =
-            tab.id === 'skills' && activeTab !== 'skills' && Boolean(hints.skillGuideLabel);
+          const isGuided = showSkillGuide && tab.id === 'skills';
           return (
             <button
               key={tab.id}
               type="button"
-              className={`nav-tab ${activeTab === tab.id ? 'active' : ''} ${showSkillGuide ? 'skill-guide-pulse' : ''}`}
+              className={`nav-tab ${activeTab === tab.id ? 'active' : ''} ${isGuided ? 'skill-guide-pulse' : ''}`}
               onClick={() => setTab(tab.id)}
             >
-              {showSkillGuide && (
+              {isGuided && showGuideBubble && (
                 <span className="nav-guide-pill" aria-hidden="true">
                   {hints.skillGuideLabel}
                 </span>

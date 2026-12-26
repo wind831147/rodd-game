@@ -1,0 +1,141 @@
+/*
+ * Smallest button heights in one place: desktop 28px, phones 36px, and 40px on phones for
+ * buttons that destroy or spend something. Classes outside .hud-btn are listed by name.
+ */
+.hud-btn,
+.filter-chip,
+.equip-cat-tab,
+.stage-pill,
+.defeat-node-chip,
+.home-accordion-toggle,
+.menu-preview-toggle,
+.save-modal-link-btn {
+  min-height: 28px;
+}
+
+/* The undo bar sits between the counter and the buttons */
+.equip-top-toolbar .equip-toolbar-actions {
+  order: 1;
+}
+
+/* Salvage stays clear of the button next to it */
+.equip-toolbar-actions,
+.equip-compare-right-actions {
+  gap: 16px;
+}
+
+.skill-slot-remove {
+  top: -7px;
+  right: -7px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: none;
+  isolation: isolate;
+}
+
+/* The red dot keeps its size inside the larger press area */
+.skill-slot-remove::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  z-index: -1;
+  border-radius: 999px;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  background: rgba(127, 29, 29, 0.65);
+}
+
+.salvage-undo-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 5px 4px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  background: rgba(15, 23, 42, 0.96);
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.salvage-undo-reason {
+  display: block;
+  color: #fca5a5;
+  font-weight: 600;
+}
+
+.salvage-undo-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* On the bottom edge of the bag; the grid keeps the same blank below its last row */
+.equip-right-col .salvage-undo-bar {
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  bottom: 5px;
+  z-index: 6;
+  min-height: 46px;
+  justify-content: space-between;
+}
+
+.equip-right-col.has-undo .equip-inv-grid {
+  padding-bottom: 60px;
+}
+
+.defeat-suggestions .salvage-undo-bar {
+  justify-content: space-between;
+  margin: 6px 0 0;
+}
+
+.save-backup-row {
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 12.5px;
+}
+
+.save-backup-row small {
+  display: block;
+  color: #94a3b8;
+}
+
+.save-backup-btn.is-confirming,
+.equip-compare-right-actions .hud-btn-danger {
+  white-space: normal;
+}
+
+@media (max-width: 640px) {
+  .hud-btn,
+  .nav-tab,
+  .filter-chip,
+  .equip-cat-tab,
+  .stage-pill,
+  .defeat-node-chip,
+  .menu-preview-toggle,
+  .save-modal-link-btn,
+  .home-accordion-toggle,
+  .compact-log-dock.is-collapsed .hud-btn {
+    min-height: 36px;
+  }
+
+  .hud-btn-danger,
+  .drawer-reset-sp-btn,
+  .recipe-card .hud-btn,
+  .hold-upgrade-btn,
+  .skill-hold-btn,
+  .hero-build-reset-btn,
+  .hero-build-confirm-actions .hud-btn,
+  .stage-picker-go,
+  .equip-dismantle-gear-btn {
+    min-height: 40px;
+  }
+
+  .equip-dismantle-gear-btn {
+    width: 40px;
+  }
+}

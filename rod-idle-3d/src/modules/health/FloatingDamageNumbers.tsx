@@ -1,5 +1,6 @@
-import { useEffect, useMemo } from 'react';
+import type { CSSProperties } from 'react';
 import { Html } from '@react-three/drei';
+import { useThree } from '@react-three/fiber';
 import type { FloatingDamage } from '../../shared/types';
 import { useGameStore } from '../../store/gameStore';
 
@@ -7,35 +8,15 @@ export interface FloatingDamageNumbersProps {
   floatingDamages: FloatingDamage[];
 }
 
-const FLOAT_STYLE_ID = 'rod-combat-vfx-float-style';
+type Vec3 = [number, number, number];
 
-function ensureFloatKeyframes(): void {
-  if (typeof document === 'undefined') return;
-  if (document.getElementById(FLOAT_STYLE_ID)) return;
-  const style = document.createElement('style');
-  style.id = FLOAT_STYLE_ID;
-  style.textContent = `
-    @keyframes rodFloatUpFade {
-      0% {
-        opacity: 0;
-        transform: translate(-50%, 8px) scale(0.75);
-      }
-      16% {
-        opacity: 1;
-        transform: translate(-50%, -6px) scale(1.12);
-      }
-      35% {
-        opacity: 1;
-        transform: translate(-50%, -18px) scale(1);
-      }
-      100% {
-        opacity: 0;
-        transform: translate(-50%, -56px) scale(0.92);
-      }
-    }
-  `;
-  document.head.appendChild(style);
-}
+const LANE_ROW_PX = 34;
+const LANE_GAP_PX = 4;
+const EDGE_SHIFT_PX = 64;
+/** Same limit as the portrait camera in BattleScene */
+const PORTRAIT_ASPECT = 0.72;
+
+const FONT_SIZE = { crit: 26, skill: 22, normal: 18 };
 
 function formatDamageNumber(amount: number): string {
   const rounded = Math.max(0, Math.round(amount));
@@ -44,203 +25,74 @@ function formatDamageNumber(amount: number): string {
   return rounded.toLocaleString();
 }
 
-function FloatingDamageItem({ item }: { item: FloatingDamage }) {
-  const position = useMemo<[number, number, number]>(() => {
-    if (item.isSkillCallout) {
-      return [0, 2.72, 2.2];
-    }
-    if (item.isDebuffCallout) {
-      return [0, 2.38, 2.2];
-    }
-    if (item.isKillCallout) {
-      return [item.originX ?? 0, 2.55, item.originZ ?? -2.2];
-    }
-    const jitterX = (((item.id * 53) % 7) - 3) * 0.08;
-    const jitterY = ((item.id * 29) % 4) * 0.08;
-    if (item.isHeroDamage) {
-      return [jitterX, 1.75 + jitterY, 2.2];
-    }
-    return [(item.originX ?? 0) + jitterX, 1.85 + jitterY, item.originZ ?? -2.2];
-  }, [item.id, item.isDebuffCallout, item.isHeroDamage, item.isKillCallout, item.isSkillCallout, item.originX, item.originZ]);
+/**
+ * Two columns by two rows and a fifth place on top. Both columns start at the middle, so two
+ * numbers in one row touch but never overlap, however long they are.
+ */
+function getLaneOffset(lane: number, text: string, fontSize: number): { x: number; y: number } {
+  if (lane === 4) return { x: 0, y: -2 * LANE_ROW_PX };
+  const halfWidth = (text.length * fontSize * 0.6) / 2 + LANE_GAP_PX;
+  return { x: lane % 2 === 0 ? -halfWidth : halfWidth, y: -Math.floor(lane / 2) * LANE_ROW_PX };
+}
 
-  if (item.isDebuffCallout) {
-    return (
-      <Html position={position} center distanceFactor={8} zIndexRange={[27, 0]} style={{ pointerEvents: 'none' }}>
-        <div
-          style={{
-            pointerEvents: 'none',
-            userSelect: 'none',
-            whiteSpace: 'nowrap',
-            textAlign: 'center',
-            fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-            animation: 'rodFloatUpFade 1.15s ease-out forwards',
-          }}
-        >
-          <div
-            style={{
-              display: 'inline-block',
-              padding: '4px 12px',
-              borderRadius: '999px',
-              background: 'linear-gradient(135deg, rgba(147, 51, 234, 0.94), rgba(225, 29, 72, 0.94))',
-              border: '1.5px solid #f9a8d4',
-              color: '#ffffff',
-              fontWeight: 900,
-              fontSize: '14px',
-              letterSpacing: '0.06em',
-              boxShadow: '0 4px 18px rgba(225, 29, 72, 0.55)',
-              textShadow: '0 1px 4px rgba(0, 0, 0, 0.8)',
-            }}
-          >
-            {item.label ?? '☠️ 負面狀態！'}
-          </div>
+function getCalloutPosition(item: FloatingDamage, isPortrait: boolean): Vec3 {
+  if (item.isKillCallout) return [item.originX ?? 0, 2.55, item.originZ ?? -2.2];
+  // Beside the hero's feet, next to the lasting status row; the Boss stays uncovered
+  if (item.isDebuffCallout) return isPortrait ? [-1.0, 0.05, 2.2] : [1.15, 0.6, 2.2];
+  // Beside the hero's head, on the side with room. Above the head it covered the enemy's body
+  return isPortrait ? [-1.1, 0.75, 2.2] : [1.35, 1.75, 2.2];
+}
+
+function Callout({ item, isPortrait }: { item: FloatingDamage; isPortrait: boolean }) {
+  const kind = item.isDebuffCallout ? 'debuff' : item.isSkillCallout ? 'skill' : 'kill';
+  return (
+    <Html
+      position={getCalloutPosition(item, isPortrait)}
+      center
+      distanceFactor={8}
+      zIndexRange={[26, 0]}
+      style={{ pointerEvents: 'none' }}
+    >
+      <div className={`float-text float-callout is-${kind}`}>
+        <div className="float-callout-pill">
+          {kind === 'debuff' && (item.label ?? '☠️ 負面狀態！')}
+          {kind === 'skill' && `⚡ ${item.label ?? '技能施放！'}`}
+          {kind === 'kill' && (item.label ?? '⚔️ 擊倒！')}
         </div>
-      </Html>
-    );
-  }
+        {kind === 'kill' && <div className="float-callout-gold">+💰 {formatDamageNumber(item.amount)}</div>}
+      </div>
+    </Html>
+  );
+}
 
-  if (item.isSkillCallout) {
-    return (
-      <Html position={position} center distanceFactor={8} zIndexRange={[26, 0]} style={{ pointerEvents: 'none' }}>
-        <div
-          style={{
-            pointerEvents: 'none',
-            userSelect: 'none',
-            whiteSpace: 'nowrap',
-            textAlign: 'center',
-            fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-            animation: 'rodFloatUpFade 1.05s ease-out forwards',
-          }}
-        >
-          <div
-            style={{
-              display: 'inline-block',
-              padding: '4px 12px',
-              borderRadius: '999px',
-              background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.94), rgba(245, 158, 11, 0.94))',
-              border: '1.5px solid #fef08a',
-              color: '#ffffff',
-              fontWeight: 900,
-              fontSize: '15px',
-              letterSpacing: '0.08em',
-              boxShadow: '0 4px 18px rgba(56, 189, 248, 0.55)',
-              textShadow: '0 1px 4px rgba(0, 0, 0, 0.78)',
-            }}
-          >
-            ⚡ {item.label ?? '技能施放！'}
-          </div>
-        </div>
-      </Html>
-    );
-  }
+interface DamageNumberProps {
+  item: FloatingDamage;
+  showCritTag: boolean;
+  isPortrait: boolean;
+}
 
-  if (item.isKillCallout) {
-    return (
-      <Html position={position} center distanceFactor={8} zIndexRange={[25, 0]} style={{ pointerEvents: 'none' }}>
-        <div
-          style={{
-            pointerEvents: 'none',
-            userSelect: 'none',
-            whiteSpace: 'nowrap',
-            textAlign: 'center',
-            fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-            animation: 'rodFloatUpFade 1.2s ease-out forwards',
-          }}
-        >
-          <div
-            style={{
-              display: 'inline-block',
-              padding: '3px 10px',
-              borderRadius: '999px',
-              background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.92), rgba(245, 158, 11, 0.92))',
-              border: '1.5px solid #fef08a',
-              color: '#ffffff',
-              fontWeight: 900,
-              fontSize: '15px',
-              letterSpacing: '0.06em',
-              boxShadow: '0 4px 16px rgba(245, 158, 11, 0.55)',
-              textShadow: '0 1px 4px rgba(0, 0, 0, 0.65)',
-            }}
-          >
-            {item.label ?? '⚔️ 擊倒！'}
-          </div>
-          <div
-            style={{
-              marginTop: '2px',
-              fontSize: '13px',
-              fontWeight: 900,
-              color: '#fde047',
-              textShadow: '0 2px 6px rgba(0, 0, 0, 0.95)',
-            }}
-          >
-            +💰 {formatDamageNumber(item.amount)}
-          </div>
-        </div>
-      </Html>
-    );
-  }
-
-  const color = item.isHeroDamage
-    ? '#f87171'
-    : item.isCrit
-      ? '#fbbf24'
-      : item.isSkill
-        ? '#38bdf8'
-        : '#ffffff';
-
-  const fontSize = item.isCrit ? '26px' : item.isSkill ? '22px' : '18px';
-  const textShadow = item.isHeroDamage
-    ? '0 2px 6px rgba(127, 29, 29, 0.95), 0 0 2px #000'
-    : item.isCrit
-      ? '0 2px 8px rgba(234, 88, 12, 0.95), 0 0 3px #000'
-      : item.isSkill
-        ? '0 2px 8px rgba(14, 116, 144, 0.95), 0 0 2px #000'
-        : '0 2px 5px rgba(15, 23, 42, 0.95), 0 0 2px #000';
+function DamageNumber({ item, showCritTag, isPortrait }: DamageNumberProps) {
+  const kind = item.isHeroDamage ? 'hurt' : item.isCrit ? 'crit' : item.isSkill ? 'skill' : 'normal';
+  const fontSize = item.isCrit ? FONT_SIZE.crit : item.isSkill ? FONT_SIZE.skill : FONT_SIZE.normal;
+  const text = `${item.isHeroDamage ? '-' : ''}${formatDamageNumber(item.amount)}`;
+  const { x, y } = getLaneOffset(item.lane ?? 0, text, fontSize);
+  // The left Boss escort stands at the edge of a phone screen
+  const edgeShift = isPortrait && !item.isHeroDamage && (item.originX ?? 0) < -1.6 ? EDGE_SHIFT_PX : 0;
+  // Hero damage: left of the hero. On phones the callouts stand there too, so it goes above them
+  const position: Vec3 = item.isHeroDamage
+    ? [-1.0, isPortrait ? 1.75 : 1.3, 2.2]
+    : [item.originX ?? 0, 1.85, item.originZ ?? -2.2];
 
   return (
     <Html position={position} center distanceFactor={8} zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
       <div
-        style={{
-          pointerEvents: 'none',
-          userSelect: 'none',
-          whiteSpace: 'nowrap',
-          fontWeight: 900,
-          fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-          color,
-          fontSize,
-          lineHeight: 1.05,
-          letterSpacing: '0.02em',
-          textAlign: 'center',
-          textShadow,
-          animation: 'rodFloatUpFade 0.85s ease-out forwards',
-        }}
+        className={`float-text float-number is-${kind}`}
+        style={{ fontSize, '--lane-x': `${x + edgeShift}px`, '--lane-y': `${y}px` } as CSSProperties}
       >
-        {item.isCrit && !item.isHeroDamage && (
-          <div
-            style={{
-              fontSize: '11px',
-              color: '#fb923c',
-              letterSpacing: '0.12em',
-              marginBottom: '1px',
-            }}
-          >
-            CRIT!
-          </div>
+        {(showCritTag || item.label) && (
+          <span className="float-number-tag">{showCritTag ? 'CRIT!' : item.label}</span>
         )}
-        {item.label && (
-          <div
-            style={{
-              fontSize: '11px',
-              color: item.isHeroDamage ? '#fecaca' : '#e0f2fe',
-              marginBottom: '1px',
-            }}
-          >
-            {item.label}
-          </div>
-        )}
-        <div>
-          {item.isHeroDamage ? '-' : ''}
-          {formatDamageNumber(item.amount)}
-        </div>
+        {text}
       </div>
     </Html>
   );
@@ -251,20 +103,30 @@ export function FloatingDamageNumbers({ floatingDamages }: FloatingDamageNumbers
   const showTitleScreen = useGameStore((s) => s.showTitleScreen);
   const showSaveModal = useGameStore((s) => s.showSaveModal);
   const hasOfflineModal = useGameStore((s) => s.offlineSummary !== null);
-
-  useEffect(() => {
-    ensureFloatKeyframes();
-  }, []);
+  const isPortrait = useThree((s) => s.size.width / Math.max(1, s.size.height) < PORTRAIT_ASPECT);
 
   if (activeTab !== null || showTitleScreen || showSaveModal || hasOfflineModal) {
     return null;
   }
 
+  // One tag at a time: a whirlwind crit on three enemies would print it three times
+  let newestCritId: number | null = null;
+  // Skill names share one place beside the hero, so a new one replaces the last
+  let newestSkillId: number | null = null;
+  for (const d of floatingDamages) {
+    if (d.isSkillCallout) newestSkillId = d.id;
+    else if (d.isCrit && !d.isHeroDamage) newestCritId = d.id;
+  }
+
   return (
     <group name="floating-damage-numbers">
-      {floatingDamages.map((item) => (
-        <FloatingDamageItem key={item.id} item={item} />
-      ))}
+      {floatingDamages.map((item) =>
+        item.isSkillCallout && item.id !== newestSkillId ? null : item.isSkillCallout || item.isKillCallout || item.isDebuffCallout ? (
+          <Callout key={item.id} item={item} isPortrait={isPortrait} />
+        ) : (
+          <DamageNumber key={item.id} item={item} showCritTag={item.id === newestCritId} isPortrait={isPortrait} />
+        ),
+      )}
     </group>
   );
 }

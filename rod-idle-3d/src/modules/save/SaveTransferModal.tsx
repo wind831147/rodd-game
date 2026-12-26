@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatNum } from '../../shared/format';
+import { useEscLayer } from '../../shared/ui/useEscLayer';
+import { BACKUP_FAILED_TEXT } from './saveBackup';
+import { blockHeldKey, useTimedConfirm } from '../../shared/ui/useTimedConfirm';
 import { useGameStore } from '../../store/gameStore';
 import { getBiomeForStage } from '../world/worldData';
+import { SaveBackupList } from './SaveBackupList';
 import { decodeSavePayload } from './saveData';
 
 export function SaveTransferModal() {
@@ -31,17 +35,10 @@ export function SaveTransferModal() {
         window.clearTimeout(copyTimerRef.current);
         copyTimerRef.current = null;
       }
-      return;
     }
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        closeSaveModal();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showSaveModal, closeSaveModal]);
+  }, [showSaveModal]);
+  useEscLayer(showSaveModal, closeSaveModal);
+  const { armedKey, press } = useTimedConfirm();
 
   const trimmedImport = importCode.trim();
   const decodedPreview = useMemo(() => {
@@ -116,7 +113,8 @@ export function SaveTransferModal() {
     if (ok) {
       closeSaveModal();
     } else {
-      setPasteHint('存檔匯入失敗，請確認存檔碼完整後再試。');
+      // The code itself was already checked for the preview
+      setPasteHint(BACKUP_FAILED_TEXT);
     }
   };
 
@@ -224,7 +222,7 @@ export function SaveTransferModal() {
                   ✓ {previewBiomeName} #{decodedPreview.stage} · Lv.{previewHeroLevel} · 💰{' '}
                   {formatNum(decodedPreview.gold ?? 0)}
                 </strong>
-                <span>點擊下方按鈕將覆蓋目前進度</span>
+                <span>還原會覆蓋目前進度；覆蓋前會自動備份</span>
               </div>
             ) : (
               <div className="save-modal-preview is-invalid">
@@ -236,11 +234,14 @@ export function SaveTransferModal() {
             type="button"
             className="hud-btn hud-btn-gold save-modal-big-btn"
             disabled={!decodedPreview}
-            onClick={handleRestore}
+            onKeyDown={blockHeldKey}
+            onClick={() => press(trimmedImport, handleRestore)}
           >
-            📥 還原存檔
+            {armedKey !== null && armedKey === trimmedImport ? '確認覆蓋目前進度？' : '📥 還原存檔'}
           </button>
         </section>
+
+        <SaveBackupList onRestored={closeSaveModal} />
       </div>
     </div>
   );

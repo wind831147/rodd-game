@@ -6,6 +6,7 @@ import type {
   HeroStats,
   HeroUpgrades,
 } from '../../shared/types';
+import { getSkillMultiplier } from '../skills/skillsData';
 import { getDebuffStatModifiers } from '../combat/combatDebuffs';
 
 export const INITIAL_HERO: HeroState = {
@@ -22,18 +23,31 @@ export const INITIAL_HERO: HeroState = {
     critLevel: 1,
     aspdLevel: 1,
   },
+  builds: {
+    mob: { atkLevel: 1, hpLevel: 1, defLevel: 1, free: 0 },
+    boss: { atkLevel: 1, hpLevel: 1, defLevel: 1, free: 0 },
+    bossEnabled: false,
+    bossSplit: false,
+    freeResetUsed: false,
+  },
 };
 
-export const UPGRADE_META: { key: keyof HeroUpgrades; label: string; desc: string }[] = [
-  { key: 'atkLevel', label: '攻擊強化', desc: '提升基礎攻擊力' },
-  { key: 'hpLevel', label: '生命強化', desc: '提升最大生命值' },
-  { key: 'defLevel', label: '防禦強化', desc: '降低敵人反擊傷害' },
-  { key: 'critLevel', label: '暴擊強化', desc: '提升暴擊率與暴擊傷害' },
-  { key: 'aspdLevel', label: '攻速強化', desc: '加快揮劍攻擊頻率' },
+export const UPGRADE_META: { key: keyof HeroUpgrades; label: string }[] = [
+  { key: 'atkLevel', label: '攻擊強化' },
+  { key: 'hpLevel', label: '生命強化' },
+  { key: 'defLevel', label: '防禦強化' },
+  { key: 'critLevel', label: '暴擊強化' },
+  { key: 'aspdLevel', label: '攻速強化' },
 ];
 
-const WAR_CRY_BASE_BONUS = 0.45;
-const WAR_CRY_PER_LEVEL_BONUS = 0.045;
+// V7.15: levels give more ATK and less HP/DEF; one gold point of ATK gives less, of HP/DEF more.
+// So skipping HP/DEF points hurts, and a pure attack build is no longer the shortcut
+const BASE_ATK_PER_LEVEL = 2.95;
+const BASE_HP_PER_LEVEL = 45;
+const ATK_UPGRADE_COEF = 4.4;
+const HP_UPGRADE_COEF = 50;
+const BASE_DEF_PER_LEVEL = 1.4;
+const DEF_UPGRADE_COEF = 3.3;
 
 export function getUpgradeHardCap(key: keyof HeroUpgrades): number {
   if (key === 'critLevel') return 49;
@@ -57,15 +71,14 @@ export function computeHeroStats(
   const { atkLevel, hpLevel, defLevel, critLevel, aspdLevel } = hero.upgrades;
 
   const levelScale = Math.pow(1.053, level - 1);
-  // Gentle novice base HP/DEF cushion for S1-S19 that falls behind exponentially past S20,
-  // making hpLevel/defLevel 85-97% of mid/late body tankiness.
-  const baseAtk = (11 + (level - 1) * 1.4) * levelScale;
-  const baseHp = 125 + (level - 1) * 44;
-  const baseDef = 2.5 + (level - 1) * 1.8;
+  // Linear base HP/DEF cushion that falls behind the exponential hpLevel/defLevel growth later on
+  const baseAtk = (11 + (level - 1) * BASE_ATK_PER_LEVEL) * levelScale;
+  const baseHp = 125 + (level - 1) * BASE_HP_PER_LEVEL;
+  const baseDef = 2.5 + (level - 1) * BASE_DEF_PER_LEVEL;
 
-  const atkUpgradeBonus = Math.max(0, atkLevel - 1) * 7.2 * Math.pow(1.0535, atkLevel - 1);
-  const hpUpgradeBonus = Math.max(0, hpLevel - 1) * 63 * Math.pow(1.053, hpLevel - 1);
-  const defUpgradeBonus = Math.max(0, defLevel - 1) * 2.95 * Math.pow(1.053, defLevel - 1);
+  const atkUpgradeBonus = Math.max(0, atkLevel - 1) * ATK_UPGRADE_COEF * Math.pow(1.0535, atkLevel - 1);
+  const hpUpgradeBonus = Math.max(0, hpLevel - 1) * HP_UPGRADE_COEF * Math.pow(1.053, hpLevel - 1);
+  const defUpgradeBonus = Math.max(0, defLevel - 1) * DEF_UPGRADE_COEF * Math.pow(1.053, defLevel - 1);
 
   let equipAtk = 0;
   let equipHp = 0;
@@ -99,9 +112,7 @@ export function computeHeroStats(
   let aspd = Math.min(2.45, 1.04 + Math.max(0, aspdLevel - 1) * 0.03);
 
   if (warCryActive) {
-    const warCryBonus =
-      WAR_CRY_BASE_BONUS + Math.max(0, warCryLevel - 1) * WAR_CRY_PER_LEVEL_BONUS;
-    atk = Math.round(atk * (1 + warCryBonus));
+    atk = Math.round(atk * (1 + getSkillMultiplier('war_cry', warCryLevel)));
     aspd = Math.min(3.1, aspd * 1.25);
   }
 
@@ -129,6 +140,28 @@ export function computeHeroStats(
   };
 }
 
+/**
+ * How many of the next `maxSteps` levels of `key` still change anything with this gear. Crit gear can
+ * fill the crit cap before the last level; paying for such a level would buy nothing.
+ */
+export function countEffectiveLevels(
+  hero: HeroState,
+  equipped: Record<EquipSlot, EquipmentItem | null>,
+  key: keyof HeroUpgrades,
+  maxSteps: number,
+): number {
+  const level = hero.upgrades[key];
+  const statsAt = (lv: number) =>
+    computeHeroStats({ ...hero, upgrades: { ...hero.upgrades, [key]: lv } }, equipped, false);
+  let now = statsAt(level);
+  for (let step = 0; step < maxSteps; step += 1) {
+    const next = statsAt(level + step + 1);
+    if (Object.entries(next).every(([name, value]) => now[name as keyof HeroStats] === value)) return step;
+    now = next;
+  }
+  return Math.max(0, maxSteps);
+}
+
 export function getUpgradeCost(upgradeLevel: number): number {
   const lv = Math.max(0, Math.floor(upgradeLevel));
   // Smooth 3-tier gold sink matching RO leveling slowdown so S60-S150 UpCap% stays ~75%-88%
@@ -141,10 +174,12 @@ export function getUpgradeCost(upgradeLevel: number): number {
   return Math.round(expCost + lv * 10);
 }
 
+/** `currentLevel` is the price index: the attribute level for crit/ASPD, the build total for ATK/HP/DEF */
 export function computeBulkUpgrade(
   currentLevel: number,
   gold: number,
   maxSteps = 10,
+  priceAt: (level: number) => number = getUpgradeCost,
 ): { count: number; totalCost: number; fullTenCost: number } {
   const safeLevel = Math.max(0, Math.floor(currentLevel));
   const safeGold = Math.max(0, gold);
@@ -156,7 +191,7 @@ export function computeBulkUpgrade(
   let fullTenCost = 0;
 
   for (let i = 0; i < span; i += 1) {
-    const stepCost = getUpgradeCost(safeLevel + i);
+    const stepCost = priceAt(safeLevel + i);
     if (i < 10) {
       fullTenCost += stepCost;
     }

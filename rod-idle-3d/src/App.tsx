@@ -27,7 +27,7 @@ export default function App() {
       ) : (
         <>
           <div className="hud-layer">
-            <div className={`top-hud-wrap ${activeTab ? 'drawer-open-hide-mobile' : ''}`}>
+            <div className={`top-hud-wrap ${activeTab ? 'is-panel-open drawer-open-hide-mobile' : ''}`}>
               <TopBar />
               <EnemyHpHud />
             </div>

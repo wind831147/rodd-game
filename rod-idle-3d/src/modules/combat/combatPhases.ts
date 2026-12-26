@@ -4,21 +4,17 @@ import type {
   CombatVfxEvent,
   FloatingDamage,
   GameState,
-  HeroDebuffRuntime,
   HeroState,
-  HeroStats,
-  PendingEnemyHit,
-  PendingSkillHit,
-  SkillId,
 } from '../../shared/types';
 import { nextId, pushLog } from '../../shared/format';
-import { computeMitigatedDamage } from '../health/healthMath';
-import { createEnemyWaveForStage, getStageWaveConfig } from '../enemies/enemyData';
+import { createEnemyWaveForStage } from '../enemies/enemyData';
+import { getStageWaveConfig } from '../enemies/stageWaves';
 import { SKILLS, SKILL_ORDER, isSkillUnlocked } from '../skills/skillsData';
 import { playSfx } from '../audio';
-import { DEBUFF_META, applyHeroDebuffs, formatDebuffLogMessage } from './combatDebuffs';
-import { applyPackDamage, getHudMainEnemy, isWaveCleared } from './combatPack';
-import { pruneVfxEvents, pushCappedVfxEvent, shouldTriggerClashSpark } from './combatVfxQueue';
+import { getHudMainEnemy } from './combatPack';
+import { pruneVfxEvents, pushCappedVfxEvent } from './combatVfxQueue';
+import { getAutoRetreatAt } from './autoRetreat';
+import { createDefeatReport, updateBossRecord } from './defeatReport';
 
 export type CombatStoreSet = (
   partial: Partial<GameState> | ((state: GameState) => Partial<GameState>),
@@ -174,255 +170,12 @@ export function stepWalkingTransitionPhase(
   }
 }
 
-export function resolvePendingSkillHits(
-  s: GameState,
-  enemies: ActiveEnemy[],
-  stats: HeroStats,
-  clampedRaw: number,
-  now: number,
-  lastShakeAt: number,
-  vfxEvents: CombatVfxEvent[],
-  floatingDamages: FloatingDamage[],
-  logs: BattleLogEntry[],
-): {
-  enemies: ActiveEnemy[];
-  remainingHits: PendingSkillHit[];
-  lastEnemyHitAt: number;
-  lastEnemyHitComboDir: 1 | -1;
-  lastShakeAt: number;
-  hitStopRemaining: number;
-  vfxEvents: CombatVfxEvent[];
-  floatingDamages: FloatingDamage[];
-  logs: BattleLogEntry[];
-} {
-  if (s.pendingSkillHits.length === 0 || isWaveCleared(enemies)) {
-    return {
-      enemies,
-      remainingHits: [],
-      lastEnemyHitAt: s.lastEnemyHitAt,
-      lastEnemyHitComboDir: s.lastEnemyHitComboDir,
-      lastShakeAt,
-      hitStopRemaining: 0,
-      vfxEvents,
-      floatingDamages,
-      logs,
-    };
-  }
-
-  let curEnemies = enemies;
-  let nextVfx = vfxEvents;
-  let nextFloats = floatingDamages;
-  let nextLogs = logs;
-  let lastEnemyHitAt = s.lastEnemyHitAt;
-  let lastEnemyHitComboDir = s.lastEnemyHitComboDir;
-  let nextShakeAt = lastShakeAt;
-  let hitStopRemaining = 0;
-  const remainingHits: PendingSkillHit[] = [];
-
-  for (const hit of s.pendingSkillHits) {
-    const nextDelay = hit.delayRemaining - clampedRaw;
-    if (nextDelay > 0) {
-      remainingHits.push({ ...hit, delayRemaining: nextDelay });
-      continue;
-    }
-    if (isWaveCleared(curEnemies)) continue;
-
-    const def = SKILLS[hit.skillId];
-    const rt = s.skills[hit.skillId];
-    const mult = def.baseMultiplier + (rt.level - 1) * def.perLevelMultiplier;
-    const isHeavy = hit.skillId === 'heavy_cleave';
-    const comboDir: 1 | -1 = isHeavy ? 1 : hit.hitIndex % 2 === 1 ? -1 : 1;
-
-    const packRes = applyPackDamage({
-      enemies: curEnemies,
-      mode: isHeavy ? 'cleave_splash' : 'whirlwind_aoe',
-      baseDamage: stats.atk * mult,
-      critRate: Math.min(0.95, stats.critRate + 0.15),
-      critDmg: stats.critDmg,
-      isSkill: true,
-      comboDir,
-      now,
-      vfxEvents: nextVfx,
-      floatingDamages: nextFloats,
-    });
-
-    curEnemies = packRes.enemies;
-    nextVfx = packRes.vfxEvents;
-    nextFloats = packRes.floatingDamages;
-    lastEnemyHitAt = now;
-    lastEnemyHitComboDir = comboDir;
-
-    if (isHeavy) {
-      if (now - nextShakeAt >= 600) nextShakeAt = now;
-      hitStopRemaining = Math.max(hitStopRemaining, 0.06);
-      playSfx('skill_cleave', s.muted, s.biome);
-      nextVfx = pushCappedVfxEvent(
-        nextVfx,
-        { id: nextId(), type: 'heavy_cleave', isCrit: true, comboDir, createdAt: now },
-        now,
-      );
-      if (shouldTriggerClashSpark(now, s.lastEnemyAttackAt)) {
-        nextVfx = pushCappedVfxEvent(
-          nextVfx,
-          { id: nextId(), type: 'clash_spark', createdAt: now },
-          now,
-        );
-      }
-      nextLogs = pushLog(
-        nextLogs,
-        'skill',
-        packRes.hitCount > 1
-          ? `【${def.name}】重劈命中並濺射 ${packRes.hitCount} 名敵人，合計造成 ${packRes.totalDmg.toLocaleString()} 點傷害！`
-          : `【${def.name}】造成 ${packRes.totalDmg.toLocaleString()} 點傷害！`,
-      );
-      continue;
-    }
-
-    playSfx('slash', s.muted, s.biome);
-    if (hit.hitIndex === 2 || isWaveCleared(curEnemies)) {
-      nextLogs = pushLog(
-        nextLogs,
-        'skill',
-        `【${def.name}】第 ${hit.hitIndex + 1} 段橫掃 ${packRes.hitCount} 名敵人，合計造成 ${packRes.totalDmg.toLocaleString()} 點傷害！`,
-      );
-    }
-  }
-
-  return {
-    enemies: curEnemies,
-    remainingHits: isWaveCleared(curEnemies) ? [] : remainingHits,
-    lastEnemyHitAt,
-    lastEnemyHitComboDir,
-    lastShakeAt: nextShakeAt,
-    hitStopRemaining,
-    vfxEvents: nextVfx,
-    floatingDamages: nextFloats,
-    logs: nextLogs,
-  };
-}
-
-export function resolvePendingEnemyHits(
-  s: GameState,
-  heroHp: number,
-  heroDebuffs: HeroDebuffRuntime[],
-  stats: HeroStats,
-  clampedRaw: number,
-  now: number,
-  lastHeroHitAt: number,
-  lastShakeAt: number,
-  floatingDamages: FloatingDamage[],
-  logs: BattleLogEntry[],
-): {
-  remainingHits: PendingEnemyHit[];
-  heroHp: number;
-  heroDebuffs: HeroDebuffRuntime[];
-  lastHeroHitAt: number;
-  lastShakeAt: number;
-  floatingDamages: FloatingDamage[];
-  logs: BattleLogEntry[];
-  fatalEnemyName: string | null;
-} {
-  if (s.pendingEnemyHits.length === 0) {
-    return {
-      remainingHits: [],
-      heroHp,
-      heroDebuffs,
-      lastHeroHitAt,
-      lastShakeAt,
-      floatingDamages,
-      logs,
-      fatalEnemyName: null,
-    };
-  }
-
-  let nextHp = heroHp;
-  let nextDebuffs = heroDebuffs;
-  let nextHeroHitAt = lastHeroHitAt;
-  let nextShakeAt = lastShakeAt;
-  let nextFloats = floatingDamages;
-  let nextLogs = logs;
-  let fatalEnemyName: string | null = null;
-  const remainingHits: PendingEnemyHit[] = [];
-
-  for (const hit of s.pendingEnemyHits) {
-    const nextDelay = hit.delayRemaining - clampedRaw;
-    if (nextDelay > 0) {
-      remainingHits.push({ ...hit, delayRemaining: nextDelay });
-      continue;
-    }
-    if (nextHp <= 0) continue;
-
-    const mitigated = computeMitigatedDamage(hit.rawDamage, stats.def);
-    nextHp = Math.max(0, nextHp - mitigated);
-    nextHeroHitAt = now;
-    if (now - nextShakeAt >= 600) nextShakeAt = now;
-    playSfx('slash', s.muted, s.biome);
-    nextFloats = [
-      ...nextFloats,
-      {
-        id: nextId(),
-        amount: mitigated,
-        isCrit: true,
-        isSkill: true,
-        isHeroDamage: true,
-        label: hit.skillName,
-        createdAt: now,
-      },
-    ];
-    nextLogs = pushLog(
-      nextLogs,
-      'combat',
-      `⚡ ${hit.enemyName} 施放【${hit.skillName}】對羅德造成 ${mitigated.toLocaleString()} 點重創！`,
-    );
-
-    if (nextHp > 0 && hit.debuffs && hit.debuffs.length > 0) {
-      const debRes = applyHeroDebuffs(nextDebuffs, hit.debuffs, hit.enemyName);
-      nextDebuffs = debRes.next;
-      if (debRes.applied.length > 0) {
-        const labels = debRes.applied.map((d) => `${DEBUFF_META[d.id].icon} ${DEBUFF_META[d.id].name}！`);
-        nextFloats = [
-          ...nextFloats,
-          {
-            id: nextId(),
-            amount: 0,
-            isCrit: false,
-            isSkill: false,
-            isDebuffCallout: true,
-            label: labels.join(' '),
-            createdAt: now,
-          },
-        ];
-        nextLogs = pushLog(
-          nextLogs,
-          'combat',
-          formatDebuffLogMessage(
-            hit.enemyName,
-            debRes.applied.map((d) => d.id),
-            debRes.applied.map((d) => d.duration),
-          ),
-        );
-      }
-    }
-
-    if (nextHp <= 0 && !fatalEnemyName) fatalEnemyName = hit.enemyName;
-  }
-
-  return {
-    remainingHits: nextHp <= 0 ? [] : remainingHits,
-    heroHp: nextHp,
-    heroDebuffs: nextDebuffs,
-    lastHeroHitAt: nextHeroHitAt,
-    lastShakeAt: nextShakeAt,
-    floatingDamages: nextFloats,
-    logs: nextLogs,
-    fatalEnemyName,
-  };
-}
-
 export function applyHeroDefeat(
   s: GameState,
   set: CombatStoreSet,
   hero: HeroState,
+  /** Pack after this step's hero damage; the report only, the store keeps its own */
+  reportEnemies: ActiveEnemy[],
   killerName: string,
   now: number,
   lastHeroHitAt: number,
@@ -433,11 +186,16 @@ export function applyHeroDefeat(
   logs: BattleLogEntry[],
 ): void {
   playSfx('enemy_death', s.muted, s.biome);
+  const defeatReport = createDefeatReport({ ...s, enemies: reportEnemies }, hero, killerName, floatingDamages);
   set({
     party: [{ ...hero, hp: 0 }],
+    hpBeforeAttempt: null,
     combatPhase: 'defeated',
     defeatReason: 'hero_died',
     defeatEnemyName: killerName,
+    defeatReport,
+    autoRetreatAt: getAutoRetreatAt(s, now),
+    bossRecord: updateBossRecord(s.bossRecord, defeatReport),
     bossTimer: 0,
     heroDebuffs: [],
     enemyTelegraphing: false,
@@ -459,24 +217,19 @@ export function applyHeroDefeat(
   });
 }
 
-export function autoUnlockSkillsOnLevelUp(
+/** New skills are only announced: learning and placing them stays the player's choice */
+export function logUnlockedSkills(
   prevLevel: number,
   nextLevel: number,
-  currentSlots: (SkillId | null)[],
   logs: BattleLogEntry[],
-): { equippedSkillSlots: (SkillId | null)[]; logs: BattleLogEntry[] } {
-  let nextLogs = logs;
-
-  for (const id of SKILL_ORDER) {
-    if (!isSkillUnlocked(id, prevLevel) && isSkillUnlocked(id, nextLevel)) {
-      const def = SKILLS[id];
-      nextLogs = pushLog(
-        nextLogs,
+): BattleLogEntry[] {
+  return SKILL_ORDER.filter((id) => !isSkillUnlocked(id, prevLevel) && isSkillUnlocked(id, nextLevel)).reduce(
+    (next, id) =>
+      pushLog(
+        next,
         'skill',
-        `✨ 達到 Lv.${def.unlockLevel}！已可學習新技能【${def.name}】，請點擊下方「技能」學習並配置至技能欄。`,
-      );
-    }
-  }
-
-  return { equippedSkillSlots: [...currentSlots], logs: nextLogs };
+        `✨ 達到 Lv.${SKILLS[id].unlockLevel}！已可學習新技能【${SKILLS[id].name}】，請點擊下方「技能」學習並配置至技能欄。`,
+      ),
+    logs,
+  );
 }

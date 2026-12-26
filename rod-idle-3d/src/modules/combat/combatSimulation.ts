@@ -3,21 +3,26 @@ import type {
   CombatVfxEvent,
   GameState,
   HeroState,
-  SkillId,
-  SkillRuntime,
 } from '../../shared/types';
 import { getCombatNow } from '../../shared/devInspectClock';
 import { nextId, pushLog } from '../../shared/format';
 import { computeHeroRegen } from '../health/healthMath';
 import { computeHeroStats, getExpToNextLevel } from '../hero/heroData';
+import { syncHeroBuild } from '../hero/heroBuilds';
 import {
   createEnemyWaveForStage,
-  getStageWaveConfig,
 } from '../enemies/enemyData';
+import { getStageWaveConfig } from '../enemies/stageWaves';
+import { TRAIT_META } from '../enemies/enemyTraits';
 import { getBiomeForStage, getStageTier, getWeatherForStage } from '../world/worldData';
-import { isSkillUnlocked } from '../skills/skillsData';
+import { getFirstEliteHint } from '../enemies/earlyStages';
 import { playSfx } from '../audio';
-import { isHeroSilenced, tickHeroDebuffs } from './combatDebuffs';
+import { tickHeroDebuffs } from './combatDebuffs';
+import { mapSkills } from '../skills/skillsData';
+import { syncSkillSet } from '../skills/skillSets';
+import { stepAutoRetreat } from './autoRetreat';
+import { NO_RETREAT_MEMORY } from './retreatRule';
+import { pickAutoCastSkill } from './combatAutoCast';
 import { resolveEnemyPackTurn } from './combatEnemyTurn';
 import {
   applyPackDamage,
@@ -26,6 +31,7 @@ import {
   isWaveCleared,
   settleNewlyKilledEnemies,
 } from './combatPack';
+import { resolvePendingEnemyHits, resolvePendingSkillHits } from './combatPendingHits';
 import {
   pruneVfxEvents,
   pushCappedVfxEvent,
@@ -34,9 +40,7 @@ import {
 import {
   type CombatStoreSet,
   applyHeroDefeat,
-  autoUnlockSkillsOnLevelUp,
-  resolvePendingEnemyHits,
-  resolvePendingSkillHits,
+  logUnlockedSkills,
   stepRespawningPhase,
   stepWalkingTransitionPhase,
 } from './combatPhases';
@@ -55,6 +59,11 @@ export function stepCombatSimulation(
   if (s.showTitleScreen || s.showSaveModal || s.offlineSummary !== null || s.showVictoryModal) return;
 
   if (s.combatPhase === 'defeated') {
+    const next = stepAutoRetreat(s, now);
+    if (next) {
+      set(next);
+      return;
+    }
     const vfxEvents = pruneVfxEvents(s.vfxEvents, now);
     const floatingDamages = s.floatingDamages.filter((d) => now - d.createdAt < 1000);
     if (vfxEvents.length !== s.vfxEvents.length || floatingDamages.length !== s.floatingDamages.length) {
@@ -77,16 +86,17 @@ export function stepCombatSimulation(
     return;
   }
 
+  // Everything that decides a fight runs on `dt`. Real seconds would make 2x and 3x speed harder
   const dt = clampedRaw * s.speed;
   const hero = s.party[0];
   let heroDebuffs = tickHeroDebuffs(s.heroDebuffs, dt);
   const warCryRemaining = Math.max(0, s.warCryRemaining - dt);
   const stats = computeHeroStats(hero, s.equipped, warCryRemaining > 0, s.skills.war_cry.level, heroDebuffs);
-  const skills: Record<SkillId, SkillRuntime> = {
-    heavy_cleave: { ...s.skills.heavy_cleave, cooldownRemaining: Math.max(0, s.skills.heavy_cleave.cooldownRemaining - dt) },
-    whirlwind: { ...s.skills.whirlwind, cooldownRemaining: Math.max(0, s.skills.whirlwind.cooldownRemaining - dt) },
-    war_cry: { ...s.skills.war_cry, cooldownRemaining: Math.max(0, s.skills.war_cry.cooldownRemaining - dt) },
-  };
+  const bulwarkRemaining = Math.max(0, s.bulwarkRemaining - dt);
+  const skills = mapSkills((id) => ({
+    ...s.skills[id],
+    cooldownRemaining: Math.max(0, s.skills[id].cooldownRemaining - dt),
+  }));
 
   let heroHp = computeHeroRegen(hero.hp, stats.maxHp, stats.regen, dt);
   let vfxEvents = pruneVfxEvents(s.vfxEvents, now);
@@ -102,7 +112,7 @@ export function stepCombatSimulation(
     vfxEvents = pushCappedVfxEvent(vfxEvents, { ...ev, id: nextId(), createdAt: now }, now);
   };
 
-  const heroActionLockRemaining = Math.max(0, s.heroActionLockRemaining - clampedRaw);
+  const heroActionLockRemaining = Math.max(0, s.heroActionLockRemaining - dt);
   const heroLocked = heroActionLockRemaining > 0;
   let heroAttackAcc = heroLocked ? s.heroAttackAcc : s.heroAttackAcc + dt;
   const heroInterval = 1 / Math.max(0.45, stats.aspd);
@@ -123,7 +133,7 @@ export function stepCombatSimulation(
 
   // 1. Resolve visual-synced pending hero skill hits (Heavy Cleave splash, Whirlwind AoE follow-ups)
   const pendingSkillRes = resolvePendingSkillHits(
-    s, enemies, stats, clampedRaw, now, lastShakeAt, vfxEvents, floatingDamages, logs,
+    s, enemies, stats, dt, now, lastShakeAt, vfxEvents, floatingDamages, logs,
   );
   enemies = pendingSkillRes.enemies;
   const pendingSkillHits = pendingSkillRes.remainingHits;
@@ -139,7 +149,7 @@ export function stepCombatSimulation(
   let pendingEnemyHits = s.pendingEnemyHits;
   if (!isWaveCleared(enemies) && pendingEnemyHits.length > 0) {
     const res = resolvePendingEnemyHits(
-      s, heroHp, heroDebuffs, stats, clampedRaw, now, lastHeroHitAt, lastShakeAt, floatingDamages, logs,
+      s, heroHp, heroDebuffs, stats, bulwarkRemaining, dt, now, lastHeroHitAt, lastShakeAt, floatingDamages, logs,
     );
     pendingEnemyHits = res.remainingHits;
     heroHp = res.heroHp;
@@ -150,7 +160,7 @@ export function stepCombatSimulation(
     logs = res.logs;
     if (heroHp <= 0) {
       applyHeroDefeat(
-        s, set, hero, res.fatalEnemyName ?? s.enemy.name, now,
+        s, set, hero, enemies, res.fatalEnemyName ?? s.enemy.name, now,
         lastHeroHitAt, lastEnemyAttackAt, lastEnemySkillAt, vfxEvents, floatingDamages, logs,
       );
       return;
@@ -158,39 +168,32 @@ export function stepCombatSimulation(
   }
 
   // 3. Auto-cast ready hero skill from equipped 3-slot bar (blocked while Silenced or action-locked)
-  if (!isWaveCleared(enemies) && !heroLocked && s.autoCastSkills && !isHeroSilenced(heroDebuffs)) {
-    const preferredOrder: SkillId[] = ['war_cry', 'heavy_cleave', 'whirlwind'];
-    for (const sid of preferredOrder) {
-      if (
-        s.equippedSkillSlots.includes(sid) &&
-        isSkillUnlocked(sid, hero.level) &&
-        skills[sid].cooldownRemaining <= 0
-      ) {
-        const hudEnemy = getHudMainEnemy(enemies) ?? enemies[0];
-        set({
-          skills,
-          warCryRemaining,
-          heroDebuffs,
-          heroActionLockRemaining,
-          heroWindupRatio: 0,
-          pendingSkillHits,
-          pendingEnemyHits,
-          bossTimer: 0,
-          party: [{ ...hero, hp: heroHp }],
-          enemies,
-          enemy: hudEnemy,
-          lastEnemyHitAt,
-          lastEnemyHitComboDir,
-          lastHeroHitAt,
-          lastShakeAt,
-          vfxEvents,
-          floatingDamages,
-          logs,
-        });
-        get().castSkill(sid, false);
-        return;
-      }
-    }
+  const autoSkill = pickAutoCastSkill(s, enemies, skills, heroActionLockRemaining, heroDebuffs);
+  if (autoSkill) {
+    const hudEnemy = getHudMainEnemy(enemies) ?? enemies[0];
+    set({
+      skills,
+      warCryRemaining,
+      bulwarkRemaining,
+      heroDebuffs,
+      heroActionLockRemaining,
+      heroWindupRatio: 0,
+      pendingSkillHits,
+      pendingEnemyHits,
+      bossTimer: s.bossTimer + dt,
+      party: [{ ...hero, hp: heroHp }],
+      enemies,
+      enemy: hudEnemy,
+      lastEnemyHitAt,
+      lastEnemyHitComboDir,
+      lastHeroHitAt,
+      lastShakeAt,
+      vfxEvents,
+      floatingDamages,
+      logs,
+    });
+    get().castSkill(autoSkill, false);
+    return;
   }
 
   // 4. Hero melee normal attack (single-target on primary enemy, ZERO camera shake on normal/crit!)
@@ -219,7 +222,7 @@ export function stepCombatSimulation(
     lastEnemyHitAt = now;
     lastEnemyHitComboDir = comboDir;
 
-    const wasCrit = packRes.primaryDmg > rawDmg * 1.15;
+    const wasCrit = packRes.primaryWasCrit;
     playSfx(wasCrit ? 'crit' : 'slash', s.muted, s.biome);
     pushVfx({ type: 'slash', isCrit: wasCrit, comboDir });
     if (shouldTriggerClashSpark(now, lastEnemyAttackAt)) pushVfx({ type: 'clash_spark' });
@@ -234,7 +237,7 @@ export function stepCombatSimulation(
 
   // 5. Independent attack & Boss Debuff loop for every alive enemy in the current pack
   const enemyTurn = resolveEnemyPackTurn({
-    s, hero, enemies, dt, now, warCryRemaining, heroHp, heroDebuffs, pendingEnemyHits,
+    s, hero, enemies, dt, now, warCryRemaining, bulwarkRemaining, heroHp, heroDebuffs, pendingEnemyHits,
     lastAttackAt, lastEnemyHitAt, lastHeroHitAt, lastEnemyAttackAt, lastEnemySkillAt,
     lastShakeAt, activeEnemySkillName, activeEnemySkillAt, vfxEvents, floatingDamages, logs,
   });
@@ -245,7 +248,7 @@ export function stepCombatSimulation(
   } = enemyTurn);
   if (enemyTurn.fatalEnemyName) {
     applyHeroDefeat(
-      s, set, hero, enemyTurn.fatalEnemyName, now,
+      s, set, hero, enemies, enemyTurn.fatalEnemyName, now,
       lastHeroHitAt, lastEnemyAttackAt, lastEnemySkillAt, vfxEvents, floatingDamages, logs,
     );
     return;
@@ -254,14 +257,13 @@ export function stepCombatSimulation(
   // 6. Settle any newly killed enemies (individually, immediately on death!)
   const settle = settleNewlyKilledEnemies({
     enemies, stage: s.stage, biome: s.biome, muted: s.muted, now,
-    inventory, vfxEvents, floatingDamages, logs, bossClearBanner,
+    inventory, equipped: s.equipped, vfxEvents, floatingDamages, logs, bossClearBanner,
   });
   ({ enemies, inventory, vfxEvents, floatingDamages, logs, bossClearBanner } = settle);
 
   let nextLevel = hero.level;
   let nextExp = hero.exp + settle.expGain;
   let leveledUp = false;
-  let equippedSkillSlots = s.equippedSkillSlots;
   if (settle.expGain > 0) {
     while (nextExp >= getExpToNextLevel(nextLevel)) {
       nextExp -= getExpToNextLevel(nextLevel);
@@ -271,9 +273,7 @@ export function stepCombatSimulation(
     if (leveledUp) {
       playSfx('level_up', s.muted, s.biome);
       logs = pushLog(logs, 'exp', `升級！羅德達到 Lv.${nextLevel}！（技能點 +${nextLevel - hero.level}）`);
-      const unlockedRes = autoUnlockSkillsOnLevelUp(hero.level, nextLevel, equippedSkillSlots, logs);
-      equippedSkillSlots = unlockedRes.equippedSkillSlots;
-      logs = unlockedRes.logs;
+      logs = logUnlockedSkills(hero.level, nextLevel, logs);
     }
   }
 
@@ -318,17 +318,25 @@ export function stepCombatSimulation(
     if (nextTier !== 'normal' && stageChanged) {
       pushVfx({ type: 'boss_spawn' });
       const escortNote = nextWave.length > 1 ? `（率領 ${nextWave.length - 1} 名護衛）` : '';
+      const traitNote = nextMainEnemy.trait ? `【特性：${TRAIT_META[nextMainEnemy.trait].name}】` : '';
       logs = pushLog(
         logs,
         'system',
         nextTier === 'mega_boss'
-          ? `👑 第 ${nextStage} 關【生態區終極大 Boss】${nextMainEnemy.name}${escortNote} 降臨！決死對決！`
-          : `⚠️ 第 ${nextStage} 關【大 Boss】${nextMainEnemy.name}${escortNote} 現身！決死對決！`,
+          ? `👑 第 ${nextStage} 關【生態區終極大 Boss】${nextMainEnemy.name}${escortNote}${traitNote} 降臨！決死對決！`
+          : `⚠️ 第 ${nextStage} 關【大 Boss】${nextMainEnemy.name}${escortNote}${traitNote} 現身！決死對決！`,
       );
     }
 
+    // Only while pushing forward: farming the same elite again needs no lesson
+    const eliteHint = nextStage >= s.maxStageReached ? getFirstEliteHint(nextWave, nextStage) : null;
+    if (eliteHint) logs = pushLog(logs, 'system', eliteHint);
+
     const clearedDebuffs = stageChanged || stageTier !== 'normal' ? [] : heroDebuffs;
-    const updatedHero: HeroState = { ...hero, level: nextLevel, exp: nextExp, hp: heroHp };
+    // The destination's build is applied on departure, before its maxHp is used for the refill
+    const arrivingHero = stageChanged ? syncHeroBuild(hero, nextStage) : hero;
+    const arrivingSkills = syncSkillSet(skills, s.skillSets, arrivingHero.builds, stageChanged ? nextStage : s.stage);
+    const updatedHero: HeroState = { ...arrivingHero, level: nextLevel, exp: nextExp, hp: heroHp };
     const updatedStats = computeHeroStats(updatedHero, s.equipped, warCryRemaining > 0, s.skills.war_cry.level, clearedDebuffs);
     updatedHero.hp =
       leveledUp || stageChanged ? updatedStats.maxHp : Math.min(updatedStats.maxHp, heroHp + updatedStats.maxHp * 0.08);
@@ -336,6 +344,10 @@ export function stepCombatSimulation(
     set({
       stage: stageChanged ? s.stage : nextStage,
       maxStageReached: Math.max(s.maxStageReached, nextStage),
+      // A win pays the lent HP back
+      hpBeforeAttempt: stageChanged ? null : s.hpBeforeAttempt,
+      retreatMemory: stageChanged ? NO_RETREAT_MEMORY : { ...s.retreatMemory, wins: s.retreatMemory.wins + 1 },
+      retreatNote: stageChanged ? null : s.retreatNote,
       biome: biomeChanged ? s.biome : nextBiome.id,
       zoneName: biomeChanged ? s.zoneName : nextBiome.name,
       weather: stageChanged ? s.weather : (s.weatherOverride ?? nextWeather),
@@ -351,6 +363,8 @@ export function stepCombatSimulation(
       clearedFinalBoss,
       showVictoryModal,
       bossClearBanner,
+      // A beaten Boss has no best try left to show
+      bossRecord: s.bossRecord?.stage === s.stage ? null : s.bossRecord,
       enemies,
       enemy: getHudMainEnemy(enemies) ?? enemies[0],
       heroDebuffs: clearedDebuffs,
@@ -374,9 +388,9 @@ export function stepCombatSimulation(
       gold: nextGold,
       materials: nextMaterials,
       inventory,
-      skills,
-      equippedSkillSlots,
+      ...arrivingSkills,
       warCryRemaining,
+      bulwarkRemaining,
       heroAttackAcc: 0,
       enemyAttackAcc: 0,
       lastAttackAt,
@@ -433,9 +447,9 @@ export function stepCombatSimulation(
     materials: nextMaterials,
     inventory,
     skills,
-    equippedSkillSlots,
     warCryRemaining,
-    bossTimer: 0,
+    bulwarkRemaining,
+    bossTimer: s.bossTimer + dt,
     heroAttackAcc,
     enemyAttackAcc: hudEnemy.attackAcc,
     lastAttackAt,

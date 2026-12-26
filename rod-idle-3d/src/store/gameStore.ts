@@ -4,7 +4,8 @@ import { createCombatSlice } from '../modules/combat/combatSlice';
 import { createCraftingSlice } from '../modules/crafting/craftingSlice';
 import { createEquipmentSlice } from '../modules/equipment/equipmentSlice';
 import { createHeroSlice } from '../modules/hero/heroSlice';
-import { createSaveSlice, rehydrateGameState } from '../modules/save/saveSlice';
+import { rehydrateGameState } from '../modules/save/loadState';
+import { createSaveSlice } from '../modules/save/saveSlice';
 import { createSkillsSlice } from '../modules/skills/skillsSlice';
 import type { GameState } from '../shared/types';
 
@@ -26,6 +27,10 @@ export const useGameStore = create<GameState>()(
         stage: s.stage,
         killsInStage: s.killsInStage,
         maxStageReached: s.maxStageReached,
+        hpBeforeAttempt: s.hpBeforeAttempt,
+        isFarmingFallback: s.isFarmingFallback,
+        retreatMemory: s.retreatMemory,
+        retreatNote: s.retreatNote,
         party: s.party,
         equipped: s.equipped,
         inventory: s.inventory,
@@ -33,6 +38,7 @@ export const useGameStore = create<GameState>()(
         skills: s.skills,
         learnedSkills: s.learnedSkills,
         equippedSkillSlots: s.equippedSkillSlots,
+        skillSets: s.skillSets,
         autoCastSkills: s.autoCastSkills,
         gold: s.gold,
         materials: s.materials,
@@ -40,6 +46,11 @@ export const useGameStore = create<GameState>()(
         muted: s.muted,
         clearedFinalBoss: s.clearedFinalBoss,
         lastSavedAt: s.lastSavedAt,
+      }),
+      // Fields an old save lacks must read as missing, not as those of a new game: `restoreProgress` tells them apart
+      merge: (saved, fresh) => ({
+        ...fresh,
+        ...({ skillSets: undefined, isFarmingFallback: undefined, retreatMemory: undefined, retreatNote: undefined, ...(saved as object | undefined) } as Partial<GameState>),
       }),
       onRehydrateStorage: () => (state) => {
         rehydrateGameState(state);

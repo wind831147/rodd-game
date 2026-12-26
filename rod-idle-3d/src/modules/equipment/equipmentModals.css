@@ -211,7 +211,13 @@
 
 
 /* V6: Left-bottom Quick Actions & Dual-Column Compare Panel (Red=Better, Green=Worse) */
+/* Floats on the bottom edge of the bag, so the bag does not jump when it appears */
 .equip-dismantle-toast {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
   font-size: 11px;
   font-weight: 700;
   color: #fde68a;
@@ -222,19 +228,11 @@
   white-space: nowrap;
 }
 
-.equip-left-bottom-actions {
-  margin-top: auto;
-  padding-top: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
 .equip-left-action-btn {
-  width: 100%;
-  padding: 7px 8px;
+  padding: 7px 14px;
   font-size: 12px;
   font-weight: 800;
+  white-space: nowrap;
 }
 
 .equip-dismantle-split-btn {
@@ -244,9 +242,8 @@
 }
 
 .equip-instant-dismantle-btn {
-  flex: 1;
-  padding: 7px 6px;
-  font-size: 11.5px;
+  padding: 7px 12px;
+  font-size: 12px;
   font-weight: 800;
   white-space: nowrap;
 }

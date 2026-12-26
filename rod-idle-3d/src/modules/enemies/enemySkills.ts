@@ -1,0 +1,53 @@
+import type { EnemyDebuffSpec, EnemyModelId, EnemySkillDef } from '../../shared/types';
+
+export const ENEMY_SKILLS: Record<EnemyModelId, EnemySkillDef> = {
+  forest_slime: { name: '酸液飛濺', multiplier: 1.55, vfxType: 'enemy_acid', color: '#4ade80' },
+  forest_goblin: { name: '狂暴重棒', multiplier: 1.6, vfxType: 'enemy_dark_slash', color: '#a3e635' },
+  forest_wolf: { name: '蒼月撕咬', multiplier: 1.65, vfxType: 'enemy_dark_slash', color: '#94a3b8' },
+  forest_wasp: { name: '連環毒刺', multiplier: 1.5, vfxType: 'enemy_acid', color: '#facc15' },
+  forest_boar: { name: '荊刺衝撞', multiplier: 1.8, vfxType: 'enemy_slam', color: '#f59e0b' },
+  forest_mushroom: { name: '孢子爆發', multiplier: 2.0, vfxType: 'enemy_acid', color: '#e879f9' },
+  boss_horn_bison: { name: '裂地衝角', multiplier: 1.9, vfxType: 'enemy_slam', color: '#f59e0b' },
+  boss_moss_golem: { name: '大地震擊', multiplier: 1.9, vfxType: 'enemy_slam', color: '#22c55e' },
+  mega_world_treant: { name: '太古根脈崩裂', multiplier: 2.1, vfxType: 'enemy_slam', color: '#10b981' },
+  desert_scorpion: { name: '劇毒尾刺', multiplier: 1.65, vfxType: 'enemy_acid', color: '#ef4444' },
+  desert_mummy: { name: '冥砂咒縛', multiplier: 1.6, vfxType: 'enemy_dark_slash', color: '#38bdf8' },
+  desert_beetle: { name: '黃金衝角', multiplier: 1.65, vfxType: 'enemy_slam', color: '#f59e0b' },
+  boss_sand_pharaoh: { name: '法老烈日射線', multiplier: 1.95, vfxType: 'enemy_solar', color: '#fbbf24' },
+  mega_sun_sphinx: { name: '天陽審判・熔岩爆', multiplier: 2.12, vfxType: 'enemy_solar', color: '#f97316' },
+  ice_wisp: { name: '極寒冰錐', multiplier: 1.6, vfxType: 'enemy_frost', color: '#67e8f9' },
+  ice_yeti: { name: '雪崩重擊', multiplier: 1.7, vfxType: 'enemy_slam', color: '#bae6fd' },
+  ice_knight: { name: '霜刃十字斬', multiplier: 1.7, vfxType: 'enemy_dark_slash', color: '#38bdf8' },
+  boss_frost_giant: { name: '冰川碎地擊', multiplier: 2.0, vfxType: 'enemy_frost', color: '#0ea5e9' },
+  mega_frost_dragon: { name: '永凍龍息・極光吐息', multiplier: 2.15, vfxType: 'enemy_frost', color: '#22d3ee' },
+};
+
+/**
+ * High-Pressure Boss Debuff rotation per Boss skill cast (cycles each time the Boss casts its skill).
+ * Empty slots create ~4s counterplay windows between high-pressure bursts (~55-60% uptime instead of 100% permanent lock).
+ */
+export const BOSS_DEBUFF_ROTATION: Partial<Record<EnemyModelId, EnemyDebuffSpec[][]>> = {
+  boss_moss_golem: [[{ id: 'weaken', duration: 5.0 }], []],
+  boss_horn_bison: [[{ id: 'weaken', duration: 5.0 }], []],
+  mega_world_treant: [[{ id: 'weaken', duration: 5.5 }], [{ id: 'silence', duration: 4.5 }], []],
+  boss_sand_pharaoh: [[{ id: 'silence', duration: 5.0 }], []],
+  mega_sun_sphinx: [[{ id: 'silence', duration: 5.0 }], [{ id: 'armor_break', duration: 5.5 }], []],
+  boss_frost_giant: [[{ id: 'armor_break', duration: 5.5 }], []],
+  mega_frost_dragon: [
+    [
+      { id: 'weaken', duration: 5.0 },
+      { id: 'armor_break', duration: 5.5 },
+    ],
+    [{ id: 'silence', duration: 5.0 }],
+    [{ id: 'armor_break', duration: 5.5 }],
+  ],
+};
+
+export function getBossSkillDebuffs(
+  enemyId: EnemyModelId,
+  skillCastIndex: number,
+): EnemyDebuffSpec[] {
+  const rotation = BOSS_DEBUFF_ROTATION[enemyId];
+  if (!rotation || rotation.length === 0) return [];
+  return rotation[Math.abs(skillCastIndex) % rotation.length];
+}

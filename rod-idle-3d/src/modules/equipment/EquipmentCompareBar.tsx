@@ -1,4 +1,5 @@
 import { formatCompactNum, formatNum } from '../../shared/format';
+import { blockHeldKey, useTimedConfirm } from '../../shared/ui/useTimedConfirm';
 import type { EquipmentItem } from '../../shared/types';
 import { RARITY_META, SLOT_EMPTY_ICONS, SLOT_LABELS, getEquipmentIcon } from './equipmentData';
 
@@ -35,6 +36,7 @@ export function EquipmentCompareBar({
   onEquipSelected,
   onDismantleSelected,
 }: EquipmentCompareBarProps) {
+  const { armedKey, press } = useTimedConfirm();
   if (!selectedItem) {
     return (
       <div className="equip-compare-bar">
@@ -45,6 +47,9 @@ export function EquipmentCompareBar({
     );
   }
 
+  const powerGain = selectedItem.powerScore - (equippedItem?.powerScore ?? 0);
+  // One press salvages plain items, the undo covers a slip. These two are worth a question
+  const isPrecious = powerGain > 0 || selectedItem.rarity === 'legendary';
   const selMeta = RARITY_META[selectedItem.rarity];
   const eqMeta = equippedItem ? RARITY_META[equippedItem.rarity] : null;
 
@@ -194,8 +199,19 @@ export function EquipmentCompareBar({
           <button type="button" className="hud-btn hud-btn-gold" onClick={onEquipSelected}>
             裝備
           </button>
-          <button type="button" className="hud-btn hud-btn-danger" onClick={onDismantleSelected}>
-            分解
+          <button
+            type="button"
+            className="hud-btn hud-btn-danger"
+            onKeyDown={blockHeldKey}
+            onClick={() =>
+              isPrecious ? press(selectedItem.uid, onDismantleSelected) : onDismantleSelected()
+            }
+          >
+            {isPrecious && armedKey === selectedItem.uid
+              ? powerGain > 0
+                ? `確認？強 ${formatCompactNum(powerGain)}`
+                : '確認？傳說'
+              : '分解'}
           </button>
         </div>
       </div>

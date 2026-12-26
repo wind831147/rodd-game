@@ -8,6 +8,8 @@ export type SfxType =
   | 'skill_cleave'
   | 'skill_whirlwind'
   | 'skill_warcry'
+  | 'skill_bulwark'
+  | 'skill_sunder'
   | 'enemy_skill'
   | 'portal_warp'
   | 'enemy_death'

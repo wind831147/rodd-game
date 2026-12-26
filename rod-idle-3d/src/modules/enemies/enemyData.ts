@@ -1,73 +1,34 @@
 import type {
   ActiveEnemy,
-  EnemyDebuffSpec,
   EnemyModelId,
-  EnemySkillDef,
   EnemyTemplate,
 } from '../../shared/types';
-import { getBiomeForStage, getStageTier } from '../world/worldData';
+import { getStageWaveConfig } from './stageWaves';
+import { getBiomeForStage, getMajorBossId, getStageTier } from '../world/worldData';
+import { getNormalRoster } from './forestRoster';
+import {
+  EARLY_PAIR_ATK_MULT,
+  LAST_EARLY_STAGE,
+  getEarlyAtkMult,
+} from './earlyStages';
+import {
+  ELITE_ATK_MULT,
+  ELITE_HP_MULT,
+  getBossAtkMultiplier,
+  getBossHpMultiplier,
+  getNormalMobHpMult,
+  getBossTrait,
+  getEliteTrait,
+  getEnemySkillCadence,
+  getTraitAtkMult,
+  getTraitIntervalMult,
+  isEliteStage,
+} from './enemyTraits';
 
 let enemyInstanceCounter = 1;
 function nextEnemyInstanceId(modelId: EnemyModelId): string {
   enemyInstanceCounter += 1;
   return `${modelId}_${enemyInstanceCounter}`;
-}
-
-export interface StageWaveConfig {
-  wavesInStage: number;
-  packSize: number;
-  escortCount: number;
-}
-
-/**
- * Normal stages:
- *   S1-10  -> 5 waves x 1 enemy (novice 1v1 pacing)
- *   S11-50 -> 3 waves x 2 enemies (duo pack pressure)
- *   S51+   -> 2 waves x 3 enemies (trio pack pressure)
- * Boss stages (every 10 stages):
- *   S10    -> 1v1 solo tutorial Boss
- *   S20-40 -> Boss + 1 escort minion
- *   S50+   -> Boss + 2 escort minions
- */
-export function getStageWaveConfig(stage: number): StageWaveConfig {
-  const safeStage = Math.max(1, Math.floor(stage));
-  const tier = getStageTier(safeStage);
-  if (tier !== 'normal') {
-    const escortCount = safeStage < 20 ? 0 : safeStage < 50 ? 1 : 2;
-    return { wavesInStage: 1, packSize: 1 + escortCount, escortCount };
-  }
-  if (safeStage <= 10) return { wavesInStage: 5, packSize: 1, escortCount: 0 };
-  if (safeStage <= 50) return { wavesInStage: 3, packSize: 2, escortCount: 0 };
-  return { wavesInStage: 2, packSize: 3, escortCount: 0 };
-}
-
-/**
- * High-Pressure Boss Debuff rotation per Boss skill cast (cycles each time the Boss casts its skill).
- * Empty slots create ~4s counterplay windows between high-pressure bursts (~55-60% uptime instead of 100% permanent lock).
- */
-export const BOSS_DEBUFF_ROTATION: Partial<Record<EnemyModelId, EnemyDebuffSpec[][]>> = {
-  boss_moss_golem: [[{ id: 'weaken', duration: 5.0 }], []],
-  mega_world_treant: [[{ id: 'weaken', duration: 5.5 }], [{ id: 'silence', duration: 4.5 }], []],
-  boss_sand_pharaoh: [[{ id: 'silence', duration: 5.0 }], []],
-  mega_sun_sphinx: [[{ id: 'silence', duration: 5.0 }], [{ id: 'armor_break', duration: 5.5 }], []],
-  boss_frost_giant: [[{ id: 'armor_break', duration: 5.5 }], []],
-  mega_frost_dragon: [
-    [
-      { id: 'weaken', duration: 5.0 },
-      { id: 'armor_break', duration: 5.5 },
-    ],
-    [{ id: 'silence', duration: 5.0 }],
-    [{ id: 'armor_break', duration: 5.5 }],
-  ],
-};
-
-export function getBossSkillDebuffs(
-  enemyId: EnemyModelId,
-  skillCastIndex: number,
-): EnemyDebuffSpec[] {
-  const rotation = BOSS_DEBUFF_ROTATION[enemyId];
-  if (!rotation || rotation.length === 0) return [];
-  return rotation[Math.abs(skillCastIndex) % rotation.length];
 }
 
 export function getPackSlotPosition(
@@ -87,24 +48,6 @@ export function getPackSlotPosition(
   if (slotIndex === 0) return { x: 0, z: -1.95 };
   return slotIndex === 1 ? { x: -1.45, z: -2.45 } : { x: 1.45, z: -2.45 };
 }
-
-export const ENEMY_SKILLS: Record<EnemyModelId, EnemySkillDef> = {
-  forest_slime: { name: '酸液飛濺', multiplier: 1.55, vfxType: 'enemy_acid', color: '#4ade80' },
-  forest_goblin: { name: '狂暴重棒', multiplier: 1.6, vfxType: 'enemy_dark_slash', color: '#a3e635' },
-  forest_wolf: { name: '蒼月撕咬', multiplier: 1.65, vfxType: 'enemy_dark_slash', color: '#94a3b8' },
-  boss_moss_golem: { name: '大地震擊', multiplier: 1.9, vfxType: 'enemy_slam', color: '#22c55e' },
-  mega_world_treant: { name: '太古根脈崩裂', multiplier: 2.1, vfxType: 'enemy_slam', color: '#10b981' },
-  desert_scorpion: { name: '劇毒尾刺', multiplier: 1.65, vfxType: 'enemy_acid', color: '#ef4444' },
-  desert_mummy: { name: '冥砂咒縛', multiplier: 1.6, vfxType: 'enemy_dark_slash', color: '#38bdf8' },
-  desert_beetle: { name: '黃金衝角', multiplier: 1.65, vfxType: 'enemy_slam', color: '#f59e0b' },
-  boss_sand_pharaoh: { name: '法老烈日射線', multiplier: 1.95, vfxType: 'enemy_solar', color: '#fbbf24' },
-  mega_sun_sphinx: { name: '天陽審判・熔岩爆', multiplier: 2.12, vfxType: 'enemy_solar', color: '#f97316' },
-  ice_wisp: { name: '極寒冰錐', multiplier: 1.6, vfxType: 'enemy_frost', color: '#67e8f9' },
-  ice_yeti: { name: '雪崩重擊', multiplier: 1.7, vfxType: 'enemy_slam', color: '#bae6fd' },
-  ice_knight: { name: '霜刃十字斬', multiplier: 1.7, vfxType: 'enemy_dark_slash', color: '#38bdf8' },
-  boss_frost_giant: { name: '冰川碎地擊', multiplier: 2.0, vfxType: 'enemy_frost', color: '#0ea5e9' },
-  mega_frost_dragon: { name: '永凍龍息・極光吐息', multiplier: 2.15, vfxType: 'enemy_frost', color: '#22d3ee' },
-};
 
 export const ENEMY_TEMPLATES: Record<EnemyModelId, EnemyTemplate> = {
   // Forest (1 - 50)
@@ -140,6 +83,54 @@ export const ENEMY_TEMPLATES: Record<EnemyModelId, EnemyTemplate> = {
     attackInterval: 1.75,
     goldWeight: 1.15,
     expWeight: 1.1,
+  },
+  forest_wasp: {
+    id: 'forest_wasp',
+    name: '翠翼毒蜂',
+    biome: 'forest',
+    tier: 'normal',
+    baseHp: 38,
+    baseAtk: 4.9,
+    attackInterval: 1.1,
+    goldWeight: 1.05,
+    expWeight: 1.0,
+  },
+  forest_boar: {
+    id: 'forest_boar',
+    name: '荊背野豬',
+    biome: 'forest',
+    tier: 'normal',
+    baseHp: 72,
+    baseAtk: 8.8,
+    attackInterval: 2.4,
+    goldWeight: 1.15,
+    expWeight: 1.05,
+    opensWithSkill: true,
+    openingAcc: 0.55,
+  },
+  forest_mushroom: {
+    id: 'forest_mushroom',
+    name: '炸孢菇',
+    biome: 'forest',
+    tier: 'normal',
+    baseHp: 60,
+    baseAtk: 12,
+    attackInterval: 3.8,
+    goldWeight: 1.1,
+    expWeight: 1.05,
+    opensWithSkill: true,
+  },
+  // Second Boss of the forest: same numbers as the golem, so the calibrated tables still hold
+  boss_horn_bison: {
+    id: 'boss_horn_bison',
+    name: '荊角巨牛',
+    biome: 'forest',
+    tier: 'major_boss',
+    baseHp: 62,
+    baseAtk: 10,
+    attackInterval: 2.3,
+    goldWeight: 1.2,
+    expWeight: 1.2,
   },
   boss_moss_golem: {
     id: 'boss_moss_golem',
@@ -271,13 +262,22 @@ export const ENEMY_TEMPLATES: Record<EnemyModelId, EnemyTemplate> = {
     name: '永凍冰晶巨龍・極地之王',
     biome: 'icefield',
     tier: 'mega_boss',
-    baseHp: 53,
+    baseHp: 46,
     baseAtk: 11.2,
     attackInterval: 2.3,
     goldWeight: 1.5,
     expWeight: 1.5,
   },
 };
+
+const NORMAL_MOB_ATK_PEAK_BONUS = 0.4;
+
+/** V7.14: non-escort mobs hit harder mid-game: ramps S50->S80, holds, fades out S120->S145 */
+export function getNormalMobAtkMult(stage: number): number {
+  const rampIn = Math.min(1, Math.max(0, (stage - 50) / 30));
+  const rampOut = Math.min(1, Math.max(0, (145 - stage) / 25));
+  return 1 + NORMAL_MOB_ATK_PEAK_BONUS * rampIn * rampOut;
+}
 
 export function createEnemyForStage(
   stage: number,
@@ -288,6 +288,7 @@ export function createEnemyForStage(
     isEscort?: boolean;
     forceNormal?: boolean;
     isBossWave?: boolean;
+    isElite?: boolean;
   },
 ): ActiveEnemy {
   const safeStage = Math.max(1, Math.floor(stage));
@@ -297,14 +298,17 @@ export function createEnemyForStage(
   const isEscort = Boolean(options?.isEscort);
   const tier = options?.forceNormal || isEscort ? 'normal' : getStageTier(safeStage);
 
+  const isElite = Boolean(options?.isElite) && tier === 'normal' && !isEscort;
+  const trait = tier !== 'normal' ? getBossTrait(safeStage) : isElite ? getEliteTrait(safeStage) : null;
+
   let modelId: EnemyModelId;
   if (tier === 'mega_boss') {
     modelId = biome.megaBoss;
   } else if (tier === 'major_boss') {
-    modelId = biome.majorBoss;
+    modelId = getMajorBossId(safeStage);
   } else {
-    const idx = Math.abs(safeStage + killIndex + slotIndex) % biome.normalEnemies.length;
-    modelId = biome.normalEnemies[idx];
+    const roster = getNormalRoster(safeStage, biome.normalEnemies);
+    modelId = roster[Math.abs(safeStage + killIndex + slotIndex) % roster.length];
   }
 
   const template = ENEMY_TEMPLATES[modelId];
@@ -344,12 +348,23 @@ export function createEnemyForStage(
     packRewardMult = 0.35;
   } else if (tier === 'normal' && packSize === 2) {
     packHpMult = 0.62;
-    packAtkMult = 0.62;
+    // Ramps to full strength by S35 so duo packs keep real HP pressure without a new-player spike
+    packAtkMult =
+      safeStage <= LAST_EARLY_STAGE
+        ? EARLY_PAIR_ATK_MULT
+        : 0.62 + 0.38 * Math.min(1, (safeStage - 11) / 24);
     packRewardMult = 0.85;
   } else if (tier === 'normal' && packSize >= 3) {
     packHpMult = 0.48;
-    packAtkMult = 0.45;
+    packAtkMult = 0.8;
     packRewardMult = 0.84;
+  }
+
+  let roleAtkMult = getTraitAtkMult(trait);
+  if (tier !== 'normal') roleAtkMult *= getBossAtkMultiplier(safeStage);
+  else if (!isEscort) {
+    roleAtkMult *=
+      getNormalMobAtkMult(safeStage) * getEarlyAtkMult(safeStage, isElite) * (isElite ? ELITE_ATK_MULT : 1);
   }
 
   const maxHp = Math.max(
@@ -362,7 +377,13 @@ export function createEnemyForStage(
         stageToughness *
         hpScale *
         tierHpMult *
-        packHpMult,
+        packHpMult *
+        (isElite ? ELITE_HP_MULT : 1) *
+        (tier !== 'normal'
+          ? getBossHpMultiplier(safeStage)
+          : isEscort
+            ? 1
+            : getNormalMobHpMult(safeStage)),
     ),
   );
   const atk = Math.max(
@@ -375,7 +396,8 @@ export function createEnemyForStage(
         midAtkHump *
         atkScale *
         tierAtkMult *
-        packAtkMult,
+        packAtkMult *
+        roleAtkMult,
     ),
   );
   const goldReward = Math.max(
@@ -387,6 +409,7 @@ export function createEnemyForStage(
     Math.round(17 * expScale * template.expWeight * tierExpMult * packRewardMult),
   );
 
+  const attackInterval = template.attackInterval * getTraitIntervalMult(trait);
   const pos = getPackSlotPosition(slotIndex, packSize, Boolean(options?.isBossWave));
   // Slight initial attackAcc stagger so multi-enemy packs don't swing on the exact same millisecond
   const staggerOffset = slotIndex === 0 ? 0 : Math.min(template.attackInterval * 0.65, slotIndex * 0.48);
@@ -394,21 +417,24 @@ export function createEnemyForStage(
   return {
     instanceId: nextEnemyInstanceId(template.id),
     id: template.id,
-    name: isEscort ? `${template.name}・護衛` : template.name,
+    name: isEscort ? `${template.name}・護衛` : isElite ? `${template.name}・精英` : template.name,
     biome: biome.id,
     tier,
     isEscort,
+    isElite,
+    trait,
     slotIndex,
     originX: pos.x,
     originZ: pos.z,
     hp: maxHp,
     maxHp,
     atk,
-    attackInterval: template.attackInterval,
+    attackInterval,
     goldReward,
     expReward,
-    attackAcc: staggerOffset,
-    attackCount: 0,
+    attackAcc: !isEscort && template.openingAcc ? attackInterval * template.openingAcc : staggerOffset,
+    // One short of the cadence: the very first attack is the skill
+    attackCount: !isEscort && template.opensWithSkill ? getEnemySkillCadence({ tier, trait, isElite }) - 1 : 0,
     telegraphing: false,
     telegraphRatio: 0,
     nextIsSkill: false,
@@ -445,6 +471,8 @@ export function createEnemyWaveForStage(stage: number, waveIndex: number): Activ
     return list;
   }
 
+  // The first enemy of the last wave is the Elite, also while farming (wave index cycles 0..n-1 there)
+  const hasElite = isEliteStage(safeStage) && waveIndex === cfg.wavesInStage - 1;
   const list: ActiveEnemy[] = [];
   for (let i = 0; i < cfg.packSize; i += 1) {
     list.push(
@@ -452,6 +480,7 @@ export function createEnemyWaveForStage(stage: number, waveIndex: number): Activ
         slotIndex: i,
         packSize: cfg.packSize,
         forceNormal: true,
+        isElite: hasElite && i === 0,
       }),
     );
   }

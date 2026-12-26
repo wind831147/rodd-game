@@ -1,0 +1,187 @@
+import { useEffect, useRef } from 'react';
+import { formatNum } from '../../shared/format';
+import type { SkillId } from '../../shared/types';
+import { blockHeldKey, useTimedConfirm } from '../../shared/ui/useTimedConfirm';
+import { useGameStore } from '../../store/gameStore';
+import { TRAIT_META, getBossTrait } from '../enemies/enemyTraits';
+import { describeSkills, recommendSkills } from '../skills/skillSets';
+import { SKILLS } from '../skills/skillsData';
+import { SWAP_COOLDOWN_NOTE } from '../skills/skillGuide';
+import { getBossPlan, type RebuildPlan } from './bossPlan';
+import { isBossFightLive } from './heroBuilds';
+import { RESET_BLOCK_TEXT, TOGGLE_BLOCK_TEXT } from './HeroBuildBar';
+import {
+  describeBuild,
+  describeTraitPlacement,
+  getNextBossStage,
+  getTraitBuildLabel,
+} from './traitBuild';
+
+const BLOCK_TEXT = { ...RESET_BLOCK_TEXT, ...TOGGLE_BLOCK_TEXT };
+
+function getRebuildLabel(
+  { preview, block }: RebuildPlan,
+  traitName: string,
+  gold: number,
+  isArmed: boolean,
+): string {
+  if (block === 'gold') return `重配還差 💰 ${formatNum(Math.ceil(preview.fee - gold))}`;
+  if (block) return BLOCK_TEXT[block];
+  const isSkillsOnly = !preview.isEnabling && !preview.isResetting;
+  const price =
+    preview.fee > 0 ? `💰 ${formatNum(preview.fee)}` : preview.isResetting ? '首次免費' : '免費';
+  // The price is repeated, because this press spends it
+  if (isArmed) return `再按一次確認（${price}）`;
+  if (isSkillsOnly) return `換成推薦技能（${price}）`;
+  if (!preview.isResetting) return `啟用 Boss 配點（${price}）`;
+  return preview.isEnabling
+    ? `啟用 Boss 配點並依${traitName}配好（${price}）`
+    : `依${traitName}重配（${price}）`;
+}
+
+/** What the next Boss does, what beats it, and the one step that prepares for it */
+export function NextBossCard() {
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const hero = useGameStore((s) => s.party[0]);
+  const skillSets = useGameStore((s) => s.skillSets);
+  const gold = useGameStore((s) => s.gold);
+  const stage = useGameStore((s) => s.stage);
+  const pendingStage = useGameStore((s) => s.pendingStage);
+  const combatPhase = useGameStore((s) => s.combatPhase);
+  const isInBossFight = useGameStore(isBossFightLive);
+  const bossStage = useGameStore(getNextBossStage);
+  const request = useGameStore((s) => s.bossCardRequest);
+  const openBossCard = useGameStore((s) => s.openBossCard);
+  const placeBuildPointsByTrait = useGameStore((s) => s.placeBuildPointsByTrait);
+  const rebuildForTrait = useGameStore((s) => s.rebuildForTrait);
+  const { armedKey, press } = useTimedConfirm();
+
+  const trait = getBossTrait(bossStage);
+  const plan = trait
+    ? getBossPlan(hero, skillSets, bossStage, trait, gold, { stage, pendingStage, combatPhase })
+    : null;
+  const canRebuild = plan?.kind === 'rebuild' && plan.plan.block === null;
+  const run = () => {
+    if (trait && plan?.kind === 'rebuild') rebuildForTrait(plan.buildId, trait);
+  };
+  const armKey = `rebuild-${bossStage}`;
+
+  // Coming from the Boss label or the defeat screen
+  useEffect(() => {
+    if (!request) return;
+    cardRef.current?.scrollIntoView({ block: 'nearest' });
+    openBossCard(null);
+  });
+
+  if (!trait || !plan) {
+    return (
+      <div ref={cardRef} className="next-boss-card">
+        <div className="next-boss-head">
+          <strong>👑 第 {bossStage} 關 Boss</strong>
+          <span>沒有特性，照平常配點即可</span>
+        </div>
+      </div>
+    );
+  }
+
+  const meta = TRAIT_META[trait];
+  const isArmed = canRebuild && armedKey === armKey;
+  return (
+    <div ref={cardRef} className={`next-boss-card is-${plan.kind} ${isArmed ? 'is-armed' : ''}`}>
+      <div className="next-boss-head">
+        <strong>
+          👑 第 {bossStage} 關 Boss：{meta.icon} {meta.name}
+        </strong>
+        <span>{meta.bossEffect}</span>
+      </div>
+      <div className="next-boss-counter">
+        <span>
+          對策：多點<strong>{getTraitBuildLabel(trait)}</strong>
+        </span>
+        <span className="next-boss-skills">
+          帶<SkillNames ids={recommendSkills(trait, hero.level)} />
+          {plan.kind === 'fit' && <span className="next-boss-fit">✅ 已適合</span>}
+        </span>
+      </div>
+
+      {plan.kind === 'place' && (
+        <PlaceStep
+          text={describeTraitPlacement(hero.builds[plan.buildId], trait, hero.level)}
+          onPlace={() => placeBuildPointsByTrait(plan.buildId, trait)}
+        />
+      )}
+      {plan.kind === 'rebuild' && (
+        <>
+          {(plan.plan.preview.isEnabling || plan.plan.preview.isResetting) && (
+            <div className="next-boss-preview">
+              配好後 <strong>{describeBuild(plan.plan.preview.after)}</strong>（現在{' '}
+              {plan.plan.preview.before.atkLevel}／{plan.plan.preview.before.hpLevel}／
+              {plan.plan.preview.before.defLevel}）
+            </div>
+          )}
+          {plan.plan.preview.skills && (
+            <div className="next-boss-preview">
+              技能換成 <strong>{describeSkills(plan.plan.preview.skills.slots)}</strong>
+              ，技能點平均分給這幾招（現在{' '}
+              {describeSkills(skillSets[plan.buildId].slots) || '沒有帶技能'}）
+            </div>
+          )}
+          {isInBossFight && canRebuild && plan.plan.preview.skills && (
+            <div className="next-boss-preview">{SWAP_COOLDOWN_NOTE}</div>
+          )}
+          {plan.plan.postponed && (
+            <div className="next-boss-preview next-boss-postponed">
+              屬性另外重配：
+              {plan.plan.postponed.block === 'gold'
+                ? `還差 💰 ${formatNum(Math.ceil(plan.plan.postponed.fee - gold))}`
+                : BLOCK_TEXT[plan.plan.postponed.block]}
+            </div>
+          )}
+          <button
+            type="button"
+            className="hud-btn hud-btn-gold next-boss-btn"
+            disabled={!canRebuild}
+            onKeyDown={blockHeldKey}
+            onClick={() => press(armKey, run)}
+          >
+            {getRebuildLabel(plan.plan, meta.name, gold, isArmed)}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function SkillNames({ ids }: { ids: SkillId[] }) {
+  return ids.map((id) => (
+    <span key={id} className="next-boss-skill">
+      <img src={SKILLS[id].icon} alt="" />
+      {SKILLS[id].name}
+    </span>
+  ));
+}
+
+function PlaceStep({
+  text,
+  onPlace,
+}: {
+  text: { points: string; capNote: string | null };
+  onPlace: () => void;
+}) {
+  return (
+    <>
+      <div className="next-boss-preview">
+        自由點將放入 <strong>{text.points}</strong>
+        {text.capNote && `（${text.capNote}）`}
+      </div>
+      <button
+        type="button"
+        className="hud-btn hud-btn-gold next-boss-btn"
+        onKeyDown={blockHeldKey}
+        onClick={onPlace}
+      >
+        依特性放點（免費）
+      </button>
+    </>
+  );
+}

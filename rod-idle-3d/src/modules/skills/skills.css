@@ -361,25 +361,6 @@
   flex-wrap: wrap;
 }
 
-.drawer-sp-badge {
-  font-size: 12px;
-  font-weight: 800;
-  color: #cbd5e1;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: rgba(30, 41, 59, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.drawer-sp-badge.has-points {
-  color: #fef08a;
-  background: linear-gradient(135deg, rgba(2, 132, 199, 0.45), rgba(79, 70, 229, 0.45));
-  border-color: rgba(125, 211, 252, 0.82);
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.32);
-}
-
 .drawer-reset-sp-btn {
   padding: 4px 9px;
   font-size: 11.5px;
@@ -388,6 +369,17 @@
   background: rgba(51, 65, 85, 0.85);
   border-color: rgba(125, 211, 252, 0.48);
   color: #e0f2fe;
+}
+
+.drawer-reset-sp-btn.is-confirming {
+  border-color: rgba(251, 191, 36, 0.8);
+  background: rgba(69, 45, 10, 0.85);
+  color: #fef3c7;
+}
+
+.drawer-reset-cancel-btn {
+  padding: 4px 9px;
+  font-size: 11.5px;
 }
 
 @media (max-width: 640px) {
@@ -412,11 +404,6 @@
     height: 38px;
     padding: 0 8px;
     font-size: 10.5px;
-  }
-
-  .drawer-sp-badge {
-    font-size: 11px;
-    padding: 2px 7px;
   }
 
   .drawer-reset-sp-btn {
@@ -446,13 +433,4 @@
   padding: 7px 8px;
   font-size: 12.5px;
   font-weight: 800;
-}
-
-.skill-panel-footer {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  padding-top: 4px;
-  border-top: 1px solid rgba(148, 163, 184, 0.16);
 }

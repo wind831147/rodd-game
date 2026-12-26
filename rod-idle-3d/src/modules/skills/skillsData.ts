@@ -2,7 +2,13 @@ import type { SkillDef, SkillId, SkillRuntime } from '../../shared/types';
 
 export const SKILL_SLOT_COUNT = 3;
 
-export const SKILL_ORDER: SkillId[] = ['heavy_cleave', 'whirlwind', 'war_cry'];
+export const SKILL_ORDER: SkillId[] = [
+  'heavy_cleave',
+  'whirlwind',
+  'war_cry',
+  'iron_bulwark',
+  'sunder_thrust',
+];
 
 export const SKILLS: Record<SkillId, SkillDef> = {
   heavy_cleave: {
@@ -25,24 +31,86 @@ export const SKILLS: Record<SkillId, SkillDef> = {
     baseMultiplier: 1.2,
     perLevelMultiplier: 0.095,
   },
+  // V7.19: was 45% +4.5% per level, which made it part of the best three against every trait
   war_cry: {
     id: 'war_cry',
     name: '戰吼',
     icon: './icons/skills/war_cry.jpg',
-    description: '高舉大劍仰天咆哮，8 秒內大幅提升攻擊力與攻速 +25%。',
+    description: '高舉大劍仰天咆哮，8 秒內提升攻擊力，並提升攻速 25%。',
     unlockLevel: 21,
     cooldown: 16,
-    baseMultiplier: 0.45,
-    perLevelMultiplier: 0.045,
+    baseMultiplier: 0.3,
+    perLevelMultiplier: 0.015,
     buffDuration: 8,
+  },
+  // 8s: a Crush Boss uses a skill every 6.6-6.9s, and a shorter shield misses every second one
+  iron_bulwark: {
+    id: 'iron_bulwark',
+    name: '不動壁壘',
+    icon: './icons/skills/iron_bulwark.jpg',
+    description:
+      '清除負面狀態，8 秒內減輕敵人的技能傷害（普攻不減）。沉默時也能放；自動施放會等 Boss 要出技能才舉盾。',
+    unlockLevel: 26,
+    cooldown: 11,
+    baseMultiplier: 0.45,
+    perLevelMultiplier: 0.012,
+    buffDuration: 8,
+  },
+  sunder_thrust: {
+    id: 'sunder_thrust',
+    name: '裂甲突刺',
+    icon: './icons/skills/sunder_thrust.jpg',
+    description:
+      '無視護甲刺穿單一敵人，並讓牠裂甲 6 秒：護甲與再生回血減少 60%，對其他特性沒有額外效果。',
+    unlockLevel: 31,
+    cooldown: 7,
+    baseMultiplier: 2.6,
+    perLevelMultiplier: 0.2,
   },
 };
 
-export const INITIAL_SKILLS: Record<SkillId, SkillRuntime> = {
-  heavy_cleave: { id: 'heavy_cleave', level: 1, cooldownRemaining: 0 },
-  whirlwind: { id: 'whirlwind', level: 1, cooldownRemaining: 0 },
-  war_cry: { id: 'war_cry', level: 1, cooldownRemaining: 0 },
-};
+const BULWARK_MAX_REDUCTION = 0.75;
+export const SUNDER_DURATION = 6;
+
+export function mapSkills<T>(value: (id: SkillId) => T): Record<SkillId, T> {
+  return {
+    heavy_cleave: value('heavy_cleave'),
+    whirlwind: value('whirlwind'),
+    war_cry: value('war_cry'),
+    iron_bulwark: value('iron_bulwark'),
+    sunder_thrust: value('sunder_thrust'),
+  };
+}
+
+export function createFreshSkills(): Record<SkillId, SkillRuntime> {
+  return mapSkills((id) => ({ id, level: 1, cooldownRemaining: 0 }));
+}
+
+/** Skill value at this level, before any limit */
+export function getSkillMultiplier(id: SkillId, level: number): number {
+  return SKILLS[id].baseMultiplier + (Math.max(1, level) - 1) * SKILLS[id].perLevelMultiplier;
+}
+
+/** Share of enemy SKILL damage the shield takes away; normal attacks always hit in full */
+export function getBulwarkReduction(level: number): number {
+  return Math.min(BULWARK_MAX_REDUCTION, getSkillMultiplier('iron_bulwark', level));
+}
+
+export function getSkillSummary(id: SkillId, level: number): string {
+  const pct = Math.round(getSkillMultiplier(id, level) * 100);
+  switch (id) {
+    case 'war_cry':
+      return `8 秒內攻擊力 +${pct}%、攻速 +25%`;
+    case 'iron_bulwark':
+      return `8 秒內技能傷害 -${Math.round(getBulwarkReduction(level) * 100)}%（最多 -75%）`;
+    case 'whirlwind':
+      return `目前倍率：3 段 × ${pct}% 攻擊力`;
+    case 'sunder_thrust':
+      return `目前倍率：${pct}% 攻擊力，無視護甲`;
+    default:
+      return `目前倍率：${pct}% 攻擊力`;
+  }
+}
 
 export function isSkillUnlocked(skillId: SkillId, heroLevel: number): boolean {
   return heroLevel >= SKILLS[skillId].unlockLevel;
@@ -52,76 +120,6 @@ export function getUnlockedSkills(heroLevel: number): SkillId[] {
   return SKILL_ORDER.filter((id) => isSkillUnlocked(id, heroLevel));
 }
 
-export function getDefaultEquippedSkillSlots(heroLevel: number): (SkillId | null)[] {
-  const unlocked = getUnlockedSkills(heroLevel);
-  return Array.from({ length: SKILL_SLOT_COUNT }, (_, i) => unlocked[i] ?? null);
-}
-
-export function normalizeLearnedSkills(
-  rawLearned: unknown,
-  rawSlots: unknown,
-  skills: Partial<Record<SkillId, SkillRuntime>> | undefined,
-  heroLevel: number,
-): SkillId[] {
-  // Backward compatibility: legacy saves without learnedSkills auto-learn all unlocked skills
-  if (!Array.isArray(rawLearned)) {
-    return getUnlockedSkills(heroLevel);
-  }
-  const learned = new Set<SkillId>();
-  for (const val of rawLearned) {
-    if (typeof val === 'string' && val in SKILLS && isSkillUnlocked(val as SkillId, heroLevel)) {
-      learned.add(val as SkillId);
-    }
-  }
-  if (Array.isArray(rawSlots)) {
-    for (const val of rawSlots) {
-      if (typeof val === 'string' && val in SKILLS && isSkillUnlocked(val as SkillId, heroLevel)) {
-        learned.add(val as SkillId);
-      }
-    }
-  }
-  if (skills) {
-    for (const id of SKILL_ORDER) {
-      if (isSkillUnlocked(id, heroLevel) && (skills[id]?.level ?? 1) > 1) {
-        learned.add(id);
-      }
-    }
-  }
-  return SKILL_ORDER.filter((id) => learned.has(id));
-}
-
-export function normalizeEquippedSkillSlots(
-  rawSlots: unknown,
-  heroLevel: number,
-  learnedSkills?: SkillId[],
-): (SkillId | null)[] {
-  if (!Array.isArray(rawSlots)) {
-    return getDefaultEquippedSkillSlots(heroLevel);
-  }
-  const learnedSet = learnedSkills ? new Set(learnedSkills) : null;
-  const seen = new Set<SkillId>();
-  const normalized: (SkillId | null)[] = Array.from({ length: SKILL_SLOT_COUNT }, (_, i) => {
-    const val = rawSlots[i];
-    if (
-      typeof val === 'string' &&
-      val in SKILLS &&
-      isSkillUnlocked(val as SkillId, heroLevel) &&
-      (!learnedSet || learnedSet.has(val as SkillId)) &&
-      !seen.has(val as SkillId)
-    ) {
-      seen.add(val as SkillId);
-      return val as SkillId;
-    }
-    return null;
-  });
-  return normalized;
-}
-
 export function getSkillMaxLevel(heroLevel: number): number {
   return 1 + Math.floor(Math.max(1, Math.floor(heroLevel)) / 2);
-}
-
-export function getSkillUpgradeCost(skillLevel: number): number {
-  const lv = Math.max(1, Math.floor(skillLevel));
-  return Math.round(120 * Math.pow(1.45, lv - 1));
 }
