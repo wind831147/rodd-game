@@ -30,6 +30,22 @@
   --trait-color: #4ade80;
 }
 
+.enemy-trait-row.role-rush {
+  --trait-color: #7dd3fc;
+}
+
+.enemy-trait-row.role-poison {
+  --trait-color: #4ade80;
+}
+
+.enemy-trait-row.role-break {
+  --trait-color: #fda4af;
+}
+
+.enemy-trait-row.role-heavy {
+  --trait-color: #fdba74;
+}
+
 .enemy-trait-name {
   color: var(--trait-color);
   white-space: nowrap;

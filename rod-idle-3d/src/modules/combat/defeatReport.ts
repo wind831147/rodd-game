@@ -60,7 +60,7 @@ function getHpPct(enemy: ActiveEnemy): number {
 export function createDefeatReport(
   s: Pick<
     GameState,
-    'stage' | 'killsInStage' | 'wavesInStage' | 'enemies' | 'equipped' | 'bossTimer'
+    'stage' | 'killsInStage' | 'wavesInStage' | 'enemies' | 'equipped' | 'bossTimer' | 'heroDebuffs'
   >,
   hero: HeroState,
   killerName: string,
@@ -85,6 +85,8 @@ export function createDefeatReport(
     lastHitAmount: lastHit?.amount ?? 0,
     lastHitPct: Math.round(((lastHit?.amount ?? 0) / Math.max(1, heroMaxHp)) * 100),
     fightSeconds: Math.round(s.bossTimer),
+    killerRole: isBoss ? null : (enemies.find((e) => e.name === killerName)?.role ?? null),
+    statuses: isBoss ? [] : s.heroDebuffs.map((d) => d.id),
   };
 }
 

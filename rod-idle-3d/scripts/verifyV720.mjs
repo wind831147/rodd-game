@@ -115,7 +115,7 @@ export async function runV720Checks({ check, load, ALL, splitHero, g, useGameSto
     }));
     Object.assign(useGameStore.getInitialState(), g());
     let button = null;
-    const report = { stage: 30, trait: 'flurry', bossHpPct: 50, wave: 1, wavesInStage: 1, enemyName: 'x', killerName: 'x' };
+    const report = { stage: 30, trait: 'flurry', bossHpPct: 50, wave: 1, wavesInStage: 1, enemyName: 'x', killerName: 'x', killerRole: null, statuses: [] };
     const Probe = () => {
       const find = (node) => {
         if (!node || typeof node !== 'object') return;

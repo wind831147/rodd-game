@@ -10,7 +10,8 @@ import type {
 } from '../../shared/types';
 import { nextId, pushLog } from '../../shared/format';
 import { computeHeroStats } from '../hero/heroData';
-import { ENEMY_SKILLS, getBossSkillDebuffs } from '../enemies/enemySkills';
+import { ENEMY_SKILLS, getBossSkillDebuffs, getMobSkillDebuffs } from '../enemies/enemySkills';
+import { HEAVY_WARNING_SECONDS, computeBiteDamage, getBiteShare } from '../enemies/mobRoles';
 import {
   computeEnemyHitDamage,
   computeEnemyRegenHp,
@@ -19,7 +20,7 @@ import {
 } from '../enemies/enemyTraits';
 import { getBulwarkReduction } from '../skills/skillsData';
 import { playSfx } from '../audio';
-import { DEBUFF_META, applyHeroDebuffs, formatDebuffLogMessage } from './combatDebuffs';
+import { formatEnemySkillLog, inflictHeroDebuffs } from './combatDebuffs';
 import {
   getEnemyCastOriginY,
   getEnemyRangedImpactDelay,
@@ -115,8 +116,12 @@ export function resolveEnemyPackTurn(params: {
       const rawEnemyAtk = useEnemySkill ? e.atk * skillDef.multiplier : e.atk;
       const rangedDelay = useEnemySkill ? getEnemyRangedImpactDelay(e.id) : 0;
       const skillCastIdx = Math.max(0, Math.floor(e.attackCount / skillCadence) - 1);
-      const skillDebuffs =
-        useEnemySkill && e.tier !== 'normal' ? getBossSkillDebuffs(e.id, skillCastIdx) : [];
+      const skillDebuffs = !useEnemySkill
+        ? []
+        : e.tier !== 'normal'
+          ? getBossSkillDebuffs(e.id, skillCastIdx)
+          : getMobSkillDebuffs(e.role);
+      const biteShare = getBiteShare(e, s.stage, useEnemySkill);
 
       if (now - e.lastAttackAt >= MIN_ATTACK_ANIM_GAP_MS) e.lastAttackAt = now;
       lastEnemyAttackAt = now;
@@ -141,6 +146,7 @@ export function resolveEnemyPackTurn(params: {
             rawDamage: rawEnemyAtk,
             skillName: skillDef.name,
             enemyName: e.name,
+            biteShare,
             debuffs: skillDebuffs,
             trait: e.trait,
           },
@@ -153,15 +159,17 @@ export function resolveEnemyPackTurn(params: {
           s.skills.war_cry.level,
           heroDebuffs,
         );
-        const mitigated = computeEnemyHitDamage({
+        const bulwarkReduction = bulwarkRemaining > 0 ? getBulwarkReduction(s.skills.iron_bulwark.level) : 0;
+        const bite = computeBiteDamage(heroHp, biteShare, useEnemySkill, bulwarkReduction);
+        const damage = bite + computeEnemyHitDamage({
           raw: rawEnemyAtk,
           isSkill: useEnemySkill,
           trait: e.trait,
           heroDef: effStats.def,
           heroMaxHp: effStats.maxHp,
-          bulwarkReduction: bulwarkRemaining > 0 ? getBulwarkReduction(s.skills.iron_bulwark.level) : 0,
+          bulwarkReduction,
         });
-        heroHp = Math.max(0, heroHp - mitigated);
+        heroHp = Math.max(0, heroHp - damage);
         lastHeroHitAt = now;
 
         if (useEnemySkill) {
@@ -180,47 +188,22 @@ export function resolveEnemyPackTurn(params: {
           });
           pushVfx({ type: 'dash_ring', originX: e.originX, originZ: e.originZ, color: skillDef.color });
           pushFloat({
-            amount: mitigated,
+            amount: damage,
             isCrit: true,
             isSkill: true,
             isHeroDamage: true,
             label: skillDef.name,
           });
-          logs = pushLog(
-            logs,
-            'combat',
-            `⚡ ${e.name} 施放【${skillDef.name}】對羅德造成 ${mitigated.toLocaleString()} 點重創！`,
-          );
+          logs = pushLog(logs, 'combat', formatEnemySkillLog(e.name, skillDef.name, damage, bite));
 
           if (heroHp > 0 && skillDebuffs.length > 0) {
-            const debRes = applyHeroDebuffs(heroDebuffs, skillDebuffs, e.name);
-            heroDebuffs = debRes.next;
-            if (debRes.applied.length > 0) {
-              const labels = debRes.applied.map(
-                (d) => `${DEBUFF_META[d.id].icon} ${DEBUFF_META[d.id].name}！`,
-              );
-              pushFloat({
-                amount: 0,
-                isCrit: false,
-                isSkill: false,
-                isDebuffCallout: true,
-                label: labels.join(' '),
-              });
-              logs = pushLog(
-                logs,
-                'combat',
-                formatDebuffLogMessage(
-                  e.name,
-                  debRes.applied.map((d) => d.id),
-                  debRes.applied.map((d) => d.duration),
-                ),
-              );
-            }
+            const source = { name: e.name, isMob: e.tier === 'normal' };
+            ({ heroDebuffs, floatingDamages, logs } = inflictHeroDebuffs({ heroDebuffs, floatingDamages, logs }, skillDebuffs, source, now));
           }
         } else {
           playSfx('slash', s.muted, s.biome);
           pushVfx({ type: 'enemy_strike', originX: e.originX, originZ: e.originZ });
-          pushFloat({ amount: mitigated, isCrit: false, isSkill: false, isHeroDamage: true });
+          pushFloat({ amount: damage, isCrit: false, isSkill: false, isHeroDamage: true });
         }
 
         if (shouldTriggerClashSpark(now, Math.max(lastAttackAt, lastEnemyHitAt))) {
@@ -248,7 +231,8 @@ export function resolveEnemyPackTurn(params: {
     }
 
     e.nextIsSkill = (e.attackCount + 1) % skillCadence === 0;
-    const teleWin = getTelegraphWindow(e.attackInterval, e.nextIsSkill);
+    const teleWin =
+      e.role === 'heavy' && e.nextIsSkill ? HEAVY_WARNING_SECONDS : getTelegraphWindow(e.attackInterval, e.nextIsSkill);
     const timeToHit = Math.max(0, e.attackInterval - e.attackAcc);
     e.telegraphing = timeToHit <= teleWin;
     e.telegraphRatio = e.telegraphing ? Math.max(0, Math.min(1, 1 - timeToHit / teleWin)) : 0;

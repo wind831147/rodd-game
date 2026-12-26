@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { runV721ArrivalChecks } from './verifyV721Arrival.mjs';
 
 /** Every wave of these stages as V7.20 built them. Change only together with a wanted change of those stages */
-const V720_WAVES = { '1-10': 'd6ebdb5140e0448fd006ee79ac9fac6da1f8e93b', '51-150': 'b7ad3842b6bc10353ff9dc301cc5d31994ec1f05' };
+const V720_WAVES = { '1-10': 'd6ebdb5140e0448fd006ee79ac9fac6da1f8e93b', '51-150': 'f5f91e77f0f91d98a8b76e39a5e1499103ca9448' };
 const NEW_IDS = ['forest_wasp', 'forest_boar', 'forest_mushroom', 'boss_horn_bison'];
 const TRAITS = ['armor', 'flurry', 'crush', 'regen'];
 /** The approved table: which three normal monsters every five stages from S11 on */
@@ -26,7 +26,9 @@ export async function runV721Checks(tools) {
       const [from, to] = range.split('-').map(Number);
       const rows = [];
       for (let stage = from; stage <= to; stage += 1) for (let wave = 0; wave < 5; wave += 1) for (const e of createEnemyWaveForStage(stage, wave)) {
-        rows.push([stage, wave, e.id, e.name, e.tier, e.trait, e.maxHp, e.atk, e.attackInterval, e.attackAcc, e.attackCount, e.goldReward, e.expReward, e.originX, e.originZ]);
+        // V7.23 gives these monsters their own attack and opening; verifyV723 checks them
+        const hasRole = stage > 10 && e.tier === 'normal' && !e.isEscort && !e.isElite;
+        rows.push([stage, wave, e.id, e.name, e.tier, e.trait, e.maxHp, hasRole || e.atk, e.attackInterval, hasRole || e.attackAcc, hasRole || e.attackCount, e.goldReward, e.expReward, e.originX, e.originZ]);
       }
       return createHash('sha1').update(JSON.stringify(rows)).digest('hex') !== V720_WAVES[range];
     });
@@ -54,7 +56,7 @@ export async function runV721Checks(tools) {
     return errors.length === 0 || errors.slice(0, 4).join('; ');
   });
 
-  await check('Boar and spore cap open with their skill, elites too (also with the longer 裂傷 cycle); escorts and others do not', () => {
+  await check('Plain monsters open with their skill (V7.23), of the elites only boar and spore cap (also with the longer 裂傷 cycle), escorts never', () => {
     const errors = [];
     const kinds = new Set();
     /** Plays the real enemy turn against a hero who cannot fall and returns the first attack */
@@ -76,7 +78,7 @@ export async function runV721Checks(tools) {
       if (kinds.has(kind)) continue;
       kinds.add(kind);
       const { at, isSkill } = firstAttack(e);
-      const opens = !e.isEscort && (e.id === 'forest_boar' || e.id === 'forest_mushroom');
+      const opens = !e.isEscort && (!e.isElite || e.id === 'forest_boar' || e.id === 'forest_mushroom');
       const share = at / e.attackInterval;
       if (isSkill !== opens) errors.push(`${kind}: first attack is skill ${isSkill}`);
       if (e.id === 'forest_boar' && !e.isEscort && Math.abs(share - 0.45) > 0.05) errors.push(`${kind}: at ${share.toFixed(2)} of the interval`);

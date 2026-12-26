@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { skillKit } from './skillKit.mjs';
 import { runV721Checks } from './verifyV721.mjs';
 import { runV722Checks } from './verifyV722.mjs';
+import { runV723Checks } from './verifyV723.mjs';
 import { runV720Checks } from './verifyV720.mjs';
 import { runV719ReviewChecks } from './verifyV719Review.mjs';
 
@@ -334,4 +335,5 @@ export async function runV719SkillSetChecks({
   await runV720Checks({ check, load, ALL, splitHero, g, useGameStore });
   await runV721Checks({ check, load, source, ALL, splitHero, oldSave, loadAs, g, useGameStore });
   await runV722Checks({ check, load, ALL, splitHero, storage, g, useGameStore, loadAs });
+  await runV723Checks({ check, load, ALL, splitHero, g, useGameStore, loadAs });
 }

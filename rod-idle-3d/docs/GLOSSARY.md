@@ -50,7 +50,7 @@
 | **自動退關** | `getRetreat` / `autoRetreatAt` | 主角倒下後自己去較低的關農怪：農怪倒下等 3 秒，挑戰失敗倒數 15 秒且可取消，前 0.5 秒的點擊不算（V7.22）。 | `modules/combat/retreatRule.ts`、`autoRetreat.ts` |
 | **退關記憶** | `retreatMemory` | 連續守不住幾關（`falls`）、在這一關清了幾波（`wins`）、挑戰前農怪的關（`homeStage`）。會存檔；自己選關、打贏或新遊戲就清掉，挑戰時只留 `homeStage`（V7.22）。 | `modules/combat/retreatRule.ts` |
 | **退關說明** | `retreatNote` | 左下角可關閉的一行：從哪退到哪、倒下幾次。會存檔（V7.22）。 | `modules/combat/AutoRetreatViews.tsx` |
-| **開場技能** | `opensWithSkill` / `openingAcc` | 荊背野豬、炸孢菇的第一次攻擊就是技能；野豬的第一下還會提早到。精英也有，Boss 護衛沒有（V7.21）。 | `modules/enemies/enemyData.ts` |
+| **開場技能** | `opensWithSkill` / `openingAcc` | 第一次攻擊就是技能。第 11 關起所有一般小怪都是（V7.23）；精英只有荊背野豬與炸孢菇，Boss 護衛沒有（V7.21）。 | `modules/enemies/enemyData.ts` |
 | **不動壁壘** | `iron_bulwark` / `bulwarkRemaining` | 主角 8 秒內敵方**技能**傷害減少 45%–75%，並清除負面狀態。沉默中可放、不佔動作。狀態列第一個徽章。 | `modules/skills/skillCast.ts` |
 | **裂甲** | `ActiveEnemy.sunderRemaining` | 被裂甲突刺命中的敵人，護甲與再生減少 60%，6 秒，不疊加。標籤在敵人血條內。與敵人施加給主角的「破甲」是兩回事。 | `modules/enemies/enemyTraits.ts` |
 | **動作硬直** | `heroActionLockRemaining` | 施放特定演出型技能（如《戰吼》`0.65s`）時，**僅暫停主角普攻與其他技能施放**，敵人攻擊與回血照常進行；動作結束後才接續後續戰鬥。 | `modules/combat/`、`modules/skills/` |
@@ -75,4 +75,7 @@
 | **特性** | `EnemyTraitId` (`armor` / `flurry` / `crush` / `regen`) | Boss 與精英的專屬規則：岩甲、裂傷、重擊、再生。與 Boss 技能施加的 Debuff（虛弱／沉默／破甲）是兩回事。 | `modules/enemies/enemyTraits.ts` |
 | **特性外觀** | `getTraitPieces` / `BossTraitParts` | Boss 模型上標示特性的零件（最多 6 個）：岩板、紅核心與裂痕、橘色重拳、綠核心與光點。只加在 Boss 身上，精英與護衛沒有。 | `modules/enemies/` |
 | **Boss 微閃** | `stepBossFlash` | Boss 受擊時提亮原色的短閃光，兩次至少隔 300 毫秒。一般怪仍用原本的暖白受擊高亮。 | `modules/enemies/bossFlash.ts` |
+| **小怪分工** | `MobRoleId` (`rush` / `poison` / `break` / `heavy`) | 第 11 關起一般小怪的突襲、中毒、破甲、猛擊（V7.23）。精英、Boss、護衛沒有。小怪的「猛擊」💥 與 Boss 特性「重擊」🔨 是兩回事。 | `modules/enemies/mobRoles.ts` |
+| **咬傷** | `getBiteShare` / `computeBiteDamage` | 小怪每次命中另外扣掉的「目前生命」比例，併入同一個傷害數字；血越少扣越少，不會單獨致命（V7.23）。畫面上不用這個詞，紀錄寫「其中 N 點依目前生命」。 | `modules/enemies/mobRoles.ts` |
+| **中毒** | `HeroDebuffId: 'poison'` | 6 秒內持續失去目前生命的一部分，不疊加、不會致命；清完一波就解除（V7.23）。 | `modules/combat/combatDebuffs.ts` |
 | **精英怪** | `ActiveEnemy.isElite` | 第 3、5、7、9 關與第 15、25、35… 關最後一波第一隻強化小怪；體型 1.2 倍、腳下有特性色光環；階級仍為 `normal`，不施加 Boss Debuff。 | `modules/enemies/enemyData.ts` |

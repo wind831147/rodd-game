@@ -1,3 +1,4 @@
+import type { EnemyDebuffSpec, HeroDebuffId, HeroDebuffRuntime, MobRoleId } from './statusTypes';
 import type { StateCreator } from 'zustand';
 import type { OfflineSummary, RetreatMemory, RetreatNote, SalvageUndo } from './saveTypes';
 import type { SkillId, SkillRuntime, SkillSet, SkillSets } from './skillTypes';
@@ -20,23 +21,10 @@ export type NavTab = 'hero' | 'items' | 'home' | 'skills' | 'craft';
 
 export type LogCategory = 'combat' | 'skill' | 'loot' | 'exp' | 'system';
 
+export type { EnemyDebuffSpec, HeroDebuffId, HeroDebuffRuntime, MobRoleId } from './statusTypes';
 export type { SkillDef, SkillId, SkillLevels, SkillRuntime, SkillSet, SkillSets } from './skillTypes';
 
 export type EnemyTraitId = 'armor' | 'flurry' | 'crush' | 'regen';
-
-export type HeroDebuffId = 'weaken' | 'silence' | 'armor_break';
-
-export interface HeroDebuffRuntime {
-  id: HeroDebuffId;
-  remaining: number;
-  duration: number;
-  sourceName: string;
-}
-
-export interface EnemyDebuffSpec {
-  id: HeroDebuffId;
-  duration: number;
-}
 
 export type EnemyModelId =
   | 'forest_slime'
@@ -94,6 +82,8 @@ export interface ActiveEnemy {
   isEscort?: boolean;
   isElite?: boolean;
   trait?: EnemyTraitId | null;
+  /** Plain normal monsters from S11 on; never Bosses, escorts or elites */
+  role?: MobRoleId | null;
   slotIndex: number;
   originX: number;
   originZ: number;
@@ -226,6 +216,8 @@ export interface FloatingDamage {
   isKillCallout?: boolean;
   isSkillCallout?: boolean;
   isDebuffCallout?: boolean;
+  /** Sum of a few seconds of poison; not a hit */
+  isPoison?: boolean;
   originX?: number;
   originZ?: number;
   /** Fixed place 0..4 so numbers on one target do not cover each other */
@@ -251,6 +243,9 @@ export interface DefeatReport {
   /** Last hit as a share of the hero's max HP */
   lastHitPct: number;
   fightSeconds: number;
+  /** Normal stages: the role of whoever landed the last hit, and what the hero was suffering from */
+  killerRole: MobRoleId | null;
+  statuses: HeroDebuffId[];
 }
 
 export interface PendingSkillHit {
@@ -264,6 +259,8 @@ export interface PendingEnemyHit {
   rawDamage: number;
   skillName: string;
   enemyName: string;
+  /** Share of current HP taken when it lands */
+  biteShare?: number;
   debuffs?: EnemyDebuffSpec[];
   trait?: EnemyTraitId | null;
 }

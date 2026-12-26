@@ -131,6 +131,7 @@ try {
   const enemyData = {
     ...(await server.ssrLoadModule('/src/modules/enemies/enemyData.ts')),
     ...(await server.ssrLoadModule('/src/modules/enemies/enemySkills.ts')),
+    ...(await server.ssrLoadModule('/src/modules/enemies/mobRoles.ts')),
   };
   const enemyTraits = await server.ssrLoadModule('/src/modules/enemies/enemyTraits.ts');
   const combatDebuffs = await server.ssrLoadModule('/src/modules/combat/combatDebuffs.ts');
@@ -435,10 +436,11 @@ try {
     .filter(([st]) => Number(st) >= 31 && Number(st) <= 140)
     .map(([, pct]) => pct);
   const normalMinHpAvg = normalMinHps.reduce((a, b) => a + b, 0) / Math.max(1, normalMinHps.length);
-  // This simplified sim refreshes skill cooldowns every wave, so it reads milder than the real engine
+  // V7.23 wants 55-75% in the real engine (was 75-82%). This simplified sim refreshes skill cooldowns every
+  // wave and reads about ten points milder
   assert(
-    normalMinHpAvg >= 80 && normalMinHpAvg <= 93,
-    `Normal stages S31-S140 apply real HP pressure (avg MinHP ${normalMinHpAvg.toFixed(1)}% in 80%..93%)`,
+    normalMinHpAvg >= 68 && normalMinHpAvg <= 82,
+    `Normal stages S31-S140 apply real HP pressure (avg MinHP ${normalMinHpAvg.toFixed(1)}% in 68%..82%)`,
   );
 
   // Upper limits only (no face-tanking). The even build often just wins after retries, so there is no

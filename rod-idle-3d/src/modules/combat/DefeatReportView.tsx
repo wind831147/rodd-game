@@ -6,8 +6,10 @@ import { useGameStore } from '../../store/gameStore';
 import { SalvageUndoBar } from '../equipment/SalvageUndoBar';
 import { RARITY_ORDER } from '../equipment/equipmentData';
 import { TRAIT_META } from '../enemies/enemyTraits';
+import { MOB_ROLE_META } from '../enemies/mobRoles';
 import { getAppliedBuildId } from '../hero/heroBuilds';
 import { describeTraitPlacement, getTraitBuildLabel } from '../hero/traitBuild';
+import { DEBUFF_META } from './combatDebuffs';
 import {
   getBossRecordText,
   getDefeatSuggestions,
@@ -97,6 +99,7 @@ function DefeatSuggestionList({ report }: { report: DefeatReport }) {
 export function DefeatReportView({ report }: { report: DefeatReport }) {
   const recordText = useGameStore((s) => getBossRecordText(report, s.bossRecord));
   const meta = report.trait ? TRAIT_META[report.trait] : null;
+  const role = report.killerRole ? MOB_ROLE_META[report.killerRole] : null;
   return (
     <div className="defeat-report">
       {report.bossHpPct !== null ? (
@@ -132,6 +135,16 @@ export function DefeatReportView({ report }: { report: DefeatReport }) {
           −{formatNum(report.lastHitAmount)}（最大生命 {report.lastHitPct}%）
         </strong>
       </div>
+      {role && (
+        <div className="defeat-last-hit">
+          {role.icon} {role.name}：{role.effect}
+        </div>
+      )}
+      {report.statuses.length > 0 && (
+        <div className="defeat-last-hit">
+          倒下時身上有 {report.statuses.map((id) => `${DEBUFF_META[id].icon} ${DEBUFF_META[id].name}`).join('、')}
+        </div>
+      )}
 
       <DefeatSuggestionList report={report} />
     </div>

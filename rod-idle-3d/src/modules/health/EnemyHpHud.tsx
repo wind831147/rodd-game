@@ -1,6 +1,7 @@
 import { formatNum } from '../../shared/format';
 import { useGameStore } from '../../store/gameStore';
 import { getHudMainEnemy } from '../combat/combatPack';
+import { MOB_ROLE_META } from '../enemies/mobRoles';
 import { EnemyTraitRow, NextBossTraitChip } from './EnemyTraitRow';
 
 export function EnemyHpHud() {
@@ -34,6 +35,7 @@ export function EnemyHpHud() {
   const aliveCount = pack.filter((e) => e.hp > 0).length;
   const hpPct = Math.max(0, Math.min(100, (mainEnemy.hp / Math.max(1, mainEnemy.maxHp)) * 100));
   const isBoss = mainEnemy.tier !== 'normal';
+  const isHeavyComing = pack.some((e) => e.hp > 0 && e.role === 'heavy' && e.nextIsSkill && e.telegraphing);
   const pipCount = Math.max(1, wavesInStage || 5);
 
   return (
@@ -88,7 +90,7 @@ export function EnemyHpHud() {
                     className={`enemy-sub-chip ${sub.hp <= 0 ? 'is-dead' : ''} ${sub.isEscort ? 'is-escort' : ''}`}
                   >
                     <div className="enemy-sub-head">
-                      <span className="enemy-sub-name">{sub.name.replace('・護衛', '')}</span>
+                      <span className="enemy-sub-name">{sub.role && `${MOB_ROLE_META[sub.role].icon} `}{sub.name.replace('・護衛', '')}</span>
                       <span className="enemy-sub-hp">{sub.hp <= 0 ? '擊破' : formatNum(sub.hp)}</span>
                     </div>
                     <div className="enemy-sub-track">
@@ -124,7 +126,9 @@ export function EnemyHpHud() {
 
       {/* Its own fixed-height line below the card, so a message never makes the card grow */}
       <div className="enemy-message-slot">
-        {activeEnemySkillName ? (
+        {isHeavyComing ? (
+          <div className="enemy-charge-warning">💥 猛擊要來了！血越滿越痛</div>
+        ) : activeEnemySkillName ? (
           <div className="enemy-skill-callout">⚡ {activeEnemySkillName}！</div>
         ) : (
           enemyNextIsSkill &&

@@ -11,9 +11,10 @@ import type {
 } from '../../shared/types';
 import { nextId, pushLog } from '../../shared/format';
 import { computeEnemyHitDamage } from '../enemies/enemyTraits';
+import { computeBiteDamage } from '../enemies/mobRoles';
 import { SKILLS, SUNDER_DURATION, getBulwarkReduction, getSkillMultiplier } from '../skills/skillsData';
 import { playSfx } from '../audio';
-import { DEBUFF_META, applyHeroDebuffs, formatDebuffLogMessage } from './combatDebuffs';
+import { formatEnemySkillLog, inflictHeroDebuffs } from './combatDebuffs';
 import { applyPackDamage, getPrimaryTarget, isWaveCleared } from './combatPack';
 import { pushCappedVfxEvent, pushDamageFloat, shouldTriggerClashSpark } from './combatVfxQueue';
 
@@ -215,60 +216,38 @@ export function resolvePendingEnemyHits(
     }
     if (nextHp <= 0) continue;
 
-    const mitigated = computeEnemyHitDamage({
+    const bulwarkReduction = bulwarkRemaining > 0 ? getBulwarkReduction(s.skills.iron_bulwark.level) : 0;
+    const bite = computeBiteDamage(nextHp, hit.biteShare ?? 0, true, bulwarkReduction);
+    const damage = bite + computeEnemyHitDamage({
       raw: hit.rawDamage,
       isSkill: true,
       trait: hit.trait,
       heroDef: stats.def,
       heroMaxHp: stats.maxHp,
-      bulwarkReduction: bulwarkRemaining > 0 ? getBulwarkReduction(s.skills.iron_bulwark.level) : 0,
+      bulwarkReduction,
     });
-    nextHp = Math.max(0, nextHp - mitigated);
+    nextHp = Math.max(0, nextHp - damage);
     nextHeroHitAt = now;
     if (now - nextShakeAt >= 600) nextShakeAt = now;
     playSfx('slash', s.muted, s.biome);
     nextFloats = pushDamageFloat(nextFloats, {
       id: nextId(),
-      amount: mitigated,
+      amount: damage,
       isCrit: true,
       isSkill: true,
       isHeroDamage: true,
       label: hit.skillName,
       createdAt: now,
     });
-    nextLogs = pushLog(
-      nextLogs,
-      'combat',
-      `⚡ ${hit.enemyName} 施放【${hit.skillName}】對羅德造成 ${mitigated.toLocaleString()} 點重創！`,
-    );
+    nextLogs = pushLog(nextLogs, 'combat', formatEnemySkillLog(hit.enemyName, hit.skillName, damage, bite));
 
     if (nextHp > 0 && hit.debuffs && hit.debuffs.length > 0) {
-      const debRes = applyHeroDebuffs(nextDebuffs, hit.debuffs, hit.enemyName);
-      nextDebuffs = debRes.next;
-      if (debRes.applied.length > 0) {
-        const labels = debRes.applied.map((d) => `${DEBUFF_META[d.id].icon} ${DEBUFF_META[d.id].name}！`);
-        nextFloats = [
-          ...nextFloats,
-          {
-            id: nextId(),
-            amount: 0,
-            isCrit: false,
-            isSkill: false,
-            isDebuffCallout: true,
-            label: labels.join(' '),
-            createdAt: now,
-          },
-        ];
-        nextLogs = pushLog(
-          nextLogs,
-          'combat',
-          formatDebuffLogMessage(
-            hit.enemyName,
-            debRes.applied.map((d) => d.id),
-            debRes.applied.map((d) => d.duration),
-          ),
-        );
-      }
+      ({ heroDebuffs: nextDebuffs, floatingDamages: nextFloats, logs: nextLogs } = inflictHeroDebuffs(
+        { heroDebuffs: nextDebuffs, floatingDamages: nextFloats, logs: nextLogs },
+        hit.debuffs,
+        { name: hit.enemyName, isMob: (hit.biteShare ?? 0) > 0 },
+        now,
+      ));
     }
 
     if (nextHp <= 0 && !fatalEnemyName) fatalEnemyName = hit.enemyName;

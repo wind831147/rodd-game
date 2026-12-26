@@ -158,7 +158,8 @@ export function HeroModel({
       if (hasDebuff) {
         const hasSilence = heroDebuffs.some((d) => d.id === 'silence');
         const hasArmorBreak = heroDebuffs.some((d) => d.id === 'armor_break');
-        const hex = hasSilence ? 0xf472b6 : hasArmorBreak ? 0xfb7185 : 0xa855f7;
+        const isPoisoned = heroDebuffs.some((d) => d.id === 'poison');
+        const hex = hasSilence ? 0xf472b6 : hasArmorBreak ? 0xfb7185 : isPoisoned ? 0x4ade80 : 0xa855f7;
         debuffMat.color.setHex(hex);
         debuffMat.emissive.setHex(hex);
         debuffMat.opacity = 0.55 + 0.2 * Math.sin(t * 7.5);

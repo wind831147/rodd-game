@@ -14,10 +14,11 @@ import {
 } from '../enemies/enemyData';
 import { getStageWaveConfig } from '../enemies/stageWaves';
 import { TRAIT_META } from '../enemies/enemyTraits';
+import { getWaveHealShare } from '../enemies/mobRoles';
 import { getBiomeForStage, getStageTier, getWeatherForStage } from '../world/worldData';
 import { getFirstEliteHint } from '../enemies/earlyStages';
 import { playSfx } from '../audio';
-import { tickHeroDebuffs } from './combatDebuffs';
+import { showPoisonLoss, showRemainingPoison, stepPoison, tickHeroDebuffs } from './combatDebuffs';
 import { mapSkills } from '../skills/skillsData';
 import { syncSkillSet } from '../skills/skillSets';
 import { stepAutoRetreat } from './autoRetreat';
@@ -98,11 +99,14 @@ export function stepCombatSimulation(
     cooldownRemaining: Math.max(0, s.skills[id].cooldownRemaining - dt),
   }));
 
-  let heroHp = computeHeroRegen(hero.hp, stats.maxHp, stats.regen, dt);
+  const poison = stepPoison(s.heroDebuffs, heroDebuffs, computeHeroRegen(hero.hp, stats.maxHp, stats.regen, dt), s.stage, dt);
+  let { heroHp } = poison;
+  heroDebuffs = poison.heroDebuffs;
   let vfxEvents = pruneVfxEvents(s.vfxEvents, now);
   let floatingDamages = s.floatingDamages.filter(
     (d) => now - d.createdAt < (d.isKillCallout ? 1350 : d.isDebuffCallout ? 1200 : d.isSkillCallout ? 1150 : 1000),
   );
+  floatingDamages = showPoisonLoss(floatingDamages, poison.shownLoss, now);
   let bossClearBanner =
     s.bossClearBanner && now - s.bossClearBanner.createdAt < s.bossClearBanner.durationMs
       ? s.bossClearBanner
@@ -282,6 +286,7 @@ export function stepCombatSimulation(
 
   // 7. Handle full wave clear -> next wave respawn OR stage/biome transition
   if (isWaveCleared(enemies)) {
+    floatingDamages = showRemainingPoison(floatingDamages, heroDebuffs, now);
     const waveCfg = getStageWaveConfig(s.stage);
     const stageTier = getStageTier(s.stage);
     let nextStage = s.stage;
@@ -332,14 +337,13 @@ export function stepCombatSimulation(
     const eliteHint = nextStage >= s.maxStageReached ? getFirstEliteHint(nextWave, nextStage) : null;
     if (eliteHint) logs = pushLog(logs, 'system', eliteHint);
 
-    const clearedDebuffs = stageChanged || stageTier !== 'normal' ? [] : heroDebuffs;
     // The destination's build is applied on departure, before its maxHp is used for the refill
     const arrivingHero = stageChanged ? syncHeroBuild(hero, nextStage) : hero;
     const arrivingSkills = syncSkillSet(skills, s.skillSets, arrivingHero.builds, stageChanged ? nextStage : s.stage);
     const updatedHero: HeroState = { ...arrivingHero, level: nextLevel, exp: nextExp, hp: heroHp };
-    const updatedStats = computeHeroStats(updatedHero, s.equipped, warCryRemaining > 0, s.skills.war_cry.level, clearedDebuffs);
+    const updatedStats = computeHeroStats(updatedHero, s.equipped, warCryRemaining > 0, s.skills.war_cry.level);
     updatedHero.hp =
-      leveledUp || stageChanged ? updatedStats.maxHp : Math.min(updatedStats.maxHp, heroHp + updatedStats.maxHp * 0.08);
+      leveledUp || stageChanged ? updatedStats.maxHp : Math.min(updatedStats.maxHp, heroHp + updatedStats.maxHp * getWaveHealShare(s.stage));
 
     set({
       stage: stageChanged ? s.stage : nextStage,
@@ -367,7 +371,8 @@ export function stepCombatSimulation(
       bossRecord: s.bossRecord?.stage === s.stage ? null : s.bossRecord,
       enemies,
       enemy: getHudMainEnemy(enemies) ?? enemies[0],
-      heroDebuffs: clearedDebuffs,
+      // Whoever inflicted them is dead
+      heroDebuffs: [],
       enemyAttackCount: 0,
       enemyNextIsSkill: false,
       combatPhase: nextPhase,

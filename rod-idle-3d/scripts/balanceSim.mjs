@@ -41,7 +41,7 @@ export function createBalanceSim(game) {
     ENEMY_SKILLS, computeEnemyHitDamage, computeEnemyRegenHp, computeHitOnEnemy, getEnemySkillCadence,
     applyHeroDebuffs, isHeroSilenced, tickHeroDebuffs, HEAVY_CLEAVE_SPLASH_RATIO, getPrimaryTarget,
     getWhirlwindSplitFactor, computeHeroRegen, computeMitigatedDamage, SKILLS, getSkillMaxLevel,
-    createEquipmentItem,
+    createEquipmentItem, stepPoison, computeBiteDamage, getBiteShare, getWaveHealShare, getMobSkillDebuffs,
   } = game;
 
   /** One full clear attempt of a stage with the build that the game would apply there */
@@ -80,11 +80,13 @@ export function createBalanceSim(game) {
         t += DT;
         warCryRem = Math.max(0, warCryRem - DT);
         lockRem = Math.max(0, lockRem - DT);
+        const debuffsBefore = debuffs;
         debuffs = tickHeroDebuffs(debuffs, DT);
         for (const id of Object.keys(cds)) cds[id] = Math.max(0, cds[id] - DT);
 
         const st = computeHeroStats(hero, equipped, warCryRem > 0, warLv, debuffs);
         heroHp = computeHeroRegen(heroHp, st.maxHp, st.regen, DT);
+        ({ heroHp, heroDebuffs: debuffs } = stepPoison(debuffsBefore, debuffs, heroHp, stage, DT));
         const silenced = isHeroSilenced(debuffs);
         const primary = getPrimaryTarget(wave);
         const alive = wave.filter((e) => e.hp > 0);
@@ -137,14 +139,15 @@ export function createBalanceSim(game) {
             trait: e.trait,
             heroDef: effSt.def,
             heroMaxHp: effSt.maxHp,
-          });
+          }) + computeBiteDamage(heroHp, getBiteShare(e, stage, isSkill), isSkill, 0);
           maxMitDmg = Math.max(maxMitDmg, taken);
           heroHp -= taken;
           minHpPct = Math.min(minHpPct, (Math.max(0, heroHp) / effSt.maxHp) * 100);
           if (heroHp <= 0) break;
-          if (isSkill && e.tier !== 'normal') {
+          if (isSkill) {
             const castIdx = Math.max(0, Math.floor(e.attackCount / cadence) - 1);
-            debuffs = applyHeroDebuffs(debuffs, getBossSkillDebuffs(e.id, castIdx), e.name).next;
+            const inflicted = e.tier === 'normal' ? getMobSkillDebuffs(e.role) : getBossSkillDebuffs(e.id, castIdx);
+            debuffs = applyHeroDebuffs(debuffs, inflicted, e.name).next;
           }
         }
       }
@@ -178,7 +181,7 @@ export function createBalanceSim(game) {
         defBodyShare: bodySt.def / baseSt.def,
         hpBodyShare: bodySt.maxHp / baseSt.maxHp,
       };
-      heroHp = Math.min(baseSt.maxHp, heroHp + baseSt.maxHp * 0.08);
+      heroHp = Math.min(baseSt.maxHp, heroHp + baseSt.maxHp * getWaveHealShare(stage));
     }
     return { won: true, elapsed, minHpPct: stageMinHpPct, gold, exp, checkpoint };
   }

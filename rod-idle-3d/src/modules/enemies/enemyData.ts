@@ -6,6 +6,7 @@ import type {
 import { getStageWaveConfig } from './stageWaves';
 import { getBiomeForStage, getMajorBossId, getStageTier } from '../world/worldData';
 import { getNormalRoster } from './forestRoster';
+import { RUSH_OPENING_ACC, getMobAtkFactor, getMobGoldFactor, getMobRole } from './mobRoles';
 import {
   EARLY_PAIR_ATK_MULT,
   LAST_EARLY_STAGE,
@@ -312,6 +313,8 @@ export function createEnemyForStage(
   }
 
   const template = ENEMY_TEMPLATES[modelId];
+  const role = tier === 'normal' && !isEscort && !isElite ? getMobRole(modelId, safeStage) : null;
+  const openingAcc = role === 'rush' ? RUSH_OPENING_ACC : isEscort ? 0 : (template.openingAcc ?? 0);
   const s = safeStage - 1;
 
   // Progressive TTK toughness + smooth gear/skill-maturity curve (early 4-7s -> mid 7-11s -> late 10-15s)
@@ -364,7 +367,7 @@ export function createEnemyForStage(
   if (tier !== 'normal') roleAtkMult *= getBossAtkMultiplier(safeStage);
   else if (!isEscort) {
     roleAtkMult *=
-      getNormalMobAtkMult(safeStage) * getEarlyAtkMult(safeStage, isElite) * (isElite ? ELITE_ATK_MULT : 1);
+      getNormalMobAtkMult(safeStage) * getEarlyAtkMult(safeStage, isElite) * (isElite ? ELITE_ATK_MULT : 1) * getMobAtkFactor(role, safeStage);
   }
 
   const maxHp = Math.max(
@@ -402,7 +405,7 @@ export function createEnemyForStage(
   );
   const goldReward = Math.max(
     10,
-    Math.round(24 * goldScale * template.goldWeight * tierGoldMult * packRewardMult),
+    Math.round(24 * goldScale * template.goldWeight * tierGoldMult * packRewardMult * getMobGoldFactor(role, safeStage)),
   );
   const expReward = Math.max(
     10,
@@ -423,6 +426,7 @@ export function createEnemyForStage(
     isEscort,
     isElite,
     trait,
+    role,
     slotIndex,
     originX: pos.x,
     originZ: pos.z,
@@ -432,9 +436,9 @@ export function createEnemyForStage(
     attackInterval,
     goldReward,
     expReward,
-    attackAcc: !isEscort && template.openingAcc ? attackInterval * template.openingAcc : staggerOffset,
+    attackAcc: openingAcc > 0 ? attackInterval * openingAcc : staggerOffset,
     // One short of the cadence: the very first attack is the skill
-    attackCount: !isEscort && template.opensWithSkill ? getEnemySkillCadence({ tier, trait, isElite }) - 1 : 0,
+    attackCount: role || (!isEscort && template.opensWithSkill) ? getEnemySkillCadence({ tier, trait, isElite }) - 1 : 0,
     telegraphing: false,
     telegraphRatio: 0,
     nextIsSkill: false,

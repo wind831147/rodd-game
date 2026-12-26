@@ -1,6 +1,6 @@
 # 《羅德放置 3D》AI 交接現況總覽（HANDOFF）
 
-> **最後更新**：2026-12-26（V7.22：戰敗後自動退到守得住的關繼續農怪，農怪狀態會存檔。V7.21：森林三隻新小怪、第二隻 Boss 荊角巨牛、重選關卡不再有好處。V7.20：選最遠的關就是真的挑戰，戰敗後開 Boss 卡不先按第一下。V7.19：新技能不動壁壘與裂甲突刺、小怪與 Boss 各一組技能、快轉不再變難、戰吼調弱。V7.18：零效果強化不收錢、下一隻 Boss 卡、版面不互蓋。V7.17：分解可復原、滿包自動分解最弱裝備、匯入前備份、第 1–10 關精英與兩隻一波、飄字描邊與火山亮度；S20 以後的 Boss 數值沿用 V7.15）
+> **最後更新**：2026-12-26（V7.23：第 11 關起一般小怪有四種分工，會依主角目前生命造成傷害。V7.22：戰敗後自動退到守得住的關繼續農怪，農怪狀態會存檔。V7.21：森林三隻新小怪、第二隻 Boss 荊角巨牛、重選關卡不再有好處。V7.20：選最遠的關就是真的挑戰，戰敗後開 Boss 卡不先按第一下。V7.19：新技能不動壁壘與裂甲突刺、小怪與 Boss 各一組技能、快轉不再變難、戰吼調弱。V7.18：零效果強化不收錢、下一隻 Boss 卡、版面不互蓋。V7.17：分解可復原、滿包自動分解最弱裝備、匯入前備份、第 1–10 關精英與兩隻一波、飄字描邊與火山亮度；S20 以後的 Boss 數值沿用 V7.15）
 > **線上正式網址**：https://wind831147.github.io/rodd-game/
 > **GitHub 倉庫**：https://github.com/wind831147/rodd-game
 
@@ -118,7 +118,7 @@ git push origin main
   - `autoRetreatAt` 是 `performance.now()` 的時間點（真實時間，與倍速無關），不存檔；`null` 表示等玩家。`startFreshFight` 會清掉它與退關記憶，所以玩家自己選關就重新算起。
   - **分頁隱藏時**：`stepSimulation` 只由 `BattleScene` 的 `useFrame` 呼叫，瀏覽器停止畫格，遊戲就整個停住。回來後的第一步發現時間已過，就退一次；離開滿 60 秒會先出現離線收益視窗，領完才退。
   - 倒下時存的檔（血量 0）由 `restoreProgress` 直接套用同一條規則。沒有 `isFarmingFallback` 欄位的是舊存檔，照 V7.21 重打那一關；`gameStore.ts` 的 `merge` 必須讓缺少的欄位維持 `undefined`，兩者才分得出來。
-  - 取消倒數的輸入只在 `AutoRetreatViews.tsx` 的 `createCancelInput` 判斷（前 0.5 秒不算，那時開始的按壓也不算）。新增會蓋住戰敗畫面的視窗時，開啟的動作要直接呼叫 `cancelAutoRetreat`。
+  - 取消倒數的輸入只在 `AutoRetreatViews.tsx` 的 `createCancelInput` 判斷（剛倒下的前 0.5 秒，任何輸入都不算；那 0.5 秒內開始的按壓，它的 `click` 要到第 1.0 秒後才算；按住不放的重複按鍵一律不算）。新增會蓋住戰敗畫面的視窗時，開啟的動作要直接呼叫 `cancelAutoRetreat`。
   - 退關的四個欄位在每個入口應有的值如下（verify 逐一檢查）。新增入口或欄位時，這張表與檢查要一起改：
 
     | 入口 | `isFarmingFallback` | `retreatMemory` | `retreatNote` | `autoRetreatAt` |
@@ -133,10 +133,17 @@ git push origin main
     | 回標題再進來、領離線收益 | 不變 | 不變 | 不變 | 不變 |
 - **新增怪物**：要補 `EnemyModelId`、樣板、`ENEMY_SKILLS`、`ENEMY_RIG_PROFILES`、模型、`combatVfxQueue` 兩張表與檢視器清單，Boss 另加 `BOSS_BODIES`；verify 會檢查有沒有漏。`opensWithSkill` 用 `getEnemySkillCadence() - 1`，不可寫死。
 - **戰鬥計時一律用 `dt`（V7.19）**：`stepSimulation` 內決定勝負的倒數都用 `dt`（含速度），只有頓幀與轉場用真實秒數。
+- **小怪分工（V7.23）**：規則與數值全在 `enemies/mobRoles.ts`（純函式，只引用型別）。
+  - `ActiveEnemy.role` 只在 `createEnemyForStage` 設定一次，條件是第 11 關起、一般階級、不是護衛、不是精英。其他地方一律看 `role`，**不可**用怪物種類判斷，否則 Boss 護衛會跟著變強。
+  - 咬傷（`getBiteShare`、`computeBiteDamage`）加在 `computeEnemyHitDamage` 的結果上，合成同一個傷害數字。直接命中在 `combatEnemyTurn.ts`，飛行中的命中在 `combatPendingHits.ts`（用命中當下的生命計算）。
+  - 中毒在 `combatDebuffs.ts` 的 `stepPoison`：依實際經過的秒數扣目前生命的一個比例，永遠不會扣到 0，步長不影響結果。約 2 秒才跳一個綠色數字（`isPoison`），不算「最後一擊」。清完一波或被不動壁壘解除時，用 `showRemainingPoison` 補跳剩下的，所以畫面總和等於扣掉的血；0.4 秒內的兩個數字會合併。新增解除中毒的地方要一起呼叫。
+  - 清完一波、倒下、換關、再戰、新遊戲、匯入、重新整理都會清掉中毒與破甲；兩者都不存檔。新增離開戰鬥的入口時也要清 `heroDebuffs` 與 `pendingEnemyHits`。
+  - 猛擊的 1 秒預警只改畫面（`HEAVY_WARNING_SECONDS`）。`getTelegraphWindow` 不要動，自動不動壁壘的時機靠它。
+  - 離線收益只看敵人的生命與獎勵，不看攻擊，所以沒有跟著改；金幣倍率（`MOB_GOLD_TABLE`）經 `createEnemyForStage` 自動生效。
 - **讀檔、匯入、還原共用 `save/loadState.ts` 的 `restoreProgress`**：新增會存檔的欄位時改這一處；`gameStore.ts` 的 `merge` 讓沒有 `skillSets` 的舊存檔由舊欄位轉換，不可拿掉。
 - **敵人對主角的傷害一律用 `computeEnemyHitDamage`**（壁壘在最後一步）；主角對敵人用 `computeHitOnEnemy`（裂甲與無視護甲都在裡面）。
 - **底部面板高度**寫在 CSS 變數 `--dock-height`（`BottomDock`），要貼著面板的元素用它，不要寫死像素。狀態列 `.hero-status-row` 高度固定，不可改成有狀態才出現。
-- **驗證**：V7.17 的檢查在 `scripts/verifyV717.mjs` 與 `scripts/verifyV717Review.mjs`，V7.18 在 `scripts/verifyV718.mjs`，V7.19 在 `scripts/verifyV719.mjs` 、`scripts/verifyV719Sets.mjs` 與 `scripts/verifyV719Review.mjs`（測試要直接設定技能時用 `scripts/skillKit.mjs`，兩組一起設），由 `verify.mjs` 呼叫。 V7.20 在 `scripts/verifyV720.mjs`，V7.21 在 `scripts/verifyV721.mjs` 與 `scripts/verifyV721Arrival.mjs`，V7.22 在 `scripts/verifyV722.mjs`。
+- **驗證**：V7.17 的檢查在 `scripts/verifyV717.mjs` 與 `scripts/verifyV717Review.mjs`，V7.18 在 `scripts/verifyV718.mjs`，V7.19 在 `scripts/verifyV719.mjs` 、`scripts/verifyV719Sets.mjs` 與 `scripts/verifyV719Review.mjs`（測試要直接設定技能時用 `scripts/skillKit.mjs`，兩組一起設），由 `verify.mjs` 呼叫。 V7.20 在 `scripts/verifyV720.mjs`，V7.21 在 `scripts/verifyV721.mjs` 與 `scripts/verifyV721Arrival.mjs`，V7.22 在 `scripts/verifyV722.mjs`，V7.23 在 `scripts/verifyV723.mjs` 與 `scripts/verifyV723Numbers.mjs`（後者寫死核准的數值與怪物雜湊，改 `mobRoles.ts` 時要重跑模擬再一起改）。
 - 開發模式下可開啟 `http://localhost:5173/?inspect=1` 使用輕量 **DEV 戰鬥檢視列**（正式打包確認 100% Tree-shake 移除、不污染存檔），支援 **`1× / 0.25×` 慢動作、`📸 Freeze` 凍結幀、`⚔️ 同步交鋒`**、19 隻怪物、4 種天氣、6 種怪物動作與 6 種主角招式觸發。
 - 修改任何功能前，先定位所屬 `src/modules/<domain>/`，只動該模組檔案，並保持單檔 `< 500 行`。
 - 若要新增第 2 位夥伴（雙人小隊），`party: HeroState[]` 已預留陣列結構，可從 `modules/hero/` 與 `modules/combat/combatSimulation.ts` 擴充。

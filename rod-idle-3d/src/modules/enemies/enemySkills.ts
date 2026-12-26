@@ -1,4 +1,5 @@
-import type { EnemyDebuffSpec, EnemyModelId, EnemySkillDef } from '../../shared/types';
+import type { EnemyDebuffSpec, EnemyModelId, EnemySkillDef, MobRoleId } from '../../shared/types';
+import { MOB_BREAK_SECONDS, POISON_SECONDS } from './mobRoles';
 
 export const ENEMY_SKILLS: Record<EnemyModelId, EnemySkillDef> = {
   forest_slime: { name: '酸液飛濺', multiplier: 1.55, vfxType: 'enemy_acid', color: '#4ade80' },
@@ -16,7 +17,7 @@ export const ENEMY_SKILLS: Record<EnemyModelId, EnemySkillDef> = {
   boss_sand_pharaoh: { name: '法老烈日射線', multiplier: 1.95, vfxType: 'enemy_solar', color: '#fbbf24' },
   mega_sun_sphinx: { name: '天陽審判・熔岩爆', multiplier: 2.12, vfxType: 'enemy_solar', color: '#f97316' },
   ice_wisp: { name: '極寒冰錐', multiplier: 1.6, vfxType: 'enemy_frost', color: '#67e8f9' },
-  ice_yeti: { name: '雪崩重擊', multiplier: 1.7, vfxType: 'enemy_slam', color: '#bae6fd' },
+  ice_yeti: { name: '雪崩猛擊', multiplier: 1.7, vfxType: 'enemy_slam', color: '#bae6fd' },
   ice_knight: { name: '霜刃十字斬', multiplier: 1.7, vfxType: 'enemy_dark_slash', color: '#38bdf8' },
   boss_frost_giant: { name: '冰川碎地擊', multiplier: 2.0, vfxType: 'enemy_frost', color: '#0ea5e9' },
   mega_frost_dragon: { name: '永凍龍息・極光吐息', multiplier: 2.15, vfxType: 'enemy_frost', color: '#22d3ee' },
@@ -42,6 +43,13 @@ export const BOSS_DEBUFF_ROTATION: Partial<Record<EnemyModelId, EnemyDebuffSpec[
     [{ id: 'armor_break', duration: 5.5 }],
   ],
 };
+
+/** Poison and armor break come with the skill, never with a plain hit */
+export function getMobSkillDebuffs(role: MobRoleId | null | undefined): EnemyDebuffSpec[] {
+  if (role === 'poison') return [{ id: 'poison', duration: POISON_SECONDS }];
+  if (role === 'break') return [{ id: 'armor_break', duration: MOB_BREAK_SECONDS }];
+  return [];
+}
 
 export function getBossSkillDebuffs(
   enemyId: EnemyModelId,

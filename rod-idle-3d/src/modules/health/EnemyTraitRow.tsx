@@ -1,10 +1,22 @@
 import type { ActiveEnemy } from '../../shared/types';
 import { useGameStore } from '../../store/gameStore';
 import { TRAIT_META, getBossTrait } from '../enemies/enemyTraits';
+import { MOB_ROLE_META } from '../enemies/mobRoles';
 import { getNextBossStage, getTraitBuildLabel } from '../hero/traitBuild';
 
-/** Trait name + one-line effect under a Boss or Elite HP bar */
+/** One line under the HP bar: the trait of a Boss or Elite, the role of a normal monster */
 export function EnemyTraitRow({ enemy }: { enemy: ActiveEnemy }) {
+  if (enemy.role) {
+    const role = MOB_ROLE_META[enemy.role];
+    return (
+      <div className={`enemy-trait-row role-${enemy.role}`}>
+        <strong className="enemy-trait-name">
+          {role.icon} {role.name}
+        </strong>
+        <span className="enemy-trait-effect">{role.effect}</span>
+      </div>
+    );
+  }
   if (!enemy.trait) return null;
   const meta = TRAIT_META[enemy.trait];
   return (

@@ -1,8 +1,12 @@
 import type {
+  BattleLogEntry,
   EnemyDebuffSpec,
+  FloatingDamage,
   HeroDebuffId,
   HeroDebuffRuntime,
 } from '../../shared/types';
+import { nextId, pushLog } from '../../shared/format';
+import { computePoisonLoss } from '../enemies/mobRoles';
 
 export interface DebuffMeta {
   id: HeroDebuffId;
@@ -33,6 +37,13 @@ export const DEBUFF_META: Record<HeroDebuffId, DebuffMeta> = {
     icon: '💔',
     color: '#fb7185',
     summary: '防禦 -35%',
+  },
+  poison: {
+    id: 'poison',
+    name: '中毒',
+    icon: '🟢',
+    color: '#4ade80',
+    summary: '持續扣血',
   },
 };
 
@@ -72,6 +83,7 @@ export function applyHeroDebuffs(
     const prev = byId.get(spec.id);
     const nextRemaining = prev ? Math.max(prev.remaining, spec.duration) : spec.duration;
     byId.set(spec.id, {
+      ...prev,
       id: spec.id,
       remaining: nextRemaining,
       duration: Math.max(prev?.duration ?? 0, spec.duration),
@@ -80,6 +92,98 @@ export function applyHeroDebuffs(
     applied.push(spec);
   }
   return { next: Array.from(byId.values()), applied };
+}
+
+/** One number for this many seconds of poison, so it can be read next to the hits */
+const POISON_SHOW_SECONDS = 2;
+
+/**
+ * Poison of one step. `before` still holds what ran out in this step, `after` is what is left; the
+ * time that really passed counts, so steps of any length take the same HP.
+ */
+export function stepPoison(
+  before: HeroDebuffRuntime[],
+  after: HeroDebuffRuntime[],
+  heroHp: number,
+  stage: number,
+  dt: number,
+): { heroHp: number; heroDebuffs: HeroDebuffRuntime[]; shownLoss: number } {
+  const poison = before.find((d) => d.id === 'poison');
+  if (!poison) return { heroHp, heroDebuffs: after, shownLoss: 0 };
+  const seconds = Math.min(dt, poison.remaining);
+  const loss = computePoisonLoss(heroHp, stage, seconds);
+  const lostHp = (poison.lostHp ?? 0) + loss;
+  const unshownSeconds = (poison.unshownSeconds ?? 0) + seconds;
+  const isOver = !after.some((d) => d.id === 'poison');
+  const isShown = isOver || unshownSeconds >= POISON_SHOW_SECONDS - 0.001;
+  const shownLoss = isShown ? Math.round(lostHp) : 0;
+  return {
+    heroHp: heroHp - loss,
+    heroDebuffs: after.map((d) =>
+      d.id === 'poison' ? { ...d, lostHp: lostHp - shownLoss, unshownSeconds: isShown ? 0 : unshownSeconds } : d,
+    ),
+    shownLoss,
+  };
+}
+
+/** Two poison numbers closer together than this would cover each other: the younger one is added up instead */
+const POISON_MERGE_MS = 400;
+
+/** Green number for this much poison; nothing for less than half a point */
+export function showPoisonLoss(floats: FloatingDamage[], loss: number, now: number): FloatingDamage[] {
+  const amount = Math.round(loss);
+  if (amount <= 0) return floats;
+  const last = floats.find((f) => f.isPoison && now - f.createdAt < POISON_MERGE_MS);
+  if (last) return floats.map((f) => (f === last ? { ...f, amount: f.amount + amount } : f));
+  return [...floats, { id: nextId(), amount, isCrit: false, isSkill: false, isPoison: true, label: '中毒', createdAt: now }];
+}
+
+/** For whoever takes the poison away early (wave won, 不動壁壘): what no number has told yet */
+export function showRemainingPoison(floats: FloatingDamage[], debuffs: HeroDebuffRuntime[], now: number): FloatingDamage[] {
+  return showPoisonLoss(floats, debuffs.find((d) => d.id === 'poison')?.lostHp ?? 0, now);
+}
+
+interface DebuffMessages {
+  heroDebuffs: HeroDebuffRuntime[];
+  floatingDamages: FloatingDamage[];
+  logs: BattleLogEntry[];
+}
+
+/** Applies what a skill inflicts and says so. Normal monsters renew theirs all the time: only the first one is news */
+export function inflictHeroDebuffs(
+  state: DebuffMessages,
+  incoming: EnemyDebuffSpec[] | undefined,
+  source: { name: string; isMob: boolean },
+  now: number,
+): DebuffMessages {
+  const { next, applied } = applyHeroDebuffs(state.heroDebuffs, incoming, source.name);
+  const news = source.isMob ? applied.filter((spec) => !state.heroDebuffs.some((d) => d.id === spec.id)) : applied;
+  if (news.length === 0) return { ...state, heroDebuffs: next };
+  return {
+    heroDebuffs: next,
+    floatingDamages: [
+      ...state.floatingDamages,
+      {
+        id: nextId(),
+        amount: 0,
+        isCrit: false,
+        isSkill: false,
+        isDebuffCallout: true,
+        label: news.map((d) => `${DEBUFF_META[d.id].icon} ${DEBUFF_META[d.id].name}！`).join(' '),
+        createdAt: now,
+      },
+    ],
+    logs: pushLog(
+      state.logs,
+      'combat',
+      formatDebuffLogMessage(source.name, news.map((d) => d.id), news.map((d) => d.duration)),
+    ),
+  };
+}
+
+export function formatEnemySkillLog(enemyName: string, skillName: string, damage: number, bite: number): string {
+  const biteNote = bite > 0 ? `（其中 ${bite.toLocaleString()} 點依目前生命）` : '';
+  return `⚡ ${enemyName} 施放【${skillName}】對羅德造成 ${damage.toLocaleString()} 點重創${biteNote}！`;
 }
 
 export function isHeroSilenced(debuffs: HeroDebuffRuntime[] | undefined): boolean {

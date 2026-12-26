@@ -3,7 +3,7 @@ import { getCombatNow } from '../../shared/devInspectClock';
 import { nextId, pushLog } from '../../shared/format';
 import { computeHeroStats } from '../hero/heroData';
 import { pushCappedVfxEvent, shouldTriggerClashSpark } from '../combat/combatVfxQueue';
-import { isHeroSilenced } from '../combat/combatDebuffs';
+import { isHeroSilenced, showRemainingPoison } from '../combat/combatDebuffs';
 import { applyPackDamage, getHudMainEnemy, isWaveCleared } from '../combat/combatPack';
 import { playSfx } from '../audio';
 import { SKILLS, getBulwarkReduction, getSkillMultiplier, isSkillUnlocked } from './skillsData';
@@ -158,7 +158,7 @@ function castIronBulwark({ s, def, level, now, nextSkills, calloutFloat, manualN
     heroDebuffs: [],
     // A swing that is under way keeps its pose; the shield shows up in front of it
     ...(isBusy ? {} : { heroWindupRatio: 0, lastSkillAt: now, lastSkillId: def.id }),
-    floatingDamages: [...s.floatingDamages, calloutFloat],
+    floatingDamages: [...showRemainingPoison(s.floatingDamages, s.heroDebuffs, now), calloutFloat],
     logs: pushLog(
       s.logs,
       'skill',
