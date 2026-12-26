@@ -4,6 +4,14 @@
 
 ---
 
+## 0. 改程式的固定流程（必走）
+
+- 凡是新增功能、修 bug、調整數值或重構等**任何程式修改**，一律照 **[.agents/skills/implement-review-loop/SKILL.md](.agents/skills/implement-review-loop/SKILL.md)** 執行：協調者派出實作者與審查者，審查通過後交給使用者測試。只回答問題、只改文件時不適用。
+- 被派出來的實作者或審查者只做自己的角色，不再重複啟動這個流程。
+- 第 4 節的「提交並推送」要等使用者測試完並同意才做。
+
+---
+
 ## 1. 必讀文件清單（接手第一步）
 
 1. **[rod-idle-3d/docs/HANDOFF.md](rod-idle-3d/docs/HANDOFF.md)** — 目前最新版本架構地圖、核心玩法規則、驗證與部署方式。
@@ -32,7 +40,7 @@
   - `src/modules/equipment/`（掉寶公式、裝備 Slice、左右分欄裝備欄、詳情與品質分解彈窗）
   - `src/modules/skills/`（等級技能點與免費重置 Slice、配點面板、清晰冷卻列、主角刀光 VFX）
   - `src/modules/crafting/`（生態區配方與關卡上限、鍛造 Slice、製作面板）
-  - `src/modules/enemies/`（15 種三階怪物與技能、一般／Boss 3D 模型、6 種敵方技能 VFX）
+  - `src/modules/enemies/`（19 種三階怪物與技能、一般／Boss 3D 模型、6 種敵方技能 VFX）
   - `src/modules/world/`（生態區與天氣規則、浮空島、傳送門、4 大 3D 天氣、無框頂部列與通關橫幅）
   - `src/modules/combat/`（核心模擬迴圈 Slice、`BattleScene`、戰鬥紀錄、戰敗畫面）
   - `src/modules/save/`（離線收益、Base64 存檔 Slice、主頁與結算彈窗）
