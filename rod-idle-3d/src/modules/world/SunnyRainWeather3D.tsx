@@ -1,80 +1,9 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { BiomeId, WeatherType } from '../../shared/types';
-
-export interface SkyConfig {
-  bg: string;
-  fog: string;
-  dirColor: string;
-  dirIntensity: number;
-  hemiSky: string;
-  hemiGround: string;
-  hemiIntensity: number;
-}
-
-export const SKY_MATRIX: Record<WeatherType, Record<BiomeId, SkyConfig>> = {
-  sunny: {
-    forest: {
-      bg: '#68cbff', fog: '#b2e4ff', dirColor: '#fff8e7', dirIntensity: 1.75,
-      hemiSky: '#bae6fd', hemiGround: '#3f6212', hemiIntensity: 0.95,
-    },
-    desert: {
-      bg: '#f7c24e', fog: '#fde68a', dirColor: '#fef08a', dirIntensity: 1.85,
-      hemiSky: '#fef3c7', hemiGround: '#9a3412', hemiIntensity: 0.9,
-    },
-    icefield: {
-      bg: '#74bdff', fog: '#d4ecff', dirColor: '#e0f2fe', dirIntensity: 1.6,
-      hemiSky: '#e0f2fe', hemiGround: '#1e3a8a', hemiIntensity: 0.98,
-    },
-  },
-  rain: {
-    forest: {
-      bg: '#4b6582', fog: '#6886a6', dirColor: '#e2e8f0', dirIntensity: 1.48,
-      hemiSky: '#cbd5e1', hemiGround: '#2e5244', hemiIntensity: 1.18,
-    },
-    desert: {
-      bg: '#616b80', fog: '#7e8aa1', dirColor: '#f1f5f9', dirIntensity: 1.5,
-      hemiSky: '#cbd5e1', hemiGround: '#6b3410', hemiIntensity: 1.16,
-    },
-    icefield: {
-      bg: '#426082', fog: '#6284a8', dirColor: '#e0f2fe', dirIntensity: 1.46,
-      hemiSky: '#bae6fd', hemiGround: '#334155', hemiIntensity: 1.2,
-    },
-  },
-  blizzard: {
-    forest: {
-      bg: '#32547c', fog: '#89bceb', dirColor: '#e0f2fe', dirIntensity: 1.2,
-      hemiSky: '#bae6fd', hemiGround: '#1e3a5f', hemiIntensity: 0.95,
-    },
-    desert: {
-      bg: '#3f5f85', fog: '#99c4ea', dirColor: '#e0f2fe', dirIntensity: 1.22,
-      hemiSky: '#cfe8ff', hemiGround: '#475569', hemiIntensity: 0.92,
-    },
-    icefield: {
-      bg: '#264674', fog: '#78b2e8', dirColor: '#dbeafe', dirIntensity: 1.2,
-      hemiSky: '#bae6fd', hemiGround: '#1e3a8a', hemiIntensity: 0.98,
-    },
-  },
-  volcano: {
-    forest: {
-      bg: '#7d2612', fog: '#c94312', dirColor: '#fdba74', dirIntensity: 1.65,
-      hemiSky: '#fb923c', hemiGround: '#450a0a', hemiIntensity: 0.92,
-    },
-    desert: {
-      bg: '#8c2a0e', fog: '#de4d10', dirColor: '#fde047', dirIntensity: 1.78,
-      hemiSky: '#fb923c', hemiGround: '#451a03', hemiIntensity: 0.92,
-    },
-    icefield: {
-      bg: '#6d2229', fog: '#bd3930', dirColor: '#fed7aa', dirIntensity: 1.58,
-      hemiSky: '#f97316', hemiGround: '#3b0764', hemiIntensity: 0.9,
-    },
-  },
-};
-
-export function getSkyConfig(biome: BiomeId, weather: WeatherType): SkyConfig {
-  return SKY_MATRIX[weather][biome];
-}
+import type { BiomeId } from '../../shared/types';
+export type { SkyConfig } from './skyMatrix';
+export { SKY_MATRIX, getSkyConfig } from './skyMatrix';
 
 export function seededUnit(seed: number): number {
   const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;

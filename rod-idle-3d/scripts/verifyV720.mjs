@@ -99,7 +99,7 @@ export async function runV720Checks({ check, load, ALL, splitHero, g, useGameSto
 
   await check('The banner for full slots always names a trait, for every skill', () => {
     const texts = ALL.flatMap((id) => ['replace', 'suggest'].map((kind) => skillGuide.getFullSlotsText(kind, id)));
-    const bad = texts.filter((text) => !/適合對付\S+ (岩甲|裂傷|重擊|再生)(、\S+ (岩甲|裂傷|重擊|再生))*，(點一下|建議)/.test(text));
+    const bad = texts.filter((text) => !/適合對付\S+ (岩甲|裂傷|重擊|再生|荊棘|狂暴)(、\S+ (岩甲|裂傷|重擊|再生|荊棘|狂暴))*，(點一下|建議)/.test(text));
     return bad.length === 0 || bad.join('; ');
   });
 

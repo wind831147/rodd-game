@@ -25,12 +25,14 @@ const MAIN_ATTRIBUTE_LABEL: Record<MainUpgradeKey, string> = {
   defLevel: '防禦',
 };
 
-/** The two attributes that beat each trait; Flurry hits scale with max HP, so DEF replaces HP there */
+/** The two attributes that beat each trait; Flurry & Thorns mitigate with DEF, so DEF replaces HP there */
 const TRAIT_WANTED_KEYS: Record<EnemyTraitId, [MainUpgradeKey, MainUpgradeKey]> = {
   armor: ['atkLevel', 'hpLevel'],
   flurry: ['atkLevel', 'defLevel'],
   crush: ['atkLevel', 'hpLevel'],
   regen: ['atkLevel', 'hpLevel'],
+  thorns: ['atkLevel', 'defLevel'],
+  berserk: ['atkLevel', 'hpLevel'],
 };
 
 /**

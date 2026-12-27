@@ -1,5 +1,4 @@
 import type {
-  CombatPhase,
   CombatVfxEvent,
   GameState,
   HeroState,
@@ -8,30 +7,10 @@ import { getCombatNow } from '../../shared/devInspectClock';
 import { nextId, pushLog } from '../../shared/format';
 import { computeHeroRegen } from '../health/healthMath';
 import { computeHeroStats, getExpToNextLevel } from '../hero/heroData';
-import { syncHeroBuild } from '../hero/heroBuilds';
-import {
-  ENEMY_TEMPLATES,
-  createEnemyWaveForStage,
-} from '../enemies/enemyData';
-import { getStageWaveConfig } from '../enemies/stageWaves';
-import { TRAIT_META } from '../enemies/enemyTraits';
-import { getWaveHealShare } from '../enemies/mobRoles';
-import {
-  BIOMES,
-  BIOME_ORDER,
-  CAMPAIGN_MAX_STAGE,
-  getBiomeForStage,
-  getStageTier,
-  getWeatherForStage,
-  getZoneDisplayName,
-} from '../world/worldData';
-import { getFirstEliteHint } from '../enemies/earlyStages';
 import { playSfx } from '../audio';
-import { showPoisonLoss, showRemainingPoison, stepPoison, tickHeroDebuffs } from './combatDebuffs';
+import { showPoisonLoss, stepPoison, tickHeroDebuffs } from './combatDebuffs';
 import { BASIC_ATTACK_MULT, mapSkills } from '../skills/skillsData';
-import { syncSkillSet } from '../skills/skillSets';
 import { stepAutoRetreat } from './autoRetreat';
-import { NO_RETREAT_MEMORY } from './retreatRule';
 import { pickAutoCastSkill } from './combatAutoCast';
 import { resolveEnemyPackTurn } from './combatEnemyTurn';
 import {
@@ -42,6 +21,7 @@ import {
   settleNewlyKilledEnemies,
 } from './combatPack';
 import { resolvePendingEnemyHits, resolvePendingSkillHits } from './combatPendingHits';
+import { buildWaveClearState } from './combatStageAdvance';
 import {
   pruneVfxEvents,
   pushCappedVfxEvent,
@@ -57,22 +37,9 @@ import {
 
 type CombatStoreGet = () => GameState;
 
-export function stepCombatSimulation(
-  set: CombatStoreSet,
-  get: CombatStoreGet,
-  rawDelta: number,
-): void {
+function runOneStep(set: CombatStoreSet, get: CombatStoreGet, clampedRaw: number): void {
   const s = get();
-  if (s.combatPhase === 'fighting' && s.hitStopRemaining <= 0 && s.speed > 1 && rawDelta * s.speed > 0.055) {
-    const sub = Math.min(rawDelta, 0.08) / s.speed;
-    for (let i = 0; i < s.speed; i += 1) {
-      if (get().combatPhase !== 'fighting' || get().hitStopRemaining > 0) break;
-      stepCombatSimulation(set, get, sub);
-    }
-    return;
-  }
   const now = getCombatNow();
-  const clampedRaw = Math.min(rawDelta, 0.08);
 
   if (s.showTitleScreen || s.showSaveModal || s.offlineSummary !== null || s.showVictoryModal) return;
 
@@ -152,11 +119,12 @@ export function stepCombatSimulation(
   let activeEnemySkillName = now - s.activeEnemySkillAt < 1400 ? s.activeEnemySkillName : null;
   let activeEnemySkillAt = s.activeEnemySkillAt;
 
-  // 1. Resolve visual-synced pending hero skill hits (Heavy Cleave splash, Whirlwind AoE follow-ups)
+  // 1. Resolve visual-synced pending hero skill hits (Heavy Cleave splash, Whirlwind AoE follow-ups, Sunder, Thorns recoil)
   const pendingSkillRes = resolvePendingSkillHits(
-    s, enemies, stats, dt, now, lastShakeAt, vfxEvents, floatingDamages, logs,
+    s, enemies, stats, heroHp, bulwarkRemaining, dt, now, lastShakeAt, vfxEvents, floatingDamages, logs,
   );
   enemies = pendingSkillRes.enemies;
+  heroHp = pendingSkillRes.heroHp;
   const pendingSkillHits = pendingSkillRes.remainingHits;
   lastEnemyHitAt = pendingSkillRes.lastEnemyHitAt;
   lastEnemyHitComboDir = pendingSkillRes.lastEnemyHitComboDir;
@@ -282,7 +250,7 @@ export function stepCombatSimulation(
     inventory, equipped: s.equipped, autoEquipStronger: s.autoEquipStronger,
     dismantleRarities: s.dismantleRarities, vfxEvents, floatingDamages, logs, bossClearBanner,
   });
-  let equipped = settle.equipped;
+  const equipped = settle.equipped;
   ({ enemies, inventory, vfxEvents, floatingDamages, logs, bossClearBanner } = settle);
 
   let nextLevel = hero.level;
@@ -306,132 +274,15 @@ export function stepCombatSimulation(
 
   // 7. Handle full wave clear -> next wave respawn OR stage/biome transition
   if (isWaveCleared(enemies)) {
-    floatingDamages = showRemainingPoison(floatingDamages, heroDebuffs, now);
-    const waveCfg = getStageWaveConfig(s.stage);
-    const stageTier = getStageTier(s.stage);
-    let nextStage = s.stage;
-    let nextKills = s.killsInStage + 1;
-    let clearedFinalBoss = s.clearedFinalBoss;
-    let showVictoryModal: boolean = s.showVictoryModal;
-
-    if (s.isFarmingFallback) {
-      nextKills = nextKills % waveCfg.wavesInStage;
-    } else if (stageTier !== 'normal') {
-      if (s.stage === CAMPAIGN_MAX_STAGE && !clearedFinalBoss) {
-        clearedFinalBoss = true;
-        showVictoryModal = true;
-        const finalBossName = ENEMY_TEMPLATES[BIOMES[BIOME_ORDER[BIOME_ORDER.length - 1]].megaBoss].name;
-        logs = pushLog(logs, 'system', `🎉 恭喜擊敗第 ${CAMPAIGN_MAX_STAGE} 關終極大 Boss【${finalBossName}】！通關達成！`);
-      }
-      nextStage = s.stage + 1;
-      nextKills = 0;
-    } else if (nextKills >= waveCfg.wavesInStage) {
-      nextStage = s.stage + 1;
-      nextKills = 0;
-    }
-
-    const nextBiome = getBiomeForStage(nextStage);
-    const nextWeather = getWeatherForStage(nextStage);
-    const nextTier = getStageTier(nextStage);
-    const nextWave = createEnemyWaveForStage(nextStage, nextKills);
-    const nextMainEnemy = getHudMainEnemy(nextWave) ?? nextWave[0];
-    const biomeChanged = nextBiome.id !== s.biome;
-    const stageChanged = nextStage !== s.stage;
-    const nextPhase: CombatPhase = biomeChanged ? 'biome_transition' : stageChanged ? 'walking' : 'respawning';
-    const nextPhaseDuration = biomeChanged ? 2.9 : stageChanged ? 1.55 : 0.55;
-
-    if (biomeChanged) logs = pushLog(logs, 'system', `🌍 傳送門啟動！正前往全新生態區：【${nextBiome.name}】`);
-    if (nextTier !== 'normal' && stageChanged) {
-      pushVfx({ type: 'boss_spawn' });
-      const escortNote = nextWave.length > 1 ? `（率領 ${nextWave.length - 1} 名護衛）` : '';
-      const traitNote = nextMainEnemy.trait ? `【特性：${TRAIT_META[nextMainEnemy.trait].name}】` : '';
-      logs = pushLog(
-        logs,
-        'system',
-        nextTier === 'mega_boss'
-          ? `👑 第 ${nextStage} 關【生態區終極大 Boss】${nextMainEnemy.name}${escortNote}${traitNote} 降臨！決死對決！`
-          : `⚠️ 第 ${nextStage} 關【大 Boss】${nextMainEnemy.name}${escortNote}${traitNote} 現身！決死對決！`,
-      );
-    }
-
-    // Only while pushing forward: farming the same elite again needs no lesson
-    const eliteHint = nextStage >= s.maxStageReached ? getFirstEliteHint(nextWave, nextStage) : null;
-    if (eliteHint) logs = pushLog(logs, 'system', eliteHint);
-
-    // The destination's build is applied on departure, before its maxHp is used for the refill
-    const arrivingHero = stageChanged ? syncHeroBuild(hero, nextStage) : hero;
-    const arrivingSkills = syncSkillSet(skills, s.skillSets, arrivingHero.builds, stageChanged ? nextStage : s.stage);
-    const updatedHero: HeroState = { ...arrivingHero, level: nextLevel, exp: nextExp, hp: heroHp };
-    const updatedStats = computeHeroStats(updatedHero, equipped, warCryRemaining > 0, s.skills.war_cry.level);
-    updatedHero.hp =
-      leveledUp || stageChanged ? updatedStats.maxHp : Math.min(updatedStats.maxHp, heroHp + updatedStats.maxHp * getWaveHealShare(s.stage));
-    const nextZoneName = getZoneDisplayName(nextStage);
-
-    set({
-      stage: stageChanged ? s.stage : nextStage,
-      maxStageReached: Math.max(s.maxStageReached, nextStage),
-      // A win pays the lent HP back
-      hpBeforeAttempt: stageChanged ? null : s.hpBeforeAttempt,
-      retreatMemory: stageChanged ? NO_RETREAT_MEMORY : { ...s.retreatMemory, wins: s.retreatMemory.wins + 1 },
-      retreatNote: stageChanged ? null : s.retreatNote,
-      biome: biomeChanged ? s.biome : nextBiome.id,
-      zoneName: stageChanged ? s.zoneName : nextZoneName,
-      weather: stageChanged ? s.weather : (s.weatherOverride ?? nextWeather),
-      pendingStage: stageChanged ? nextStage : null,
-      pendingEnemy: nextMainEnemy,
-      pendingEnemies: nextWave,
-      pendingBiomeId: biomeChanged ? nextBiome.id : null,
-      pendingBiomeName: stageChanged ? nextZoneName : null,
-      pendingWeather: stageChanged ? nextWeather : null,
-      killsInStage: nextKills,
-      wavesInStage: stageChanged ? s.wavesInStage : getStageWaveConfig(nextStage).wavesInStage,
-      bossTimer: 0,
-      clearedFinalBoss,
-      showVictoryModal,
-      bossClearBanner,
-      // A beaten Boss has no best try left to show
-      bossRecord: s.bossRecord?.stage === s.stage ? null : s.bossRecord,
-      enemies,
-      enemy: getHudMainEnemy(enemies) ?? enemies[0],
-      // Whoever inflicted them is dead
-      heroDebuffs: [],
-      enemyAttackCount: 0,
-      enemyNextIsSkill: false,
-      combatPhase: nextPhase,
-      phaseTimer: nextPhaseDuration,
-      phaseDuration: Math.max(0.01, nextPhaseDuration),
-      portalFlashed: false,
-      enemyTelegraphing: false,
-      enemyTelegraphRatio: 0,
-      heroWindupRatio: 0,
-      heroComboStep,
-      lastEnemyHitComboDir,
-      hitStopRemaining: 0,
-      heroActionLockRemaining: 0,
-      pendingSkillHits: [],
-      pendingEnemyHits: [],
-      footstepAcc: 0,
-      party: [updatedHero],
-      equipped,
-      gold: nextGold,
-      materials: nextMaterials,
-      inventory,
-      ...arrivingSkills,
-      warCryRemaining,
-      bulwarkRemaining,
-      heroAttackAcc: 0,
-      enemyAttackAcc: 0,
-      lastAttackAt,
-      lastEnemyHitAt,
-      lastEnemyAttackAt,
-      lastEnemySkillAt,
-      lastHeroHitAt,
-      lastShakeAt,
-      vfxEvents,
-      floatingDamages,
-      logs,
-      lastSavedAt: Date.now(),
-    });
+    set(
+      buildWaveClearState({
+        s, hero, heroHp, nextLevel, nextExp, leveledUp, equipped, inventory,
+        nextGold, nextMaterials, skills, warCryRemaining, bulwarkRemaining,
+        heroDebuffs, enemies, heroComboStep, lastEnemyHitComboDir,
+        lastAttackAt, lastEnemyHitAt, lastEnemyAttackAt, lastEnemySkillAt,
+        lastHeroHitAt, lastShakeAt, vfxEvents, floatingDamages, logs, bossClearBanner, now,
+      }),
+    );
     return;
   }
 
@@ -491,4 +342,23 @@ export function stepCombatSimulation(
     floatingDamages,
     logs,
   });
+}
+
+export function stepCombatSimulation(
+  set: CombatStoreSet,
+  get: CombatStoreGet,
+  rawDelta: number,
+): void {
+  const s = get();
+  const clamped = Math.min(rawDelta, 0.08);
+  if (s.combatPhase === 'fighting' && s.hitStopRemaining <= 0 && s.speed > 1 && clamped * s.speed > 0.055) {
+    const steps = Math.ceil((clamped * s.speed) / 0.055);
+    const sub = clamped / steps;
+    for (let i = 0; i < steps; i += 1) {
+      if (get().combatPhase !== 'fighting' || get().hitStopRemaining > 0) break;
+      runOneStep(set, get, sub);
+    }
+    return;
+  }
+  runOneStep(set, get, clamped);
 }

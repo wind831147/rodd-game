@@ -30,6 +30,8 @@ const TRAIT_COUNTER: Record<EnemyTraitId, string> = {
   flurry: '出手很快，傷害看你的最大生命，防禦可以減輕',
   armor: '輕攻擊會被抵銷，多點攻擊、用重劈斬',
   regen: '會一直回血，多點攻擊快速打倒',
+  thorns: '技能命中會反震，帶裂甲突刺與不動壁壘並撐高防禦',
+  berserk: '半血後攻速與攻擊飆升，撐高生命與攻擊快速斬殺',
 };
 
 export function getEarlyEliteTrait(stage: number): EnemyTraitId | null {

@@ -12,6 +12,7 @@ const GEOMETRIES: Record<TraitPiece['shape'], THREE.BufferGeometry> = {
   stripe: new THREE.BoxGeometry(1, 1, 1),
   block: new THREE.BoxGeometry(1, 1, 1),
   mote: new THREE.OctahedronGeometry(1, 0),
+  spike: new THREE.ConeGeometry(0.62, 1.4, 5),
 };
 const glow = (color: string, emissive: string, emissiveIntensity: number) =>
   new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity, flatShading: true });
@@ -19,14 +20,19 @@ const PLATE_MATERIAL = new THREE.MeshStandardMaterial({ color: '#a38d72', roughn
 const BLOCK_MATERIAL = glow('#f97316', '#c2410c', 0.45);
 const RED_MATERIAL = glow('#ef4444', '#dc2626', 1.5);
 const GREEN_MATERIAL = glow('#4ade80', '#22c55e', 1.7);
+const PURPLE_MATERIAL = glow('#c084fc', '#9333ea', 1.55);
+const BERSERK_BLOCK_MATERIAL = glow('#ef4444', '#b91c1c', 1.15);
 
 const MOTE_RISE = 1.9;
 const MOTE_SECONDS = 3.2;
 
 function getMaterial(shape: TraitPiece['shape'], trait: EnemyTraitId): THREE.Material {
   if (shape === 'plate') return PLATE_MATERIAL;
-  if (shape === 'block') return BLOCK_MATERIAL;
-  return trait === 'flurry' ? RED_MATERIAL : GREEN_MATERIAL;
+  if (shape === 'spike') return PURPLE_MATERIAL;
+  if (shape === 'block') return trait === 'berserk' ? BERSERK_BLOCK_MATERIAL : BLOCK_MATERIAL;
+  if (trait === 'thorns') return PURPLE_MATERIAL;
+  if (trait === 'flurry' || trait === 'berserk') return RED_MATERIAL;
+  return GREEN_MATERIAL;
 }
 
 /**

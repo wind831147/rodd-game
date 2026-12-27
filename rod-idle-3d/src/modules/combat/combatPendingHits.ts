@@ -10,7 +10,7 @@ import type {
   PendingSkillHit,
 } from '../../shared/types';
 import { nextId, pushLog } from '../../shared/format';
-import { computeEnemyHitDamage } from '../enemies/enemyTraits';
+import { computeEnemyHitDamage, computeThornsRecoil } from '../enemies/enemyTraits';
 import { computeBiteDamage } from '../enemies/mobRoles';
 import { SKILLS, SUNDER_DURATION, getBulwarkReduction, getSkillMultiplier } from '../skills/skillsData';
 import { playSfx } from '../audio';
@@ -22,6 +22,8 @@ export function resolvePendingSkillHits(
   s: GameState,
   enemies: ActiveEnemy[],
   stats: HeroStats,
+  heroHp: number,
+  bulwarkRemaining: number,
   dt: number,
   now: number,
   lastShakeAt: number,
@@ -30,6 +32,7 @@ export function resolvePendingSkillHits(
   logs: BattleLogEntry[],
 ): {
   enemies: ActiveEnemy[];
+  heroHp: number;
   remainingHits: PendingSkillHit[];
   lastEnemyHitAt: number;
   lastEnemyHitComboDir: 1 | -1;
@@ -42,6 +45,7 @@ export function resolvePendingSkillHits(
   if (s.pendingSkillHits.length === 0 || isWaveCleared(enemies)) {
     return {
       enemies,
+      heroHp,
       remainingHits: [],
       lastEnemyHitAt: s.lastEnemyHitAt,
       lastEnemyHitComboDir: s.lastEnemyHitComboDir,
@@ -54,6 +58,7 @@ export function resolvePendingSkillHits(
   }
 
   let curEnemies = enemies;
+  let curHeroHp = heroHp;
   let nextVfx = vfxEvents;
   let nextFloats = floatingDamages;
   let nextLogs = logs;
@@ -62,6 +67,7 @@ export function resolvePendingSkillHits(
   let nextShakeAt = lastShakeAt;
   let hitStopRemaining = 0;
   const remainingHits: PendingSkillHit[] = [];
+  const bulwarkReduction = bulwarkRemaining > 0 ? getBulwarkReduction(s.skills.iron_bulwark.level) : 0;
 
   for (const hit of s.pendingSkillHits) {
     const nextDelay = hit.delayRemaining - dt;
@@ -98,6 +104,34 @@ export function resolvePendingSkillHits(
     nextFloats = packRes.floatingDamages;
     lastEnemyHitAt = now;
     lastEnemyHitComboDir = comboDir;
+
+    // Thorns recoil (non-lethal self-damage when a skill hits a Thorns enemy)
+    const struckTargets = isSunder
+      ? [getBossPriorityTarget(targetsBefore)].filter((t): t is ActiveEnemy => Boolean(t && t.hp > 0))
+      : targetsBefore.filter((t) => t.hp > 0);
+    let totalRecoil = 0;
+    for (const target of struckTargets) {
+      totalRecoil += computeThornsRecoil({
+        target,
+        isSkill: true,
+        heroDef: stats.def,
+        heroMaxHp: stats.maxHp,
+        bulwarkReduction,
+      });
+    }
+    if (totalRecoil > 0 && curHeroHp > 1) {
+      curHeroHp = Math.max(1, curHeroHp - totalRecoil);
+      nextFloats = pushDamageFloat(nextFloats, {
+        id: nextId(),
+        amount: totalRecoil,
+        isCrit: false,
+        isSkill: true,
+        isHeroDamage: true,
+        isDebuffCallout: true,
+        label: '⚡ 荊棘反震',
+        createdAt: now,
+      });
+    }
 
     if (isHeavy) {
       if (now - nextShakeAt >= 600) nextShakeAt = now;
@@ -153,6 +187,7 @@ export function resolvePendingSkillHits(
 
   return {
     enemies: curEnemies,
+    heroHp: curHeroHp,
     remainingHits: isWaveCleared(curEnemies) ? [] : remainingHits,
     lastEnemyHitAt,
     lastEnemyHitComboDir,

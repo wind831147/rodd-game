@@ -215,7 +215,7 @@ export async function runV719Checks(tools) {
 
   await check('Normal mobs lose up to 12% HP between S20 and S40; armor Bosses fight alone from S60', () => {
     const mult = [1, 20, 30, 40, 150].map((s) => Math.round(getNormalMobHpMult(s) * 1000) / 1000).join();
-    const escorts = [20, 60, 100, 140, 180, 50, 70, 80, 90].map((s) => getStageWaveConfig(s).escortCount).join();
+    const escorts = [20, 60, 100, 140, 170, 50, 70, 80, 90].map((s) => getStageWaveConfig(s).escortCount).join();
     return (mult === '1,1,0.94,0.88,0.88' && escorts === '1,0,0,0,0,2,2,2,2') || `${mult} ${escorts}`;
   });
 

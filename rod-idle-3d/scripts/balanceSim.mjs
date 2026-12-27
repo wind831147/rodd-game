@@ -14,12 +14,25 @@ const MAX_FARM_LOOPS_PER_RETRY = 400;
 
 function getRealisticGearSpec(stage, slot) {
   // Realistic active progression: gear lags ~4-6 stages early and ~6-10 stages late,
-  // matching actual drop/craft cadence (Forest rare/epic -> Desert epic -> Icefield epic/legendary)
+  // matching actual drop/craft cadence across all 6 chapters (Forest -> Sanctum)
   const lag = stage >= 105 ? 9 : stage >= 55 ? 6 : 4;
   const gearStage = Math.max(1, stage - lag);
-  const biome = gearStage <= 50 ? 'forest' : gearStage <= 100 ? 'desert' : 'icefield';
+  const biome =
+    gearStage <= 50
+      ? 'forest'
+      : gearStage <= 100
+        ? 'desert'
+        : gearStage <= 150
+          ? 'icefield'
+          : gearStage <= 200
+            ? 'volcano'
+            : gearStage <= 250
+              ? 'ruins'
+              : 'sanctum';
   let rarity = 'common';
-  if (stage >= 125) {
+  if (stage >= 155) {
+    rarity = 'legendary';
+  } else if (stage >= 125) {
     rarity = slot === 'accessory' ? 'epic' : 'legendary';
   } else if (stage >= 105) {
     rarity = slot === 'weapon' ? 'legendary' : 'epic';
@@ -35,10 +48,12 @@ function getRealisticGearSpec(stage, slot) {
 
 export function createBalanceSim(game) {
   const {
+    CAMPAIGN_MAX_STAGE = 300,
     INITIAL_HERO, computeHeroStats, getExpToNextLevel, getUpgradeCost, getSecondaryUpgradeCost, getUpgradeMaxLevel,
     buyMainLevels, getBuildTotal, getResetFee, placeFreePoints,
     resetBuildPoints, syncHeroBuild, createEnemyWaveForStage, getStageWaveConfig, getBossSkillDebuffs,
-    ENEMY_SKILLS, computeEnemyHitDamage, computeEnemyRegenHp, computeHitOnEnemy, getEnemySkillCadence,
+    ENEMY_SKILLS, computeEnemyHitDamage, computeEnemyRegenHp, computeHitOnEnemy, computeThornsRecoil,
+    getBerserkFactor, getEnemySkillCadence,
     applyHeroDebuffs, isHeroSilenced, tickHeroDebuffs, HEAVY_CLEAVE_SPLASH_RATIO, getPrimaryTarget,
     getWhirlwindSplitFactor, computeHeroRegen, computeMitigatedDamage, SKILLS, BASIC_ATTACK_MULT, getSkillMaxLevel,
     createEquipmentItem, stepPoison, computeBiteDamage, getBiteShare, getWaveHealShare, getMobSkillDebuffs,
@@ -106,12 +121,24 @@ export function createBalanceSim(game) {
             for (const e of alive) {
               const scale = e.instanceId === primary.instanceId ? 1 : HEAVY_CLEAVE_SPLASH_RATIO;
               hitExpected(e, dmg * scale, skillCrit, st.critDmg);
+              const recoil = computeThornsRecoil({ target: e, isSkill: true, heroDef: st.def, heroMaxHp: st.maxHp });
+              if (recoil > 0) {
+                heroHp = Math.max(1, heroHp - recoil);
+                minHpPct = Math.min(minHpPct, (heroHp / st.maxHp) * 100);
+              }
             }
           } else if (ready('whirlwind')) {
             cds.whirlwind = SKILLS.whirlwind.cooldown;
             const dmg = st.atk * skillMult('whirlwind') * getWhirlwindSplitFactor(alive.length);
             for (const e of alive) {
-              for (let h = 0; h < 3; h++) hitExpected(e, dmg, skillCrit, st.critDmg);
+              for (let h = 0; h < 3; h++) {
+                hitExpected(e, dmg, skillCrit, st.critDmg);
+                const recoil = computeThornsRecoil({ target: e, isSkill: true, heroDef: st.def, heroMaxHp: st.maxHp });
+                if (recoil > 0) {
+                  heroHp = Math.max(1, heroHp - recoil);
+                  minHpPct = Math.min(minHpPct, (heroHp / st.maxHp) * 100);
+                }
+              }
             }
           } else {
             hAcc += DT;
@@ -126,15 +153,17 @@ export function createBalanceSim(game) {
         for (const e of wave) {
           if (e.hp <= 0) continue;
           e.hp = computeEnemyRegenHp(e, DT);
-          e.attackAcc += DT;
+          const berserk = getBerserkFactor(e);
+          e.attackAcc += DT * berserk.speedMult;
           if (e.attackAcc < e.attackInterval) continue;
           e.attackAcc -= e.attackInterval;
           e.attackCount += 1;
           const cadence = getEnemySkillCadence(e);
           const isSkill = e.attackCount % cadence === 0;
           const effSt = computeHeroStats(hero, equipped, warCryRem > 0, warLv, debuffs);
+          const effAtk = e.atk * berserk.atkMult;
           const taken = computeEnemyHitDamage({
-            raw: e.atk * (isSkill ? ENEMY_SKILLS[e.id].multiplier : 1),
+            raw: effAtk * (isSkill ? ENEMY_SKILLS[e.id].multiplier : 1),
             isSkill,
             trait: e.trait,
             heroDef: effSt.def,
@@ -219,7 +248,7 @@ export function createBalanceSim(game) {
    * @param policy.retry     farms and tries again after a defeat (otherwise the run ends there)
    * @param policy.twoBuilds uses the Boss build and re-allocates it after losing to a Boss
    */
-  function runSim({ keys = UPGRADE_KEYS, gear = true, retry = false, twoBuilds = false }) {
+  function runSim({ keys = UPGRADE_KEYS, gear = true, retry = false, twoBuilds = false, maxStage = CAMPAIGN_MAX_STAGE }) {
     let hero = syncHeroBuild(INITIAL_HERO, 1);
     let gold = 0;
     let stage = 1;
@@ -238,7 +267,7 @@ export function createBalanceSim(game) {
     const stageMinHp = {};
 
     const refreshGear = () => {
-      const milestones = [1, 10, 25, 55, 105, 125];
+      const milestones = [1, 10, 25, 55, 105, 125, 155, 175, 205, 225, 255, 275];
       if (!milestones.includes(stage) && stage % 8 !== 0) return;
       for (const slot of Object.keys(equipped)) {
         const { gearStage, biome, rarity } = getRealisticGearSpec(stage, slot);
@@ -359,7 +388,7 @@ export function createBalanceSim(game) {
       return true;
     };
 
-    while (stage <= 150) {
+    while (stage <= maxStage) {
       if (gear) refreshGear();
       if (twoBuilds && stage === 20 && !hero.builds.bossEnabled) {
         hero = { ...hero, builds: { ...hero.builds, bossEnabled: true, bossSplit: true } };
@@ -380,8 +409,8 @@ export function createBalanceSim(game) {
     }
 
     return {
-      cleared: stage > 150,
-      diedAt: stage > 150 ? null : stage,
+      cleared: stage > maxStage,
+      diedAt: stage > maxStage ? null : stage,
       finalLevel: hero.level,
       finalHero: hero,
       deaths,

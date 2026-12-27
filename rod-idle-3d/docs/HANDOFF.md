@@ -1,6 +1,6 @@
 # 《羅德放置 3D》AI 交接現況總覽（HANDOFF）
 
-> **最後更新**：2026-12-27（V8.0 Phase 1：建立 50 關章節與魔物擴充標準流程 Skill `chapter-expansion-pipeline` 並導入 `verifyChapterSop.mjs` 自動驗證；預防性拆檔 `combatTypes.ts`、`enemyTemplates.ts`、`EnemySilhouette.tsx`；全面解除 `150` 寫死耦合改由 `STAGES_PER_BIOME` / `BIOME_ORDER` / `CAMPAIGN_MAX_STAGE` 衍生；通用化 `biomeRosters.ts` 並補齊灼熱沙漠 4 隻＋永凍冰原 4 隻共 **8 隻新 Low-Poly 3D 魔物**，全遊戲達 **27 隻魔物**（三區均為 `6 小怪 + 2 大 Boss + 1 終極王`），且高倍速戰鬥子步進確保 1×/3× 勝率一致。V7.24：經濟與中後期戰鬥節奏調校、3D 鏡頭與多項 UX 升級）
+> **最後更新**：2026-12-27（V8.0 Phase 2：主線由 150 關完整擴充至 **300 關（6 章、54 隻 Low-Poly 3D 魔物、18 隻 Boss、18 項鍛造配方）**，新增第 4 章熔岩黑曜火山 `151–200`、第 5 章幽光星隕古遺跡 `201–250`、第 6 章雲巔星穹聖殿 `251–300` 與 9 張 512×512 裝備圖示；S160+ 新增 `⚡ 荊棘 thorns` 與 `🔥 狂暴 berserk` 兩大 Boss 特性湊齊 6 特性循環；實作既有 `#151+` 舊無盡存檔無損對齊至 `#151` 遷移；安全拆檔 `combatStageAdvance.ts`、`early/lateEnemyTemplates.ts`、`skyMatrix.ts`、`LateBiomeProps3D.tsx` 確保全檔 `< 500` 行與 1–300 關五流派平衡全數通過）
 > **線上正式網址**：https://wind831147.github.io/rodd-game/
 > **GitHub 倉庫**：https://github.com/wind831147/rodd-game
 
@@ -10,12 +10,12 @@
 
 - **類型**：全畫面 3D Low-Poly 放置動作 RPG（一人大劍戰士，底層保留 `party: HeroState[]` 擴充結構）。
 - **視角與版面**：第三人稱主角斜後方視角（`1C`）、全畫面 3D 浮空島＋毛玻璃懸浮 HUD（`2B`）；手機端（`<= 640px`）為無框融合頂部 HUD＋滿版 App 式功能頁＋貼底固定 5 分頁 Dock，直式手機自動調寬 `fov`。
-- **三生態區與三階敵人（150 關主線＋無盡輪迴）**：
-  - `1–50 關` 翠綠森林 → `51–100 關` 灼熱沙漠 → `101–150 關` 永凍冰原。
+- **六生態區與三階敵人（300 關主線＋無盡輪迴）**：
+  - `1–50 關` 翠綠森林 → `51–100 關` 灼熱沙漠 → `101–150 關` 永凍冰原 → `151–200 關` 熔岩黑曜火山 → `201–250 關` 幽光星隕古遺跡 → `251–300 關` 雲巔星穹聖殿（`301+` 進入無盡輪迴 `・輪迴II`）。
   - 一般關卡採**漸進多怪群戰制**（`1–5 關` 5 波 × 1 隻 → `6–50 關` 3 波 × 2 隻 → `51+ 關` 2 波 × 3 隻三角陣型；單隻擊倒即時結算掉寶與死亡碎裂，整波清完 `0.55s` `respawning` 呼吸停頓，清關開啟 A → 傳送門 → B 奔跑轉場）。
   - **Boss 攜帶護衛與高壓 Debuff**：每 10 關大 Boss（`S10` 單挑教學、`S20–40` 攜帶 1 名護衛、`S50+` 攜帶 2 名左右翼護衛、`S60+` 岩甲 Boss 單獨出場；血條區提供 `🎯 先清護衛 / 🎯 集火 Boss` 切換，頂部金色血條固定鎖定 Boss，且《裂甲突刺》`sunder_thrust` 永遠優先命中存活 Boss）與每 50 關終極大 Boss；Boss 施放技能依生態區輪替施加高壓 Debuff：**虛弱（攻/速 `-30%`）**、**沉默（封鎖主動與自動技能 `4.5–5.5s`）**、**破甲（防禦 `-35%`）**，搭配約 4 秒反打窗口維持壓迫感與操作節奏。
-  - **Boss 特性（V7.14）**：第 20 關起依 `岩甲 → 裂傷 → 重擊 → 再生` 循環，第 10 關沒有特性；血條下方顯示名稱與效果，前一段一般關卡會先預告。V7.16 起 Boss 名稱加上特性，模型也有對應外觀（`bossTraitLook.ts`）。每隻 Boss 各有攻擊與生命倍率（V7.15，見 `BALANCE.md` §1.3）。
-  - **三區全 9 隻生態陣容與副大 Boss（V8.0 Phase 1）**：三區（翠綠森林／灼熱沙漠／永凍冰原）皆擴充至 **`6 一般怪 + 2 大 Boss + 1 終極大 Boss = 9 隻`**（全遊戲共 **27 隻**）。每區前 10 關維持基礎 3 隻舊怪，第 `11–50` 關依 `biomeRosters.ts` 每 5 關切換一組 3 隻陣容（相鄰不重複、6 隻皆出場），大 Boss 於 `+10/+30`（原大 Boss）與 `+20/+40`（`secondaryMajorBoss`：荊角巨牛／冥砂阿努比斯／霜牙巨狼芬里爾）輪替。全專案已解除 `150` 寫死，改由 `worldData.ts` 的 `STAGES_PER_BIOME`、`BIOME_ORDER`、`CAMPAIGN_MAX_STAGE` 動態衍生。
+  - **六大 Boss 特性（V7.14 → V8.0 Phase 2）**：`S20–S150` 維持 `岩甲 → 裂傷 → 重擊 → 再生` 4 特性循環不變；`S160+` 擴展為 6 特性循環 **`⚡ 荊棘 → 🪨 岩甲 → 🔥 狂暴 → 🩸 裂傷 → 🔨 重擊 → 💚 再生`**（荊棘：技能命中非致命反震，防禦／裂甲／不動壁壘可大幅減輕；狂暴：半血以下攻擊與攻速隨殘血線性飆升至 Boss `+50% ATK / +32% 攻速`）。全 18 隻 Boss 模型皆具備 6 特性對應 3D 外觀零件（`bossTraitLook.ts`、`BossTraitParts.tsx`）。
+  - **六區全 54 隻生態陣容與舊存檔無損遷移（V8.0 Phase 2）**：六座生態區皆為 **`6 一般怪 + 2 大 Boss + 1 終極大 Boss = 9 隻`**（全遊戲共 **54 隻魔物、18 隻 Boss**）。既有 `#151+` 舊無盡存檔（無 `campaignCap` 或 `< 300`）載入或匯入時於 `restoreProgress` 自動保留全部等級／屬性／金幣／素材／技能／高關卡裝備，並無損對齊至 `#151` 熔岩黑曜火山入口。
   - **精英怪（V7.14）**：第 15、25、35… 關最後一波的第一隻，帶有 5 關後 Boss 的特性，擊敗多得 3 素材。 V7.17 起第 3、5、7、9 關也有，依序教重擊、裂傷、岩甲、再生（`enemies/earlyStages.ts`）；精英放大 1.2 倍並有特性色光環。
   - **AOE 技能定位差異與溫和分攤**：普攻＝單體鎖定 100%；《重劈斬》＝主目標 100%＋周圍 45% 順劈濺射；《旋風斬》＝全場 AOE 溫和遞減分攤（1 隻 100% / 2 隻各 75% / 3 隻各 60%）。
   - **Boss 戰無時間倒數**：純血量與坦度生死對決；陣亡進入 `defeated` 倒地畫面，顯示戰敗報告（輸在哪、最多 3 條附按鈕的建議；開著面板時縮成一行），可在暫停狀態直接強化換裝後選擇再戰（**只有 Boss 關**戰敗後直接重打同一關會技能就緒，按鈕寫「滿血・技能就緒再戰」；一般關寫「滿血再戰」，保留原本冷卻、清除戰吼，否則一直死一直再戰比農怪還賺；**Boss 關**戰敗後改去別關會失去戰吼並重新冷卻，一般關倒下後離開冷卻照舊（V7.19），Boss 戰沒打完就離開則所有技能完整冷卻；農怪時按「挑戰」、選關、走路到 Boss 都不會）或「退回上一關農怪」。
@@ -59,10 +59,10 @@
 | `modules/hero/` | RO 升級曲線、人物 Slice、兩套配點純邏輯（`heroBuilds.ts`）、依特性放點（`traitBuild.ts`）與介面（`HeroBuildBar.tsx`、`UpgradeRow.tsx`、`NextBossCard.tsx`）、一次重配（`bossPlan.ts`）、零分配動作解算器（`heroCombatPose.ts`）與可動頭／左臂 3D 大劍戰士 |
 | `modules/equipment/` | 掉寶與分解公式、裝備 Slice、左右分欄裝備欄、詳情與品質分解彈窗 |
 | `modules/skills/` | 技能定義（含 `./icons/skills/*.jpg` 圖示路徑）、技能點與免費重置 Slice、配點面板（卡片與配置欄縮圖）、ARPG 正方純圖示冷卻列（`skillIcons.css`）、程式化月牙／星芒／旋風／戰吼 VFX |
-| `modules/crafting/` | 9 種配方與生態區上限、鍛造 Slice、製作面板 |
-| `modules/enemies/` | 27 種怪物模板（`enemyTemplates.ts`）、波次生成（`enemyData.ts`）、技能與 Debuff 輪替表（`enemySkills.ts`）、通用分區陣容表（`biomeRosters.ts`）、Boss／精英特性規則與公式（`enemyTraits.ts`）、風格動作編排（`enemyChoreography.ts`）、六大體型可動骨架（`enemyRig.ts`）、分區 Low-Poly 模型（`Forest/Desert/IcefieldEnemyMeshes` 與 `Forest/Desert/IcefieldNewcomerMeshes`）、模型路由（`EnemySilhouette.tsx`）、R3F 隔離容器（`EnemyModel.tsx`）、Boss 受擊微閃（`bossFlash.ts`）與特性外觀（`bossTraitLook.ts`、`BossTraitParts.tsx`）、雙邊檢視列（`DevMonsterInspector.tsx`）與 6 種敵方技能特效 |
-| `modules/world/` | 生態區與天氣規則、浮空島與傳送門、4 大 3D 天氣、無框頂部列與通關橫幅、`useForegroundFade.ts`（零配置前景樹／仙人掌視線防遮擋半透明淡化）、`cameraResetBus.ts`（`🎥 重設視角` 事件匯流排，搭配 `BattleScene.tsx` 偏離偵測浮動鈕與 `WorldTopHud.tsx` `⋯` 選單項） |
-| `modules/combat/` | 核心模擬迴圈 Slice、多怪波次與 AOE 分傷（`combatPack.ts`）、敵群獨立回合（`combatEnemyTurn.ts`）、Boss Debuff 狀態引擎（`combatDebuffs.ts`）、VFX 併發節流與對拍映射（`combatVfxQueue.ts`）、`BattleScene` 總成、交鋒火花／起跳環、戰鬥紀錄、戰敗畫面與戰敗報告（邏輯 `defeatReport.ts`、介面 `DefeatReportView.tsx`）、戰敗後自動退關（規則 `retreatRule.ts`、執行 `autoRetreat.ts`、畫面 `AutoRetreatViews.tsx`）、重新開打（`freshFight.ts`）、選關（`StagePicker.tsx`） |
+| `modules/crafting/` | 18 種配方（6 章 × 3 部位）與生態區上限、鍛造 Slice、製作面板 |
+| `modules/enemies/` | 54 種怪物模板（`earlyEnemyTemplates.ts` + `lateEnemyTemplates.ts` → `enemyTemplates.ts`）、波次生成（`enemyData.ts`）、技能與 Debuff 輪替表（`enemySkills.ts`）、通用分區陣容表（`biomeRosters.ts`）、6 大 Boss／精英特性規則與公式（`enemyTraits.ts`）、風格動作編排（`enemyChoreography.ts`）、六大體型可動骨架（`enemyRig.ts`）、分區 Low-Poly 模型（`Forest/Desert/Icefield` + `Volcano/Ruins/SanctumEnemyMeshes` + `meshPrimitives.tsx`）、模型路由（`EnemySilhouette.tsx`）、R3F 隔離容器（`EnemyModel.tsx`）、Boss 受擊微閃（`bossFlash.ts`）與 6 特性外觀（`bossTraitLook.ts`、`BossTraitParts.tsx`）、雙邊檢視列（`DevMonsterInspector.tsx`）與 6 種敵方技能特效 |
+| `modules/world/` | 6 大生態區與天氣規則（`worldData.ts`）、6×4 天空光影矩陣（`skyMatrix.ts`）、浮空島與傳送門、前期／後期外圈物件（`BiomeProps3D.tsx`、`LateBiomeProps3D.tsx`）、4 大 3D 天氣、無框頂部列與通關橫幅、`useForegroundFade.ts`、`cameraResetBus.ts` |
+| `modules/combat/` | 核心模擬迴圈 Slice（單層高倍速子步進）、清波換關組裝（`combatStageAdvance.ts`）、多怪波次與 AOE 分傷（`combatPack.ts`）、敵群獨立回合含狂暴加速（`combatEnemyTurn.ts`）、延遲命中含荊棘反震（`combatPendingHits.ts`）、Boss Debuff 狀態引擎（`combatDebuffs.ts`）、VFX 併發節流與對拍映射（`combatVfxQueue.ts`）、`BattleScene` 總成、交鋒火花／起跳環、戰鬥紀錄、戰敗畫面與戰敗報告、戰敗後自動退關、重新開打、選關 |
 | `modules/save/` | 24 小時／單次約 2 級上限的離線與背景掛機計算（動態戰力＋自動分解掉寶）、`useOfflineLifecycle` 切背景監聽、Base64 存檔 Slice、單手 `SaveTransferModal` 備份／還原彈窗、封面頁與離線／破關彈窗 |
 | `modules/audio/` | 手機觸控解鎖壓縮器引擎與 17 種戰鬥／世界／UI 音效配方 |
 | `store/gameStore.ts` | 43 行純 Slice 組合器＋`localStorage` 持久化（鍵名 `rod-idle-3d-save-v2`） |

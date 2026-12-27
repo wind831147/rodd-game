@@ -37,6 +37,39 @@ export const ENEMY_RIG_PROFILES: Record<EnemyModelId, EnemyRigProfile> = {
   boss_frost_giant: { archetype: 'biped', attackStyle: 'club_chop', skillStyle: 'melee_heavy_slam', meleeLunge: 1.9, skillLunge: 1.65, bobAmp: 0.04, bobSpeed: 2.0 },
   boss_fenrir_wolf: { archetype: 'quadruped', attackStyle: 'pounce_bite', skillStyle: 'melee_frenzy_slash', meleeLunge: 1.75, skillLunge: 1.55, bobAmp: 0.038, bobSpeed: 2.1, leanScale: 0.3 },
   mega_frost_dragon: { archetype: 'winged_colossus', attackStyle: 'colossus_claw', skillStyle: 'ranged_breath', meleeLunge: 1.48, skillLunge: 0.3, bobAmp: 0.04, bobSpeed: 1.8 },
+
+  // Volcano (151 - 200)
+  volcano_slime: { archetype: 'slime', attackStyle: 'bounce', skillStyle: 'ranged_spit', meleeLunge: 2.35, skillLunge: 0.44, bobAmp: 0.03, bobSpeed: 3.4 },
+  volcano_goblin: { archetype: 'biped', attackStyle: 'club_chop', skillStyle: 'melee_frenzy_slash', meleeLunge: 2.38, skillLunge: 2.02, bobAmp: 0.04, bobSpeed: 3.2 },
+  volcano_hound: { archetype: 'quadruped', attackStyle: 'pounce_bite', skillStyle: 'melee_frenzy_slash', meleeLunge: 2.3, skillLunge: 2.0, bobAmp: 0.035, bobSpeed: 3.4, leanScale: 0.42 },
+  volcano_gargoyle: { archetype: 'floating', attackStyle: 'wisp_dash', skillStyle: 'melee_frenzy_slash', meleeLunge: 2.35, skillLunge: 2.0, bobAmp: 0.13, bobSpeed: 4.1, wingRate: 22, leanScale: 0.45 },
+  volcano_tortoise: { archetype: 'quadruped', attackStyle: 'horn_gore', skillStyle: 'melee_horn_charge', meleeLunge: 2.25, skillLunge: 1.95, bobAmp: 0.025, bobSpeed: 2.2, leanScale: 0.38 },
+  volcano_shroom: { archetype: 'slime', attackStyle: 'bounce', skillStyle: 'ranged_spit', meleeLunge: 2.2, skillLunge: 0.44, bobAmp: 0.02, bobSpeed: 2.0 },
+  boss_obsidian_colossus: { archetype: 'biped', attackStyle: 'double_slam', skillStyle: 'melee_heavy_slam', meleeLunge: 1.92, skillLunge: 1.68, bobAmp: 0.04, bobSpeed: 2.0 },
+  boss_inferno_bull: { archetype: 'quadruped', attackStyle: 'horn_gore', skillStyle: 'melee_horn_charge', meleeLunge: 1.72, skillLunge: 1.52, bobAmp: 0.035, bobSpeed: 1.95, leanScale: 0.3 },
+  mega_balrog_overlord: { archetype: 'winged_colossus', attackStyle: 'double_slam', skillStyle: 'ranged_breath', meleeLunge: 1.52, skillLunge: 0.32, bobAmp: 0.04, bobSpeed: 1.85 },
+
+  // Ruins (201 - 250)
+  ruins_wraith: { archetype: 'floating', attackStyle: 'wisp_dash', skillStyle: 'ranged_shards', meleeLunge: 2.35, skillLunge: 0.46, bobAmp: 0.14, bobSpeed: 3.1, leanScale: 0.44 },
+  ruins_sentinel: { archetype: 'biped', attackStyle: 'lance_thrust', skillStyle: 'melee_frenzy_slash', meleeLunge: 2.36, skillLunge: 2.0, bobAmp: 0.035, bobSpeed: 2.7 },
+  ruins_stalker: { archetype: 'quadruped', attackStyle: 'pounce_bite', skillStyle: 'melee_frenzy_slash', meleeLunge: 2.3, skillLunge: 2.0, bobAmp: 0.035, bobSpeed: 3.5, leanScale: 0.42 },
+  ruins_eye: { archetype: 'floating', attackStyle: 'wisp_dash', skillStyle: 'ranged_shards', meleeLunge: 2.32, skillLunge: 0.46, bobAmp: 0.13, bobSpeed: 3.4, leanScale: 0.44 },
+  ruins_gorgon: { archetype: 'biped', attackStyle: 'staff_wave', skillStyle: 'ranged_staff', meleeLunge: 2.25, skillLunge: 0.26, bobAmp: 0.035, bobSpeed: 2.6 },
+  ruins_crystal: { archetype: 'floating', attackStyle: 'wisp_dash', skillStyle: 'ranged_shards', meleeLunge: 2.28, skillLunge: 0.48, bobAmp: 0.12, bobSpeed: 2.6, leanScale: 0.42 },
+  boss_rune_warden: { archetype: 'biped', attackStyle: 'staff_wave', skillStyle: 'ranged_staff', meleeLunge: 1.92, skillLunge: 0.24, bobAmp: 0.042, bobSpeed: 2.15 },
+  boss_void_scorpion: { archetype: 'crawler', attackStyle: 'pincer_snap', skillStyle: 'ranged_tail', meleeLunge: 1.82, skillLunge: 0.36, bobAmp: 0.03, bobSpeed: 2.4 },
+  mega_astral_arbiter: { archetype: 'winged_colossus', attackStyle: 'staff_wave', skillStyle: 'ranged_staff', meleeLunge: 1.54, skillLunge: 0.28, bobAmp: 0.045, bobSpeed: 1.9 },
+
+  // Sanctum (251 - 300)
+  sanctum_seraph: { archetype: 'floating', attackStyle: 'wisp_dash', skillStyle: 'melee_frenzy_slash', meleeLunge: 2.35, skillLunge: 2.0, bobAmp: 0.13, bobSpeed: 4.0, wingRate: 20, leanScale: 0.44 },
+  sanctum_paladin: { archetype: 'biped', attackStyle: 'lance_thrust', skillStyle: 'melee_frenzy_slash', meleeLunge: 2.38, skillLunge: 2.02, bobAmp: 0.035, bobSpeed: 2.8 },
+  sanctum_pegasus: { archetype: 'quadruped', attackStyle: 'horn_gore', skillStyle: 'melee_horn_charge', meleeLunge: 2.28, skillLunge: 1.98, bobAmp: 0.035, bobSpeed: 3.1, wingRate: 16, leanScale: 0.4 },
+  sanctum_wheel: { archetype: 'floating', attackStyle: 'wisp_dash', skillStyle: 'ranged_shards', meleeLunge: 2.3, skillLunge: 0.48, bobAmp: 0.14, bobSpeed: 3.0, leanScale: 0.42 },
+  sanctum_griffin: { archetype: 'quadruped', attackStyle: 'pounce_bite', skillStyle: 'melee_heavy_slam', meleeLunge: 2.25, skillLunge: 1.95, bobAmp: 0.035, bobSpeed: 2.6, wingRate: 16, leanScale: 0.38 },
+  sanctum_mage: { archetype: 'biped', attackStyle: 'staff_wave', skillStyle: 'ranged_staff', meleeLunge: 2.25, skillLunge: 0.26, bobAmp: 0.035, bobSpeed: 2.7 },
+  boss_sky_templar: { archetype: 'biped', attackStyle: 'lance_thrust', skillStyle: 'melee_heavy_slam', meleeLunge: 1.92, skillLunge: 1.68, bobAmp: 0.04, bobSpeed: 2.15 },
+  boss_celestial_titan: { archetype: 'biped', attackStyle: 'double_slam', skillStyle: 'melee_heavy_slam', meleeLunge: 1.9, skillLunge: 1.65, bobAmp: 0.04, bobSpeed: 2.0 },
+  mega_genesis_dragon: { archetype: 'winged_colossus', attackStyle: 'colossus_claw', skillStyle: 'ranged_breath', meleeLunge: 1.48, skillLunge: 0.3, bobAmp: 0.04, bobSpeed: 1.8 },
 };
 
 export interface RigJoint {

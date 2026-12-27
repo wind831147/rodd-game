@@ -3,9 +3,19 @@ import { computeMitigatedDamage, getMitigationRatio } from '../health/healthMath
 import { getEarlyEliteTrait } from './earlyStages';
 import { getStageTier } from '../world/worldData';
 
-/** Boss traits start at S20 (S10 is the plain tutorial Boss) and cycle every 4 Bosses, past S150 too */
+/** Boss traits start at S20 (S10 is the plain tutorial Boss) and cycle every 4 Bosses through S150 */
 export const TRAIT_CYCLE: EnemyTraitId[] = ['armor', 'flurry', 'crush', 'regen'];
 export const FIRST_TRAIT_BOSS_STAGE = 20;
+/** From S160 on, 2 new traits (thorns, berserk) join into a 6-trait cycle without altering S20-S150 */
+export const LATE_TRAIT_START_STAGE = 160;
+export const LATE_TRAIT_CYCLE: EnemyTraitId[] = ['thorns', 'armor', 'berserk', 'flurry', 'crush', 'regen'];
+
+export const BOSS_THORNS_HP_SHARE = 0.058;
+export const ELITE_THORNS_HP_SHARE = 0.035;
+export const BOSS_BERSERK_MAX_ATK = 0.5;
+export const BOSS_BERSERK_MAX_SPEED = 0.32;
+export const ELITE_BERSERK_MAX_ATK = 0.32;
+export const ELITE_BERSERK_MAX_SPEED = 0.2;
 
 export const FIRST_ELITE_STAGE = 15;
 export const ELITE_HP_MULT = 1.8;
@@ -52,9 +62,24 @@ export const BOSS_ATK_MULT_BY_STAGE: Record<number, number> = {
   130: 1.95,
   140: 1.789,
   150: 0.85,
+  160: 1.34,
+  170: 1.04,
+  180: 1.12,
+  190: 0.72,
+  200: 1.49,
+  210: 1.18,
+  220: 1.06,
+  230: 0.98,
+  240: 1.44,
+  250: 1.72,
+  260: 1.12,
+  270: 1.06,
+  280: 1.24,
+  290: 1.22,
+  300: 2.56,
 };
 
-/** Tunes each Boss fight towards 18-30s (S50/100/150: 28-45s); V7.24 firms up S80-S140 mid-late pacing */
+/** Tunes each Boss fight towards 18-30s (S50/100/150/200/250/300: 24-50s); V7.24 firms up S80-S140 mid-late pacing */
 export const BOSS_HP_MULT_BY_STAGE: Record<number, number> = {
   20: 0.72,
   30: 0.9,
@@ -70,20 +95,39 @@ export const BOSS_HP_MULT_BY_STAGE: Record<number, number> = {
   130: 0.95,
   140: 0.74,
   150: 0.842,
+  160: 0.96,
+  170: 0.84,
+  180: 0.92,
+  190: 0.95,
+  200: 1.12,
+  210: 0.96,
+  220: 1.02,
+  230: 0.86,
+  240: 0.96,
+  250: 0.61,
+  260: 1.04,
+  270: 0.96,
+  280: 1.0,
+  290: 0.86,
+  300: 0.67,
 };
 
-/** Endless Bosses (S160+) reuse each trait's calibrated endgame value */
+/** Endless Bosses (beyond CAMPAIGN_MAX_STAGE) reuse each trait's calibrated endgame value */
 export const UNCALIBRATED_ENDLESS_BOSS_ATK_MULT: Record<EnemyTraitId, number> = {
-  armor: 1.789,
-  flurry: 0.85,
-  crush: 1.42,
-  regen: 1.95,
+  armor: 1.22,
+  flurry: 1.72,
+  crush: 1.12,
+  regen: 1.06,
+  thorns: 1.24,
+  berserk: 2.56,
 };
 export const UNCALIBRATED_ENDLESS_BOSS_HP_MULT: Record<EnemyTraitId, number> = {
-  armor: 0.74,
-  flurry: 0.842,
-  crush: 1.3,
-  regen: 0.95,
+  armor: 0.86,
+  flurry: 0.82,
+  crush: 1.04,
+  regen: 0.96,
+  thorns: 1.0,
+  berserk: 0.86,
 };
 
 /** 裂甲 takes away this share of Rock Armor and of Regeneration, on Bosses and elites alike */
@@ -134,11 +178,28 @@ export const TRAIT_META: Record<EnemyTraitId, TraitMeta> = {
     bossEffect: '每秒回復 1.7% 最大生命',
     eliteEffect: '每秒回復 1.5% 最大生命',
   },
+  thorns: {
+    id: 'thorns',
+    name: '荊棘',
+    icon: '⚡',
+    bossEffect: '以技能命中會反震傷害，裂甲與壁壘可減輕',
+    eliteEffect: '以技能命中會反震傷害，裂甲與壁壘可減輕',
+  },
+  berserk: {
+    id: 'berserk',
+    name: '狂暴',
+    icon: '🔥',
+    bossEffect: '半血以下攻速與攻擊隨殘血線性飆升',
+    eliteEffect: '半血以下攻速與攻擊隨殘血線性飆升',
+  },
 };
 
 export function getBossTrait(stage: number): EnemyTraitId | null {
   const safeStage = Math.max(1, Math.floor(stage));
   if (safeStage < FIRST_TRAIT_BOSS_STAGE || getStageTier(safeStage) === 'normal') return null;
+  if (safeStage >= LATE_TRAIT_START_STAGE) {
+    return LATE_TRAIT_CYCLE[((safeStage - LATE_TRAIT_START_STAGE) / 10) % LATE_TRAIT_CYCLE.length];
+  }
   return TRAIT_CYCLE[((safeStage - FIRST_TRAIT_BOSS_STAGE) / 10) % TRAIT_CYCLE.length];
 }
 
@@ -244,6 +305,44 @@ export function computeEnemyRegenHp(
   if (enemy.trait !== 'regen' || enemy.hp <= 0) return enemy.hp;
   const rate = (enemy.isElite ? ELITE_REGEN_PER_SEC : BOSS_REGEN_PER_SEC) * getSunderedShare(enemy);
   return Math.min(enemy.maxHp, enemy.hp + enemy.maxHp * rate * dt);
+}
+
+/** Non-lethal skill recoil against Thorns enemies; reduced by hero DEF, 裂甲 and 不動壁壘 */
+export function computeThornsRecoil(params: {
+  target: Pick<ActiveEnemy, 'trait' | 'isElite' | 'atk' | 'sunderRemaining'>;
+  isSkill: boolean;
+  heroDef: number;
+  heroMaxHp: number;
+  bulwarkReduction?: number;
+}): number {
+  const { target, isSkill, heroDef, heroMaxHp, bulwarkReduction = 0 } = params;
+  if (!isSkill || target.trait !== 'thorns') return 0;
+  const share = target.isElite ? ELITE_THORNS_HP_SHARE : BOSS_THORNS_HP_SHARE;
+  const raw =
+    getMitigationRatio(target.atk, heroDef) *
+    heroMaxHp *
+    share *
+    getSunderedShare(target) *
+    (1 - bulwarkReduction);
+  return Math.max(1, Math.round(raw));
+}
+
+/** Berserk ramps linearly from 50% HP down to 0% HP */
+export function getBerserkFactor(
+  enemy: Pick<ActiveEnemy, 'hp' | 'maxHp' | 'trait' | 'isElite'>,
+): { atkMult: number; speedMult: number } {
+  if (enemy.trait !== 'berserk' || enemy.hp <= 0 || enemy.maxHp <= 0) {
+    return { atkMult: 1, speedMult: 1 };
+  }
+  const hpRatio = enemy.hp / enemy.maxHp;
+  if (hpRatio >= 0.5) return { atkMult: 1, speedMult: 1 };
+  const ramp = Math.min(1, Math.max(0, (0.5 - hpRatio) / 0.5));
+  const maxAtk = enemy.isElite ? ELITE_BERSERK_MAX_ATK : BOSS_BERSERK_MAX_ATK;
+  const maxSpeed = enemy.isElite ? ELITE_BERSERK_MAX_SPEED : BOSS_BERSERK_MAX_SPEED;
+  return {
+    atkMult: 1 + maxAtk * ramp,
+    speedMult: 1 + maxSpeed * ramp,
+  };
 }
 
 /**

@@ -6,6 +6,9 @@ import { DesertEnemyMeshes } from './DesertEnemyMeshes';
 import { DesertNewcomerMeshes, isDesertNewcomer } from './DesertNewcomerMeshes';
 import { IcefieldEnemyMeshes } from './IcefieldEnemyMeshes';
 import { IcefieldNewcomerMeshes, isIcefieldNewcomer } from './IcefieldNewcomerMeshes';
+import { VolcanoEnemyMeshes } from './VolcanoEnemyMeshes';
+import { RuinsEnemyMeshes } from './RuinsEnemyMeshes';
+import { SanctumEnemyMeshes } from './SanctumEnemyMeshes';
 
 export function EnemySilhouette({ enemyId }: { enemyId: EnemyModelId }) {
   if (isForestNewcomer(enemyId)) return <ForestNewcomerMeshes enemyId={enemyId} />;
@@ -14,5 +17,8 @@ export function EnemySilhouette({ enemyId }: { enemyId: EnemyModelId }) {
   const biome = ENEMY_TEMPLATES[enemyId].biome;
   if (biome === 'forest') return <ForestEnemyMeshes enemyId={enemyId} />;
   if (biome === 'desert') return <DesertEnemyMeshes enemyId={enemyId} />;
-  return <IcefieldEnemyMeshes enemyId={enemyId} />;
+  if (biome === 'icefield') return <IcefieldEnemyMeshes enemyId={enemyId} />;
+  if (biome === 'volcano') return <VolcanoEnemyMeshes enemyId={enemyId} />;
+  if (biome === 'ruins') return <RuinsEnemyMeshes enemyId={enemyId} />;
+  return <SanctumEnemyMeshes enemyId={enemyId} />;
 }

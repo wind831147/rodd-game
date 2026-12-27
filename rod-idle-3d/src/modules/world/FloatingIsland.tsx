@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { BiomeId, CombatPhase, WeatherType } from '../../shared/types';
 import { CloudCluster, DesertProps, ForestProps, IcefieldProps } from './BiomeProps3D';
+import { RuinsProps, SanctumProps, VolcanoProps } from './LateBiomeProps3D';
 import { BiomePortalPillar, StageWarpPortal, WalkingDustPuffs } from './WarpPortals3D';
 
 interface BiomeTheme {
@@ -34,6 +35,27 @@ const BIOME_THEMES: Record<BiomeId, BiomeTheme> = {
     rimColor: '#38bdf8',
     rockColor: '#334155',
     ringColor: '#bae6fd',
+  },
+  volcano: {
+    groundColor: '#78685e',
+    rainGroundColor: '#5c4e46',
+    rimColor: '#292524',
+    rockColor: '#1c1917',
+    ringColor: '#fb923c',
+  },
+  ruins: {
+    groundColor: '#6e739e',
+    rainGroundColor: '#545880',
+    rimColor: '#312e81',
+    rockColor: '#1e1b4b',
+    ringColor: '#c4b5fd',
+  },
+  sanctum: {
+    groundColor: '#ece8dc',
+    rainGroundColor: '#cbd5e1',
+    rimColor: '#f59e0b',
+    rockColor: '#64748b',
+    ringColor: '#fde047',
   },
 };
 
@@ -214,8 +236,8 @@ export function FloatingIsland({
             </mesh>
           ))}
 
-        {/* Volcano weather: glowing lava rim moat & surface fissures */}
-        {weather === 'volcano' && (
+        {/* Volcano biome or weather: glowing lava rim moat & surface fissures */}
+        {(weather === 'volcano' || biome === 'volcano') && (
           <group>
             <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
               <ringGeometry args={[6.15, 7.05, 18]} />
@@ -247,6 +269,9 @@ export function FloatingIsland({
           {biome === 'forest' && <ForestProps weather={weather} />}
           {biome === 'desert' && <DesertProps />}
           {biome === 'icefield' && <IcefieldProps />}
+          {biome === 'volcano' && <VolcanoProps />}
+          {biome === 'ruins' && <RuinsProps />}
+          {biome === 'sanctum' && <SanctumProps />}
         </group>
       </group>
 

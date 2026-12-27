@@ -11,7 +11,7 @@ export async function runV722Checks({ check, load, ALL, splitHero, storage, g, u
   const { TopBar } = await load('world/WorldTopHud.tsx');
   const { TabDrawer } = await load('../shared/ui/AppShellHud.tsx');
   const { SKILLS } = await load('skills/skillsData.ts');
-  const { getStageTier } = await load('world/worldData.ts');
+  const { CAMPAIGN_MAX_STAGE, getStageTier } = await load('world/worldData.ts');
   const { isEliteStage } = await load('enemies/enemyTraits.ts');
 
   let clock = 0;
@@ -353,7 +353,7 @@ export async function runV722Checks({ check, load, ALL, splitHero, storage, g, u
       'red button': [farming, () => g().retryBoss(), [false, memory(0, 0, 44), null, null]], 'furthest stage picked': [farming, () => g().selectFarmMapStage(50), [false, memory(0, 0, 44), null, null]],
       'lower stage picked': [fallen, () => g().selectFarmMapStage(35), [true, none, null, null]], 'retreat button': [() => { attempt(42)(); fall(); }, () => g().retreatToSafeFarm(), [true, none, null, null]],
       'again after a lost attempt': [() => { attempt(42)(); fall(); }, () => g().retryCurrentStage(), [false, memory(0, 0, 42), null, null]],
-      'after 150': [() => put(150, 150, false, { retreatMemory: memory(0, 0, 133), retreatNote: note, clearedFinalBoss: false }), () => { winWaves(1); if (!g().showVictoryModal) errors.push('no victory'); g().dismissVictoryModal(); while (g().pendingStage !== null) step(); if (g().stage !== 151) errors.push(`#${g().stage} after 150`); }, cleared],
+      'after final boss': [() => put(CAMPAIGN_MAX_STAGE, CAMPAIGN_MAX_STAGE, false, { retreatMemory: memory(0, 0, CAMPAIGN_MAX_STAGE - 17), retreatNote: note, clearedFinalBoss: false }), () => { winWaves(1); if (!g().showVictoryModal) errors.push('no victory'); g().dismissVictoryModal(); while (g().pendingStage !== null) step(); if (g().stage !== CAMPAIGN_MAX_STAGE + 1) errors.push(`#${g().stage} after ${CAMPAIGN_MAX_STAGE}`); }, cleared],
     };
     for (const [name, [prepare, act, want]] of Object.entries(places)) {
       prepare(); await act();

@@ -7,8 +7,8 @@ export {
   WEATHER_META,
   getWeatherForStage,
 } from './worldData';
-export type { SkyConfig } from './SunnyRainWeather3D';
-export { getSkyConfig } from './SunnyRainWeather3D';
+export type { SkyConfig } from './skyMatrix';
+export { getSkyConfig } from './skyMatrix';
 export { FloatingIsland } from './FloatingIsland';
 export { WeatherSystem } from './BlizzardVolcanoWeather3D';
 export { PortalFlashVfx } from './WarpPortals3D';

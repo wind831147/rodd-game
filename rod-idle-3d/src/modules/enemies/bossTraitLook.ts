@@ -12,7 +12,7 @@ export type TraitAnchor =
   | 'rig_frontRightLeg';
 
 export interface TraitPiece {
-  shape: 'plate' | 'core' | 'stripe' | 'block' | 'mote';
+  shape: 'plate' | 'core' | 'stripe' | 'block' | 'mote' | 'spike';
   anchor: TraitAnchor;
   position: Vec3;
   scale: Vec3;
@@ -84,9 +84,54 @@ const BOSS_BODIES: Partial<Record<EnemyModelId, BossBody>> = {
     chest: [0.42, 1.5, 1.1], stripeLength: 0.7,
     limbs: 'paws', fist: [0, -0.78, 0.16], fistSize: [0.6, 0.4, 0.7], motes: [1.35, 0.9],
   },
+  boss_obsidian_colossus: {
+    coreRadius: 0.28, shoulder: [0.82, 2.26, 0.02], shoulderSize: [0.42, 0.16, 0.4], back: [0, 2.24, -0.44],
+    chest: [0.42, 1.6, 0.4], stripeLength: 0.72,
+    limbs: 'arms', fist: [0.14, -0.86, 0.16], fistSize: [0.56, 0.48, 0.56], motes: [1.18, 0.9],
+  },
+  boss_inferno_bull: {
+    coreRadius: 0.25, shoulder: [0.8, 2.12, 0.18], shoulderSize: [0.46, 0.17, 0.46], back: [0, 2.18, -0.66],
+    chest: [0.46, 1.94, 0.86], stripeLength: 0.68,
+    limbs: 'paws', fist: [0, -0.84, 0.06], fistSize: [0.64, 0.36, 0.7], motes: [1.38, 0.9],
+  },
+  mega_balrog_overlord: {
+    coreRadius: 0.32, shoulder: [0.88, 2.34, 0.04], shoulderSize: [0.46, 0.18, 0.44], back: [0, 2.26, -0.48],
+    chest: [0.48, 1.64, 0.56], stripeLength: 0.84,
+    limbs: 'arms', fist: [0.18, -0.92, 0.22], fistSize: [0.6, 0.52, 0.6], motes: [1.42, 0.95],
+  },
+  boss_rune_warden: {
+    coreRadius: 0.26, shoulder: [0.74, 2.22, 0.02], shoulderSize: [0.4, 0.15, 0.4], back: [0, 2.2, -0.42],
+    chest: [0.38, 1.6, 0.36], stripeLength: 0.68,
+    limbs: 'arms', fist: [0.12, -0.8, 0.18], fistSize: [0.5, 0.44, 0.5], motes: [1.12, 0.9],
+  },
+  boss_void_scorpion: {
+    coreRadius: 0.26, shoulder: [0.68, 1.38, 0.24], shoulderSize: [0.4, 0.16, 0.44], back: [0, 1.42, -0.42],
+    chest: [0.38, 1.12, 0.64], stripeLength: 0.58,
+    limbs: 'arms', fist: [0.24, 0.02, 0.76], fistSize: [0.56, 0.44, 0.56], motes: [1.32, 0.75],
+  },
+  mega_astral_arbiter: {
+    coreRadius: 0.34, shoulder: [0.84, 2.28, 0.04], shoulderSize: [0.44, 0.17, 0.42], back: [0, 2.22, -0.46],
+    chest: [0.46, 1.62, 0.46], stripeLength: 0.8,
+    limbs: 'arms', fist: [0.16, -0.88, 0.22], fistSize: [0.56, 0.48, 0.56], motes: [1.4, 0.95],
+  },
+  boss_sky_templar: {
+    coreRadius: 0.26, shoulder: [0.76, 2.24, 0.02], shoulderSize: [0.42, 0.16, 0.4], back: [0, 2.22, -0.42],
+    chest: [0.4, 1.6, 0.38], stripeLength: 0.7,
+    limbs: 'arms', fist: [0.16, -0.78, 0.22], fistSize: [0.52, 0.44, 0.52], motes: [1.14, 0.9],
+  },
+  boss_celestial_titan: {
+    coreRadius: 0.28, shoulder: [0.84, 2.28, 0.02], shoulderSize: [0.44, 0.16, 0.42], back: [0, 2.26, -0.44],
+    chest: [0.44, 1.62, 0.42], stripeLength: 0.74,
+    limbs: 'arms', fist: [0.14, -0.86, 0.16], fistSize: [0.58, 0.48, 0.58], motes: [1.2, 0.9],
+  },
+  mega_genesis_dragon: {
+    coreRadius: 0.34, shoulder: [0.74, 2.1, 0.3], shoulderSize: [0.42, 0.16, 0.42], back: [0, 1.98, -0.3],
+    chest: [0.42, 1.5, 1.1], stripeLength: 0.72,
+    limbs: 'paws', fist: [0, -0.78, 0.16], fistSize: [0.6, 0.4, 0.7], motes: [1.38, 0.9],
+  },
 };
 
-/** At most 4 parts per trait; empty for anything that is not a Boss body */
+/** At most 5 parts per trait; empty for anything that is not a Boss body */
 export function getTraitPieces(enemyId: EnemyModelId, trait: EnemyTraitId | null): TraitPiece[] {
   const body = BOSS_BODIES[enemyId];
   if (!body || !trait) return [];
@@ -126,6 +171,36 @@ export function getTraitPieces(enemyId: EnemyModelId, trait: EnemyTraitId | null
       position: [side * x, y, z],
       scale: body.fistSize,
     }));
+  }
+  if (trait === 'thorns') {
+    const [x, y, z] = body.shoulder;
+    const [w] = body.shoulderSize;
+    return [
+      core,
+      ...bothSides((side) => ({
+        shape: 'spike', anchor: 'body', position: [side * x, y + 0.24, z], scale: [w * 0.48, w * 1.25, w * 0.48], tilt: side * -0.38,
+      })),
+      { shape: 'spike', anchor: 'body', position: [body.back[0], body.back[1] + 0.24, body.back[2]], scale: [w * 0.56, w * 1.45, w * 0.56] },
+    ];
+  }
+  if (trait === 'berserk') {
+    const [x, y, z] = body.fist;
+    const isPaw = body.limbs === 'paws';
+    const [radius, my] = body.motes;
+    return [
+      core,
+      ...bothSides((side) => ({
+        shape: 'block',
+        anchor: isPaw
+          ? side < 0 ? 'rig_frontLeftLeg' : 'rig_frontRightLeg'
+          : side < 0 ? 'rig_leftArm' : 'rig_rightArm',
+        position: [side * x, y, z],
+        scale: [body.fistSize[0] * 0.9, body.fistSize[1] * 0.9, body.fistSize[2] * 0.9],
+      })),
+      ...[-0.65, 0.65].map((angle): TraitPiece => ({
+        shape: 'mote', anchor: 'body', position: [Math.sin(angle) * radius, my, Math.cos(angle) * radius], scale: [0.13, 0.13, 0.13],
+      })),
+    ];
   }
   const [radius, y] = body.motes;
   return [

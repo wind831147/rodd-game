@@ -26,6 +26,24 @@ export const MOB_ROLES: Partial<Record<EnemyModelId, MobRoleId>> = {
   desert_worm: 'heavy',
   ice_yeti: 'heavy',
   ice_mammoth: 'heavy',
+  volcano_hound: 'rush',
+  volcano_gargoyle: 'rush',
+  volcano_slime: 'poison',
+  volcano_shroom: 'poison',
+  volcano_goblin: 'break',
+  volcano_tortoise: 'heavy',
+  ruins_stalker: 'rush',
+  ruins_wraith: 'poison',
+  ruins_eye: 'poison',
+  ruins_sentinel: 'break',
+  ruins_gorgon: 'break',
+  ruins_crystal: 'heavy',
+  sanctum_seraph: 'rush',
+  sanctum_pegasus: 'rush',
+  sanctum_wheel: 'poison',
+  sanctum_mage: 'poison',
+  sanctum_paladin: 'break',
+  sanctum_griffin: 'heavy',
 };
 
 export interface MobRoleMeta {
@@ -46,12 +64,13 @@ type StageTable = readonly (readonly [stage: number, value: number])[];
 /** Raw attack: lower than before, because the bite does most of the work */
 export const MOB_ATK_TABLE: StageTable = [
   [11, 0.8], [30, 0.6], [37, 0.7], [42, 0.68], [50, 0.62], [60, 0.58], [75, 0.645],
-  [95, 0.62], [120, 0.625], [150, 0.56],
+  [95, 0.62], [120, 0.625], [150, 0.56], [200, 0.55], [250, 0.54], [300, 0.53],
 ];
 /** Strength of bite and poison */
 export const BITE_TABLE: StageTable = [
   [11, 0.65], [21, 0.55], [30, 0.57], [33, 0.62], [38, 0.58], [42, 0.47], [50, 0.425],
   [60, 0.38], [75, 0.235], [90, 0.19], [120, 0.2], [135, 0.225], [150, 0.255],
+  [200, 0.26], [250, 0.265], [300, 0.27],
 ];
 /** Share of max HP that a cleared wave gives back */
 export const WAVE_HEAL_TABLE: StageTable = [[50, 0.08], [95, 0.037]];

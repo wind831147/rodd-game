@@ -2,7 +2,8 @@ import type { FloatingDamage, GameState, SkillDef, SkillId, SkillRuntime } from 
 import { getCombatNow } from '../../shared/devInspectClock';
 import { nextId, pushLog } from '../../shared/format';
 import { computeHeroStats } from '../hero/heroData';
-import { pushCappedVfxEvent, shouldTriggerClashSpark } from '../combat/combatVfxQueue';
+import { computeThornsRecoil } from '../enemies/enemyTraits';
+import { pushCappedVfxEvent, pushDamageFloat, shouldTriggerClashSpark } from '../combat/combatVfxQueue';
 import { isHeroSilenced, showRemainingPoison } from '../combat/combatDebuffs';
 import { applyPackDamage, getHudMainEnemy, isWaveCleared } from '../combat/combatPack';
 import { playSfx } from '../audio';
@@ -95,8 +96,39 @@ function castWhirlwind({ s, def, mult, now, nextSkills, calloutFloat, nextShakeA
     : s.pendingSkillHits;
   const nextMainEnemy = getHudMainEnemy(packRes.enemies) ?? s.enemy;
 
+  const bulwarkReduction = s.bulwarkRemaining > 0 ? getBulwarkReduction(s.skills.iron_bulwark.level) : 0;
+  let totalRecoil = 0;
+  for (const target of baseEnemies) {
+    if (target.hp > 0) {
+      totalRecoil += computeThornsRecoil({
+        target,
+        isSkill: true,
+        heroDef: stats.def,
+        heroMaxHp: stats.maxHp,
+        bulwarkReduction,
+      });
+    }
+  }
+  let nextFloats = packRes.floatingDamages;
+  let nextParty = s.party;
+  if (totalRecoil > 0 && s.party[0].hp > 1) {
+    const nextHp = Math.max(1, s.party[0].hp - totalRecoil);
+    nextParty = [{ ...s.party[0], hp: nextHp }, ...s.party.slice(1)];
+    nextFloats = pushDamageFloat(nextFloats, {
+      id: nextId(),
+      amount: totalRecoil,
+      isCrit: false,
+      isSkill: true,
+      isHeroDamage: true,
+      isDebuffCallout: true,
+      label: '⚡ 荊棘反震',
+      createdAt: now,
+    });
+  }
+
   return {
     skills: nextSkills,
+    party: nextParty,
     enemies: packRes.enemies,
     enemy: nextMainEnemy,
     pendingSkillHits: pendingHits,
@@ -108,7 +140,7 @@ function castWhirlwind({ s, def, mult, now, nextSkills, calloutFloat, nextShakeA
     lastShakeAt: nextShakeAt,
     hitStopRemaining: 0.05,
     vfxEvents: nextVfx,
-    floatingDamages: packRes.floatingDamages,
+    floatingDamages: nextFloats,
     logs: pushLog(
       s.logs,
       'skill',

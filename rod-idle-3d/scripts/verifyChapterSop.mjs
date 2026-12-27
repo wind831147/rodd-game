@@ -1,7 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-const TRAITS = ['armor', 'flurry', 'crush', 'regen'];
+const TRAITS = ['armor', 'flurry', 'crush', 'regen', 'thorns', 'berserk'];
 const ROLES = ['rush', 'poison', 'break', 'heavy'];
 const SLOTS = ['weapon', 'armor', 'accessory'];
 
@@ -23,7 +25,7 @@ export async function runChapterSopChecks({ assert, server, source }) {
   const { EnemySilhouette } = await load('enemies/EnemySilhouette.tsx');
   const { CRAFT_RECIPES } = await load('crafting/craftingData.ts');
 
-  // 1. Chapter Pack contract: contiguous 50-stage biomes, bosses, 10-group rosters, 3 recipes
+  // 1. Chapter Pack contract: contiguous 50-stage biomes, bosses, 10-group rosters, 3 recipes + icon files
   const chapterErrors = [];
   if (CAMPAIGN_MAX_STAGE !== BIOME_ORDER.length * STAGES_PER_BIOME) {
     chapterErrors.push(`CAMPAIGN_MAX_STAGE=${CAMPAIGN_MAX_STAGE} != ${BIOME_ORDER.length * STAGES_PER_BIOME}`);
@@ -87,12 +89,19 @@ export async function runChapterSopChecks({ assert, server, source }) {
     for (const r of recipes) {
       if (!r.icon.startsWith('./icons/')) {
         chapterErrors.push(`${biomeId} recipe ${r.id} icon must be relative ./icons/... (${r.icon})`);
+      } else {
+        const iconPath = path.resolve('public', r.icon.slice(2));
+        if (!fs.existsSync(iconPath)) {
+          chapterErrors.push(`${biomeId} missing icon file ${r.icon}`);
+        } else if (idx >= 3 && fs.statSync(iconPath).size > 80_000) {
+          chapterErrors.push(`${biomeId} icon ${r.icon} exceeds 80KB`);
+        }
       }
     }
   });
   assert(
     chapterErrors.length === 0,
-    `Chapter SOP: all ${BIOME_ORDER.length} biomes satisfy 50-stage pack contract (${chapterErrors.join('; ') || 'ok'})`,
+    `Chapter SOP: all ${BIOME_ORDER.length} biomes (${CAMPAIGN_MAX_STAGE} stages) satisfy 50-stage pack contract (${chapterErrors.join('; ') || 'ok'})`,
   );
 
   // 2. 9-point monster checklist across all EnemyModelIds
@@ -158,38 +167,38 @@ export async function runChapterSopChecks({ assert, server, source }) {
   );
   assert(
     bossAnchorErrors.length === 0,
-    `Chapter SOP: all ${BIOME_ORDER.length * 3} bosses carry 4 traits on existing rig anchors (${bossAnchorErrors.join('; ') || 'ok'})`,
+    `Chapter SOP: all ${BIOME_ORDER.length * 3} bosses carry ${TRAITS.length} traits on existing rig anchors (${bossAnchorErrors.join('; ') || 'ok'})`,
   );
 
-  // 3. Newcomer mesh budgets & flatShading check
-  const newcomerMeshFiles = ['ForestNewcomerMeshes.tsx', 'DesertNewcomerMeshes.tsx', 'IcefieldNewcomerMeshes.tsx'];
+  // 3. Mesh budgets & flatShading check across all mesh files
+  const meshDir = path.resolve('src/modules/enemies');
+  const meshFiles = fs.readdirSync(meshDir).filter((f) => f.endsWith('Meshes.tsx') || f === 'meshPrimitives.tsx');
   const flatShadingErrors = [];
-  for (const file of newcomerMeshFiles) {
+  for (const file of meshFiles) {
     const src = source(`modules/enemies/${file}`);
     const mats = [...src.matchAll(/<meshStandardMaterial\b[^>]*>/gs)];
-    if (mats.length === 0 || mats.some((m) => !m[0].includes('flatShading'))) {
+    if (mats.some((m) => !m[0].includes('flatShading'))) {
       flatShadingErrors.push(file);
     }
   }
   assert(
     meshBudgetErrors.length === 0 && flatShadingErrors.length === 0,
-    `Chapter SOP: all models pass mesh budgets & flatShading (${[...meshBudgetErrors, ...flatShadingErrors].join('; ') || 'ok'})`,
+    `Chapter SOP: all ${typeIds.length} models pass mesh budgets & flatShading (${[...meshBudgetErrors, ...flatShadingErrors].join('; ') || 'ok'})`,
   );
 
-  // 4. Quadruped & floating newcomer lean ceiling (normal <= 0.23, boss <= 0.15)
+  // 4. Quadruped & floating lean ceiling (normal <= 0.23, boss <= 0.15)
   const leanErrors = [];
   const idle = {
     t: 0, isTelegraphing: false, enemyNextIsSkill: false, telegraphRatio: 0,
     isMelee: false, meleeElapsed: 0, isSkill: false, skillElapsed: 0,
     isHit: false, hitStrength: 0, hitComboDir: 1,
   };
-  const newcomerIds = [
-    'forest_wasp', 'forest_boar', 'boss_horn_bison',
-    'desert_vulture', 'ice_owl', 'ice_mammoth', 'boss_fenrir_wolf',
-  ];
-  for (const id of newcomerIds) {
+  const legacyExempt = new Set(['forest_wolf', 'ice_wisp']);
+  for (const id of typeIds) {
     const profile = ENEMY_RIG_PROFILES[id];
     const tpl = ENEMY_TEMPLATES[id];
+    if (!profile || !tpl || legacyExempt.has(id)) continue;
+    if (profile.archetype !== 'quadruped' && profile.archetype !== 'floating') continue;
     const limit = tpl.tier === 'normal' ? 0.23 : 0.15;
     const poses = [false, true].map((isSkill) => ({ isTelegraphing: true, enemyNextIsSkill: isSkill, telegraphRatio: 1 }));
     for (let ms = 0; ms <= 580; ms += 10) {
@@ -204,6 +213,6 @@ export async function runChapterSopChecks({ assert, server, source }) {
   }
   assert(
     leanErrors.length === 0,
-    `Chapter SOP: quadruped & floating newcomers obey lean ceiling (${leanErrors.join('; ') || 'ok'})`,
+    `Chapter SOP: all quadruped & floating monsters obey lean ceiling (${leanErrors.join('; ') || 'ok'})`,
   );
 }

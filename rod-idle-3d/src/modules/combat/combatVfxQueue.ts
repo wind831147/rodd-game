@@ -39,6 +39,19 @@ const ENEMY_RANGED_DELAY_SEC: Partial<Record<EnemyModelId, number>> = {
   ice_wisp: 0.16,
   ice_shaman: 0.18,
   mega_frost_dragon: 0.24,
+  volcano_slime: 0.22,
+  volcano_shroom: 0.28,
+  mega_balrog_overlord: 0.22,
+  ruins_wraith: 0.18,
+  ruins_eye: 0.18,
+  ruins_gorgon: 0.2,
+  ruins_crystal: 0.22,
+  boss_rune_warden: 0.16,
+  boss_void_scorpion: 0.18,
+  mega_astral_arbiter: 0.18,
+  sanctum_wheel: 0.18,
+  sanctum_mage: 0.2,
+  mega_genesis_dragon: 0.24,
 };
 
 const ENEMY_CAST_ORIGIN_Y: Partial<Record<EnemyModelId, number>> = {
@@ -51,6 +64,19 @@ const ENEMY_CAST_ORIGIN_Y: Partial<Record<EnemyModelId, number>> = {
   boss_sand_pharaoh: 2.05,
   mega_sun_sphinx: 2.15,
   mega_frost_dragon: 2.25,
+  volcano_slime: 0.68,
+  volcano_shroom: 0.95,
+  mega_balrog_overlord: 2.15,
+  ruins_wraith: 1.25,
+  ruins_eye: 1.3,
+  ruins_gorgon: 1.3,
+  ruins_crystal: 1.25,
+  boss_rune_warden: 2.05,
+  boss_void_scorpion: 1.65,
+  mega_astral_arbiter: 2.25,
+  sanctum_wheel: 1.25,
+  sanctum_mage: 1.3,
+  mega_genesis_dragon: 2.25,
 };
 
 function evictOldestMatching(

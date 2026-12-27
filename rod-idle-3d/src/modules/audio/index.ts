@@ -1,3 +1,4 @@
+import type { BiomeId } from '../../shared/types';
 import type { AudioBiome, SfxType } from './audioEngine';
 import { canPlayThrottled, getReadyBus, initAudioUnlock } from './audioEngine';
 import {
@@ -26,15 +27,23 @@ import {
 export { initAudioUnlock };
 export type { AudioBiome, SfxType };
 
+function toAudioBiome(biome: BiomeId): AudioBiome {
+  if (biome === 'volcano') return 'desert';
+  if (biome === 'ruins') return 'forest';
+  if (biome === 'sanctum') return 'icefield';
+  return biome;
+}
+
 export function playSfx(
   type: SfxType,
   muted: boolean,
-  biome: AudioBiome = 'forest',
+  biome: BiomeId = 'forest',
 ): void {
   if (muted) return;
 
   const bus = getReadyBus();
   if (!bus) return;
+  const audioBiome = toAudioBiome(biome);
 
   try {
     if (!canPlayThrottled(type)) return;
@@ -49,13 +58,13 @@ export function playSfx(
         playCrit(bus, now);
         break;
       case 'footstep':
-        playFootstep(bus, now, biome);
+        playFootstep(bus, now, audioBiome);
         break;
       case 'monster_cry':
-        playMonsterCry(bus, now, biome);
+        playMonsterCry(bus, now, audioBiome);
         break;
       case 'boss_roar':
-        playBossRoar(bus, now, biome);
+        playBossRoar(bus, now, audioBiome);
         break;
       case 'boss_spawn':
         playBossSpawn(bus, now);

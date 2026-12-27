@@ -77,6 +77,9 @@ const EQUIP_PREFIXES: Record<BiomeId, string[]> = {
   forest: ['翠綠', '古樹', '蒼狼', '密林'],
   desert: ['烈陽', '沙海', '法老', '黃金'],
   icefield: ['永凍', '極地', '寒霜', '冰晶'],
+  volcano: ['熔岩', '黑曜', '獄炎', '焚世'],
+  ruins: ['星隕', '幽光', '符文', '太古'],
+  sanctum: ['星穹', '雲巔', '聖殿', '創世'],
 };
 
 const SLOT_NAMES: Record<EquipSlot, string[]> = {

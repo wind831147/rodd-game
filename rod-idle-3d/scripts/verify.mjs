@@ -285,12 +285,12 @@ try {
     `Relative defense mitigation stays proportional at 1M scale (got ${highMit})`,
   );
 
-  const iceWeapon = CRAFT_RECIPES.find((r) => r.id === 'craft_ice_weapon');
-  const endlessEff = getRecipeEffectiveStage(iceWeapon, 180);
-  const endlessCost = getRecipeDynamicCost(iceWeapon, 180);
+  const sanctumWeapon = CRAFT_RECIPES.find((r) => r.id === 'craft_sanctum_weapon');
+  const endlessEff = getRecipeEffectiveStage(sanctumWeapon, 330);
+  const endlessCost = getRecipeDynamicCost(sanctumWeapon, 330);
   assert(
-    endlessEff === 180 && endlessCost.goldCost > getRecipeDynamicCost(iceWeapon, 150).goldCost,
-    `Icefield crafting scales dynamically in endless mode (#180 cost=${endlessCost.goldCost})`,
+    endlessEff === 330 && endlessCost.goldCost > getRecipeDynamicCost(sanctumWeapon, 300).goldCost,
+    `Sanctum crafting scales dynamically in endless mode (#330 cost=${endlessCost.goldCost})`,
   );
 
   // V7.2 Offline & Background Idle System checks
@@ -356,13 +356,16 @@ try {
     `claimOfflineSummary credits rewards cleanly (gold=${stClaimed.gold})`,
   );
 
-  // V7.14 150-stage balance simulation. Every rule comes from the real modules (see balanceSim.mjs):
+  // V8.0 300-stage balance simulation. Every rule comes from the real modules (see balanceSim.mjs):
   //   idle       never upgrades                     -> must fall early
   //   attackOnly ATK/crit/ASPD only                 -> falls at the first trait Boss; with retries, far more defeats
-  //   even       spreads gold, one build            -> MEANT to lose to Bosses, farm, and get through
+  //   even       spreads gold, one build            -> MEANT to lose to Bosses, farm, and get through S300
   //   switcher   even mob build + own Boss build    -> must do better than `even`
   const EMPTY_EQUIPPED = { weapon: null, armor: null, accessory: null };
-  const { runSim } = createBalanceSim({ getStageWaveConfig,
+  const { CAMPAIGN_MAX_STAGE } = await server.ssrLoadModule('/src/modules/world/worldData.ts');
+  const { runSim } = createBalanceSim({
+    CAMPAIGN_MAX_STAGE,
+    getStageWaveConfig,
     ...heroData,
     ...heroBuilds,
     ...enemyData,
@@ -411,11 +414,9 @@ try {
     !glassRes.cleared && glassRes.diedAt >= 20 && glassRes.diedAt <= 40,
     `Attack-only player first dies at stage #${glassRes.diedAt} (Lv.${glassRes.finalLevel}, required S20..S40)`,
   );
-  // Regression guards, not design targets: the defeat counts, retry limit and ratios below are set around
-  // the current simulation (even 19, two builds 13, attack-only 48). Re-derive them after a balance change.
   assert(
-    evenRes.cleared && evenRes.bossDeaths >= 15 && evenRes.bossDeaths <= 28,
-    `Even build is stopped by Bosses but clears S150 after farming (${evenRes.bossDeaths} Boss defeats in 15..28, final Lv.${evenRes.finalLevel})`,
+    evenRes.cleared && evenRes.bossDeaths >= 24 && evenRes.bossDeaths <= 65,
+    `Even build is stopped by Bosses but clears S${CAMPAIGN_MAX_STAGE} after farming (${evenRes.bossDeaths} Boss defeats in 24..65, final Lv.${evenRes.finalLevel})`,
   );
   const worstBoss = Math.max(...Object.values(evenRes.deaths));
   assert(worstBoss <= 8, `Even build never needs more than 8 retries on one stage (worst ${worstBoss})`);
@@ -434,26 +435,22 @@ try {
   );
 
   const normalMinHps = Object.entries(evenRes.stageMinHp)
-    .filter(([st]) => Number(st) >= 31 && Number(st) <= 140)
+    .filter(([st]) => Number(st) >= 31 && Number(st) <= 290)
     .map(([, pct]) => pct);
   const normalMinHpAvg = normalMinHps.reduce((a, b) => a + b, 0) / Math.max(1, normalMinHps.length);
-  // V7.23 wants 55-75% in the real engine (was 75-82%). This simplified sim refreshes skill cooldowns every
-  // wave and reads about ten points milder
   assert(
-    normalMinHpAvg >= 68 && normalMinHpAvg <= 82,
-    `Normal stages S31-S140 apply real HP pressure (avg MinHP ${normalMinHpAvg.toFixed(1)}% in 68%..82%)`,
+    normalMinHpAvg >= 66 && normalMinHpAvg <= 82,
+    `Normal stages S31-S290 apply real HP pressure (avg MinHP ${normalMinHpAvg.toFixed(1)}% in 66%..82%)`,
   );
 
-  // Upper limits only (no face-tanking). The even build often just wins after retries, so there is no
-  // lower MinHP limit; the defeat counts above bound the hard side.
-  for (const st of [30, 80, 130]) {
+  for (const st of [30, 80, 130, 180, 230, 280]) {
     const cp = evenRes.checkpoints[st];
     assert(
       cp && cp.minHpPct <= 78,
       `Major Boss S${st} cannot be face-tanked (MinHP ${cp?.minHpPct.toFixed(1)}% <= 78%)`,
     );
   }
-  for (const st of [50, 100, 150]) {
+  for (const st of [50, 100, 150, 200, 250, 300]) {
     const cp = evenRes.checkpoints[st];
     assert(
       cp && cp.minHpPct <= 58,
@@ -461,18 +458,21 @@ try {
     );
   }
 
-  const cp150 = evenRes.checkpoints[150];
+  for (const st of [150, 200, 250, 300]) {
+    const cp = evenRes.checkpoints[st];
+    assert(
+      cp && cp.ttkSec >= 24 && cp.ttkSec <= 50,
+      `Stage ${st} Mega Boss TTK fits RO rhythm (${cp?.ttkSec.toFixed(1)}s)`,
+    );
+  }
+  const cp300 = evenRes.checkpoints[300];
   assert(
-    cp150 && cp150.atkBodyShare >= 0.38 && cp150.hpBodyShare >= 0.4,
-    `Stage 150 hero+upgrade share stays balanced (ATK ${Math.round((cp150?.atkBodyShare ?? 0) * 100)}%, HP ${Math.round((cp150?.hpBodyShare ?? 0) * 100)}%)`,
+    cp300 && cp300.atkBodyShare >= 0.38 && cp300.hpBodyShare >= 0.4,
+    `Stage 300 hero+upgrade share stays balanced (ATK ${Math.round((cp300?.atkBodyShare ?? 0) * 100)}%, HP ${Math.round((cp300?.hpBodyShare ?? 0) * 100)}%)`,
   );
   assert(
-    cp150 && cp150.ttkSec >= 24 && cp150.ttkSec <= 50,
-    `Stage 150 Mega Boss TTK fits RO rhythm (${cp150?.ttkSec.toFixed(1)}s)`,
-  );
-  assert(
-    cp150 && cp150.maxMitDmg > 10,
-    `Stage 150 Mega Boss deals meaningful mitigated damage (${cp150?.maxMitDmg})`,
+    cp300 && cp300.maxMitDmg > 10,
+    `Stage 300 Mega Boss deals meaningful mitigated damage (${cp300?.maxMitDmg})`,
   );
   // Enemy 3D Rig & R3F Zero-Leakage Guardrails
   const enemyModelSrc = fs.readFileSync(path.join(root, 'modules/enemies/EnemyModel.tsx'), 'utf8');
@@ -901,17 +901,16 @@ try {
     BOSS_ATK_MULT_BY_STAGE, computeEnemyHitDamage, computeEnemyRegenHp, computeHitOnEnemy,
     getBossAtkMultiplier, getBossTrait, getEnemySkillCadence,
   } = enemyTraits;
-  const traitOrder = [10, 20, 30, 40, 50, 60, 150, 160, 170].map((st) => getBossTrait(st) ?? 'none').join(',');
+  const traitOrder = [10, 20, 30, 40, 50, 60, 150, 160, 170, 180, 190, 200, 210, 300].map((st) => getBossTrait(st) ?? 'none').join(',');
   assert(
-    traitOrder === 'none,armor,flurry,crush,regen,armor,flurry,crush,regen',
-    `Boss traits cycle armor/flurry/crush/regen from S20 and past S150 (${traitOrder})`,
+    traitOrder === 'none,armor,flurry,crush,regen,armor,flurry,thorns,armor,berserk,flurry,crush,regen,berserk',
+    `Boss traits keep 4-trait cycle S20-S150 and expand to 6-trait cycle from S160 (${traitOrder})`,
   );
   assert(
-    Object.keys(BOSS_ATK_MULT_BY_STAGE).length === 15 &&
+    Object.keys(BOSS_ATK_MULT_BY_STAGE).length === 30 &&
       getBossAtkMultiplier(10) === 1.6 && getBossAtkMultiplier(70) === 2 &&
-      getBossAtkMultiplier(160) === 1.42 && getBossAtkMultiplier(170) === 1.95 &&
-      getBossAtkMultiplier(180) === 1.789 && getBossAtkMultiplier(190) === 0.85,
-    'Boss ATK multipliers cover S10-S150 and reuse the last value per trait beyond',
+      getBossAtkMultiplier(310) === enemyTraits.UNCALIBRATED_ENDLESS_BOSS_ATK_MULT.flurry,
+    'Boss ATK multipliers cover S10-S300 and reuse calibrated endless values beyond',
   );
   assert(
     createEnemyWaveForStage(50, 0).slice(1).every((e) => e.isEscort && !e.trait),
@@ -988,11 +987,11 @@ try {
   const [escort90, plainEscort90] = hpWithout(90, 1);
   assert(
     wantHpTable.every((v, i) => getBossHpMultiplier(20 + i * 10) === v) &&
-      Object.keys(hpTable).length === 14 &&
+      Object.keys(hpTable).length === 29 &&
       getBossHpMultiplier(10) === 1 && getBossHpMultiplier(55) === 1 &&
-      [160, 170, 180, 190].map(getBossHpMultiplier).join() === '1.3,0.95,0.74,0.842' &&
+      getBossHpMultiplier(310) === enemyTraits.UNCALIBRATED_ENDLESS_BOSS_HP_MULT.flurry &&
       Math.abs(boss100 / plain100 - 0.7) < 0.001 && escort90 === plainEscort90,
-    `Boss HP multipliers cover S20-S150, reuse the last value per trait beyond, and touch only the Boss (S100 x${(boss100 / plain100).toFixed(2)})`,
+    `Boss HP multipliers cover S20-S300, reuse calibrated endless values beyond, and touch only the Boss (S100 x${(boss100 / plain100).toFixed(2)})`,
   );
 
   const { describeTraitPlacement, getTraitBuildLabel, isBuildMismatched, placeFreePointsByTrait } = await server.ssrLoadModule(
@@ -1383,11 +1382,11 @@ try {
     `Boss hit flash stays weak, at least 300 ms apart and ends by itself (${flashStarts.length} flashes in 3 s of 6 hits per second)`,
   );
   const bossIds = Object.values(ENEMY_TEMPLATES).filter((e) => e.id.startsWith('boss_') || e.id.startsWith('mega_')).map((e) => e.id);
-  const pieceCounts = bossIds.flatMap((id) => ['armor', 'flurry', 'crush', 'regen'].map((trait) => getTraitPieces(id, trait).length));
+  const pieceCounts = bossIds.flatMap((id) => ['armor', 'flurry', 'crush', 'regen', 'thorns', 'berserk'].map((trait) => getTraitPieces(id, trait).length));
   assert(
     bossIds.length === BIOME_ORDER.length * 3 && pieceCounts.every((n) => n >= 2 && n <= 6) &&
       getTraitPieces('boss_moss_golem', null).length === 0 && getTraitPieces('forest_slime', 'armor').length === 0,
-    `Every Boss body shows every trait with 2 to 6 parts, other enemies show none (${pieceCounts.join()})`,
+    `Every Boss body shows all 6 traits with 2 to 6 parts, other enemies show none (${bossIds.length} bosses)`,
   );
 
   await runChapterSopChecks({ assert, server, source });
@@ -1430,8 +1429,53 @@ try {
     'V7.24: Sunder Thrust prioritizes Boss directly over living escorts',
   );
   assert(
-    getZoneDisplayName(10) === '翠綠森林' && getZoneDisplayName(157) === '翠綠森林・輪迴II',
-    `V7.24: Endless zone name shows 輪迴 badge (${getZoneDisplayName(157)})`,
+    getZoneDisplayName(10) === '翠綠森林' && getZoneDisplayName(157) === '熔岩黑曜火山' && getZoneDisplayName(307) === '翠綠森林・輪迴II',
+    `V8.0: Endless zone name shows 輪迴 badge past #300 (${getZoneDisplayName(307)})`,
+  );
+
+  // V8.0 Phase 2: Legacy #151+ endless save lossless alignment migration
+  const highGear = createEquipmentItem(165, 'icefield', 'weapon', 'legendary');
+  const legacyEndlessHero = { ...INITIAL_HERO, level: 82, hp: 5000, upgrades: { atkLevel: 72, hpLevel: 72, defLevel: 72, critLevel: 49, aspdLevel: 48 } };
+  const legacyEndlessCode = btoa(unescape(encodeURIComponent(JSON.stringify({
+    stage: 160,
+    maxStageReached: 168,
+    clearedFinalBoss: true,
+    isFarmingFallback: true,
+    party: [legacyEndlessHero],
+    equipped: { weapon: highGear, armor: null, accessory: null },
+    gold: 9_876_543,
+    materials: 321,
+  }))));
+  const legacyMigOk = useGameStore.getState().importSaveCode(legacyEndlessCode);
+  const stMig = useGameStore.getState();
+  assert(
+    legacyMigOk &&
+      stMig.stage === 151 &&
+      stMig.maxStageReached === 151 &&
+      stMig.biome === 'volcano' &&
+      stMig.campaignCap === 300 &&
+      stMig.clearedFinalBoss === false &&
+      stMig.isFarmingFallback === false &&
+      stMig.party[0].level === 82 &&
+      stMig.gold === 9_876_543 &&
+      stMig.materials === 321 &&
+      stMig.equipped.weapon?.stageFound === 165,
+    `V8.0: Legacy #160 endless save losslessly aligns to #151 Volcano while keeping Lv.82 & #165 gear`,
+  );
+  const v8Code = btoa(unescape(encodeURIComponent(JSON.stringify({
+    stage: 180,
+    maxStageReached: 185,
+    campaignCap: 300,
+    party: [legacyEndlessHero],
+    equipped: { weapon: highGear, armor: null, accessory: null },
+    gold: 1_234_567,
+    materials: 99,
+  }))));
+  const v8Ok = useGameStore.getState().importSaveCode(v8Code);
+  const stV8 = useGameStore.getState();
+  assert(
+    v8Ok && stV8.stage === 180 && stV8.maxStageReached === 185 && stV8.campaignCap === 300,
+    `V8.0: Modern campaignCap=300 save at #180 stays at #180 without realignment`,
   );
 
   assert(

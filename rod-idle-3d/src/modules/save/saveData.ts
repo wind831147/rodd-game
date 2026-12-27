@@ -55,6 +55,8 @@ export interface SavePayload {
   gold?: number;
   materials?: number;
   clearedFinalBoss?: boolean;
+  /** V8.0: campaign cap version when this save was written; missing in legacy V7 saves (150) */
+  campaignCap?: number;
   lastSavedAt?: number;
 }
 

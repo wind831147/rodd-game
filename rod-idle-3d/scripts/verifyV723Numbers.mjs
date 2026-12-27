@@ -4,13 +4,13 @@ import { skillKit } from './skillKit.mjs';
 
 /** The numbers of V7.23, written down a second time. Change them only together with a new run of every simulated player */
 const TABLES = {
-  MOB_ATK_TABLE: '11:0.8 30:0.6 37:0.7 42:0.68 50:0.62 60:0.58 75:0.645 95:0.62 120:0.625 150:0.56',
-  BITE_TABLE: '11:0.65 21:0.55 30:0.57 33:0.62 38:0.58 42:0.47 50:0.425 60:0.38 75:0.235 90:0.19 120:0.2 135:0.225 150:0.255',
+  MOB_ATK_TABLE: '11:0.8 30:0.6 37:0.7 42:0.68 50:0.62 60:0.58 75:0.645 95:0.62 120:0.625 150:0.56 200:0.55 250:0.54 300:0.53',
+  BITE_TABLE: '11:0.65 21:0.55 30:0.57 33:0.62 38:0.58 42:0.47 50:0.425 60:0.38 75:0.235 90:0.19 120:0.2 135:0.225 150:0.255 200:0.26 250:0.265 300:0.27',
   WAVE_HEAL_TABLE: '50:0.08 95:0.037',
   MOB_GOLD_TABLE: '33:1 36:1.05 39:1.05 43:1',
 };
-/** Every normal wave as approved (V8.0 Phase 1 added desert/icefield rosters on S61-100 & S111-150) */
-const NORMAL_WAVES = { '11-50': '89185fefba8c6b03e050ee6585caad87b0fb48fc', '51-150': 'e47d3c67a1f64a41342a56181bcf8dbfbf96e0cd', '151-200': '939436897103d99e4420317a8a810405bcb83dd6' };
+/** Every normal wave as approved (V8.0 Phase 2 keeps S11-150 100% identical and adds S151-300 / S301-350) */
+const NORMAL_WAVES = { '11-50': '89185fefba8c6b03e050ee6585caad87b0fb48fc', '51-150': 'e47d3c67a1f64a41342a56181bcf8dbfbf96e0cd' };
 const FULL_SKILL_BITE = { rush: 0.12, poison: 0.05, break: 0.08, heavy: 0.13 };
 
 export async function runV723NumberChecks({ check, timed, load, put, face, step, poison, g, useGameStore }) {

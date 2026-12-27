@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { formatNum } from '../../shared/format';
-import type { SkillId } from '../../shared/types';
+import type { EnemyTraitId, SkillId } from '../../shared/types';
 import { blockHeldKey, useTimedConfirm } from '../../shared/ui/useTimedConfirm';
 import { useGameStore } from '../../store/gameStore';
 import { TRAIT_META, getBossTrait } from '../enemies/enemyTraits';
@@ -19,11 +19,13 @@ import {
 
 const BLOCK_TEXT = { ...RESET_BLOCK_TEXT, ...TOGGLE_BLOCK_TEXT };
 
-const TRAIT_REASON: Record<'armor' | 'flurry' | 'crush' | 'regen', string> = {
+const TRAIT_REASON: Record<EnemyTraitId, string> = {
   armor: '原理：岩甲會抵銷小額連擊，靠裂甲突刺破甲＋高單發傷害貫穿。',
   flurry: '原理：裂傷依最大生命 % 扣血，撐高防禦可減傷，盲目堆血反而更痛。',
   crush: '原理：重擊技能極痛且具前搖，不動壁壘可自動舉盾擋下大半技傷。',
   regen: '原理：裂甲突刺可壓制 60% 再生回血，搭配高輸出火力壓過回血線。',
+  thorns: '原理：技能命中會反震自身，撐高防禦並帶裂甲突刺＋不動壁壘大幅壓低反震。',
+  berserk: '原理：半血以下攻擊與攻速飆升，帶不動壁壘擋下狂暴技能並快速斬殺。',
 };
 
 function getRebuildLabel(

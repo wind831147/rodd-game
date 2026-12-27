@@ -12,6 +12,36 @@
 
 ---
 
+## V8.0 Phase 2（2026-12-27）— 主線擴充至 300 關（6 章、54 魔物、18 Boss）、2 大新特性、9 張鍛造圖示與舊無盡存檔無損遷移
+- **改動重點**：
+  - **安全拆檔（零超 500 行、零循環依賴）**：
+    - `combatSimulation.ts`（494 → 364 行）：高倍速子步進改為單層 `for` 迴圈，拆出 `src/modules/combat/combatStageAdvance.ts`（195 行）。
+    - `enemyTemplates.ts`（311 → 8 行）：拆分為 `earlyEnemyTemplates.ts`（Ch.1–3, 311 行）＋ `lateEnemyTemplates.ts`（Ch.4–6, 310 行）。
+    - `SunnyRainWeather3D.tsx`（350 → 279 行）：抽出 `src/modules/world/skyMatrix.ts`（122 行，6 生態區 × 4 天氣 = 24 組光影，全雨天維持 `dirIntensity >= 1.46` / `hemiIntensity >= 1.16`）。
+    - 新增 `src/modules/world/LateBiomeProps3D.tsx`（241 行：`VolcanoProps`、`RuinsProps`、`SanctumProps`）與 `src/modules/enemies/meshPrimitives.tsx`（83 行）；`audio/index.ts` 將 `volcano/ruins/sanctum` 對應至既有 `AudioBiome` 不碰白名單 `worldUiSfx.ts`。
+  - **三大新章節（`CAMPAIGN_MAX_STAGE = 300`）與 9 張傳說裝備圖示**：
+    - 新增第 4 章 **`volcano`（熔岩黑曜火山，151–200）**、第 5 章 **`ruins`（幽光星隕古遺跡，201–250）**、第 6 章 **`sanctum`（雲巔星穹聖殿，251–300）** 三座浮空島主題、外圈裝飾與天氣輪替；DEV 跳關清單擴充至 `#1..#300`。
+    - `craftingData.ts` 新增 9 件傳說配方（`minStage` `155/155/175`、`205/205/225`、`255/255/275`），並透過 `icon:render` 產出 9 張 512×512 `< 35 KB` `.jpg` 圖示至 `public/icons/{volcano,ruins,sanctum}_{weapon,armor,accessory}.jpg`。
+  - **27 隻新 Low-Poly 3D 魔物（全 54 隻完整落實 9 點必補清單）**：
+    - 新增 `VolcanoEnemyMeshes.tsx`（269 行）、`RuinsEnemyMeshes.tsx`（297 行）、`SanctumEnemyMeshes.tsx`（291 行），由 `EnemySilhouette.tsx` 路由；全部符合面數預算、`flatShading`、接地 `y = 0`、Mega Boss 頭眼 `< 2.85`、四足／飛行 `leanScale` 與 18 Boss × 6 特性錨點。
+  - **S160+ 兩大新 Boss 特性（`⚡ 荊棘 thorns` 與 `🔥 狂暴 berserk`）**：
+    - `S20–S150` 維持 4 特性與波次雜湊 100% 不變；`S160+` 改走 6 特性循環 `['thorns', 'armor', 'berserk', 'flurry', 'crush', 'regen']`。
+    - `computeThornsRecoil` 接線於 `combatPendingHits.ts` 與 `skillCast.ts`（旋風斬首擊），技能命中反震非致命自傷（鉗制 `>= 1` HP）並跳出 `⚡ 荊棘反震` 浮字；`getBerserkFactor` 接線於 `combatEnemyTurn.ts`，半血以下線性提升 Boss 攻擊（最高 `+50%`）與攻速（最高 `+32%`）；`BossTraitParts.tsx` 補齊 `spike` 紫尖刺與赤紅狂暴光點，`NextBossCard.tsx` / `traitBuild.ts` / `skillSets.ts` / `earlyStages.ts` / `EnemyModel.tsx` 全鏈路同步。
+  - **舊 `#151+` 無盡存檔無損對齊遷移**：
+    - `SaveSlice` / `SavePayload` / `gameStore.ts`（`partialize` 與 `merge` 顯式 `campaignCap: undefined`）加入 `campaignCap: 300`；`restoreProgress` 偵測舊無盡存檔（`campaignCap ?? 150 < 300` 且 `stage > 150 || maxStageReached > 150`）時保留全部角色等級、屬性、金幣、`💎`、技能與高關卡裝備，對齊至 `#151` 熔岩黑曜火山入口，並於 `rehydrateGameState` 一併將 `killsInStage` 歸零（與 `importSaveCode` 一致）。
+  - **151–300 關平衡校準與 Track 1 真實引擎收斂（S1–150 與 Lv.1–76 零變動）**：
+    - `heroData.ts` 針對 `lv > 76` 套用有上限平台的平滑後期成長（`lateBodyMult = 1.0265^(lv-76)`、`lateHpUpMult = 1.019^(lv-76) × (1 + 2.85 × min(1, (lv-76)/36))`、`lateDefUpMult = 1.029^(lv-76) × (1 + 3.0 × min(1, (lv-76)/6))`），根除 `boss` 配點血量指數爆炸問題；`Lv.81–145` 經驗斜率 `1.208`、`Lv.76–145` 金幣斜率 `1.132`。
+    - `enemyData.ts` 對 `stage > 150` 分層套用 `lateCampaignAtk`（Boss `1.0046^n`、一般怪 `1.0020^n`、精英 `0.9968^n`），消除 Ch.5 精英怪難度反超 Boss；`enemyTraits.ts` 校準 `BOSS_ATK_MULT_BY_STAGE[160..300]` 與 `BOSS_HP_MULT_BY_STAGE[160..300]`。
+- **影響模組**：`shared/`、`audio/`、`world/`、`equipment/`、`crafting/`、`enemies/`、`hero/`、`skills/`、`combat/`、`save/`、`store/`、`public/icons/`、`scripts/`、`docs/`。
+- **驗證結果**：
+  - `npm --prefix rod-idle-3d run build`：PASS（`tsc -b && vite build` 零錯誤，gzip `449.41 kB`）。
+  - `npm --prefix rod-idle-3d run verify`：ALL PASSED（0 循環依賴、0 缺漏 CSS、0 檔超 500 行、Chapter SOP 6 章 300 關 54 魔物 18 Boss × 6 特性全通過、舊 `#160` 存檔遷移與 V8 `#180` 保留全通過；1–300 關五流派回歸：無強化 S7 陣亡、只點攻擊 S20 首敗且 79 敗／70.8 分鐘、平均配點 43 敗／0 非 Boss 敗／41.5 分鐘／Lv.143 全破、兩套配點 18 敗／10.5 分鐘全破、一般關 S31–290 平均 MinHP `78.7%`、S200/S250/S300 TTK `24.2s / 28.8s / 24.5s`、MinHP `6.3% / 8.5% / 11.9%`、S300 體質佔比 `ATK 41% / HP 41%`）。
+  - **Track 1 真實引擎 5 種子遙測（`probe_v80_p2.mjs`）**：1–300 關通關率 `100%`（5/5）、平均終局 `Lv.140`、總戰敗 `10.4`、期末 `💎` 結餘 `40.4`（`< 300`）、Ch.5 `S225 / S245` 精英死亡 `0 / 0`；里程碑 Boss：`S160` `29.23s / 38.9%`、`S180` `40.51s / 61.5%`、`S200` `46.25s / 57.3%`、`S250` `43.47s / 51.7%`、`S300` `40.01s / 56.0%`（消除 `98.5%` 臉坦與 S200 `56.55s` 拖時）。
+- **交接備註**：
+  - 所有實作與自檢已完成，未執行 `git commit` / `git push`，待審查者複核與使用者實機測試同意後再推送。
+
+---
+
 ## V8.0 Phase 1（2026-12-27）— 章節擴充 SOP 落地、解除 150 關耦合、沙漠／冰原 8 隻新 Low-Poly 3D 魔物補齊
 - **改動重點**：
   - **章節與魔物擴充 SOP Skill**：新增 `.agents/skills/chapter-expansion-pipeline/SKILL.md`（同步 `.claude/skills/chapter-expansion-pipeline` 連結與 `AGENTS.md` 第 13 項），定義 50 關 Chapter Pack 契約與單隻魔物 9 點必補清單。

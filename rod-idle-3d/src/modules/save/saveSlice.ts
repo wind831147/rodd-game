@@ -5,7 +5,7 @@ import { createEnemyWaveForStage } from '../enemies/enemyData';
 import { getStageWaveConfig } from '../enemies/stageWaves';
 import { getHudMainEnemy } from '../combat/combatPack';
 import { NO_RETREAT_MEMORY } from '../combat/retreatRule';
-import { getBiomeForStage, getWeatherForStage, getZoneDisplayName } from '../world/worldData';
+import { CAMPAIGN_MAX_STAGE, getBiomeForStage, getWeatherForStage, getZoneDisplayName } from '../world/worldData';
 import { createFreshSkills } from '../skills/skillsData';
 import { createFreshSkillSet } from '../skills/skillSets';
 import { playSfx } from '../audio';
@@ -32,6 +32,7 @@ export interface SaveSlice {
   hasExistingSave: boolean;
   clearedFinalBoss: boolean;
   showVictoryModal: boolean;
+  campaignCap: number;
   startGameFromTitle: () => void;
   returnToTitle: () => void;
   openSaveModal: () => void;
@@ -54,6 +55,7 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
   hasExistingSave: false,
   clearedFinalBoss: false,
   showVictoryModal: false,
+  campaignCap: CAMPAIGN_MAX_STAGE,
 
   startGameFromTitle: () => {
     const s = get();
@@ -117,6 +119,7 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       bossTimer: 0,
       clearedFinalBoss: false,
       showVictoryModal: false,
+      campaignCap: CAMPAIGN_MAX_STAGE,
       party: [freshHero],
       equipped: { ...INITIAL_EQUIPPED },
       inventory: [],
@@ -296,14 +299,13 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       armor: normalizeItem(eq.armor),
       accessory: normalizeItem(eq.accessory),
     };
-    const { hasFallen: _, ...progress } = restoreProgress({ ...decoded, equipped: normalizedEquipped });
+    const { hasFallen: _, aligned: __, ...progress } = restoreProgress({ ...decoded, equipped: normalizedEquipped });
     const { stage } = progress;
     const biome = getBiomeForStage(stage);
     const importedWave = createEnemyWaveForStage(stage, 0);
     if (!backupCurrentSave(s, reason)) return false;
     playSfx('upgrade', s.muted, biome.id);
     set({
-      maxStageReached: decoded.maxStageReached ?? decoded.stage,
       biome: biome.id,
       zoneName: getZoneDisplayName(stage),
       weather: getWeatherForStage(stage),
@@ -346,7 +348,6 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       focusBoss: decoded.focusBoss === true,
       gold: decoded.gold ?? 0,
       materials: decoded.materials ?? 0,
-      clearedFinalBoss: Boolean(decoded.clearedFinalBoss),
       offlineSummary: null,
       showVictoryModal: false,
       activeTab: null,

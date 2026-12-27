@@ -70,15 +70,20 @@ export function computeHeroStats(
   const level = Math.max(1, hero.level);
   const { atkLevel, hpLevel, defLevel, critLevel, aspdLevel } = hero.upgrades;
 
-  const levelScale = Math.pow(1.053, level - 1);
+  const lateBodyMult = (lv: number) => (lv > 76 ? Math.pow(1.0265, lv - 76) : 1);
+  const lateHpUpMult = (lv: number) =>
+    lv > 76 ? Math.pow(1.019, lv - 76) * (1 + 2.85 * Math.min(1, (lv - 76) / 36)) : 1;
+  const lateDefUpMult = (lv: number) =>
+    lv > 76 ? Math.pow(1.029, lv - 76) * (1 + 3.0 * Math.min(1, (lv - 76) / 6)) : 1;
+  const levelScale = Math.pow(1.053, level - 1) * lateBodyMult(level);
   // Linear base HP/DEF cushion that falls behind the exponential hpLevel/defLevel growth later on
   const baseAtk = (11 + (level - 1) * BASE_ATK_PER_LEVEL) * levelScale;
-  const baseHp = 125 + (level - 1) * BASE_HP_PER_LEVEL;
-  const baseDef = 2.5 + (level - 1) * BASE_DEF_PER_LEVEL;
+  const baseHp = (125 + (level - 1) * BASE_HP_PER_LEVEL) * lateBodyMult(level);
+  const baseDef = (2.5 + (level - 1) * BASE_DEF_PER_LEVEL) * lateBodyMult(level);
 
-  const atkUpgradeBonus = Math.max(0, atkLevel - 1) * ATK_UPGRADE_COEF * Math.pow(1.0535, atkLevel - 1);
-  const hpUpgradeBonus = Math.max(0, hpLevel - 1) * HP_UPGRADE_COEF * Math.pow(1.053, hpLevel - 1);
-  const defUpgradeBonus = Math.max(0, defLevel - 1) * DEF_UPGRADE_COEF * Math.pow(1.053, defLevel - 1);
+  const atkUpgradeBonus = Math.max(0, atkLevel - 1) * ATK_UPGRADE_COEF * Math.pow(1.0535, atkLevel - 1) * lateBodyMult(atkLevel);
+  const hpUpgradeBonus = Math.max(0, hpLevel - 1) * HP_UPGRADE_COEF * Math.pow(1.053, hpLevel - 1) * lateHpUpMult(hpLevel);
+  const defUpgradeBonus = Math.max(0, defLevel - 1) * DEF_UPGRADE_COEF * Math.pow(1.053, defLevel - 1) * lateDefUpMult(defLevel);
 
   let equipAtk = 0;
   let equipHp = 0;
@@ -179,13 +184,19 @@ export function countEffectiveLevels(
 
 export function getUpgradeCost(upgradeLevel: number): number {
   const lv = Math.max(0, Math.floor(upgradeLevel));
-  // Smooth 3-tier gold sink matching RO leveling slowdown so S60-S150 UpCap% stays ~75%-88%
+  // Smooth multi-tier gold sink matching RO leveling slowdown so S60-S300 UpCap% stays ~75%-88%
   const t1 = Math.min(lv, 18);
   const t2 = Math.max(0, Math.min(lv, 35) - 18);
   const t3 = Math.max(0, Math.min(lv, 75) - 35);
-  const t4 = Math.max(0, lv - 75);
+  const t4 = Math.max(0, Math.min(lv, 145) - 75);
+  const t5 = Math.max(0, lv - 145);
   const expCost =
-    18 * Math.pow(1.108, t1) * Math.pow(1.185, t2) * Math.pow(1.218, t3) * Math.pow(1.155, t4);
+    18 *
+    Math.pow(1.108, t1) *
+    Math.pow(1.185, t2) *
+    Math.pow(1.218, t3) *
+    Math.pow(1.132, t4) *
+    Math.pow(1.155, t5);
   return Math.round(expCost + lv * 10);
 }
 
@@ -248,6 +259,11 @@ export function getExpToNextLevel(level: number): number {
     return Math.round(lv62 * Math.pow(1.215, lv - 62));
   }
   const lv80 = lv62 * Math.pow(1.215, 18);
-  // Tier 4 (Lv.81+): classic RO high-level grind
-  return Math.round(lv80 * Math.pow(1.36, lv - 80));
+  // Tier 4a (Lv.81-145): V8.0 Ch.4-6 campaign curve (S300 finishes ~Lv.136-142)
+  if (lv <= 145) {
+    return Math.round(lv80 * Math.pow(1.208, lv - 80));
+  }
+  const lv145 = lv80 * Math.pow(1.208, 65);
+  // Tier 4b (Lv.146+): classic RO high-level endless grind
+  return Math.round(lv145 * Math.pow(1.34, lv - 145));
 }

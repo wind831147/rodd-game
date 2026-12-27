@@ -15,6 +15,7 @@ import { HEAVY_WARNING_SECONDS, computeBiteDamage, getBiteShare } from '../enemi
 import {
   computeEnemyHitDamage,
   computeEnemyRegenHp,
+  getBerserkFactor,
   getEnemySkillCadence,
   getTelegraphWindow,
 } from '../enemies/enemyTraits';
@@ -106,14 +107,16 @@ export function resolveEnemyPackTurn(params: {
 
     e.hp = computeEnemyRegenHp(e, dt);
     if (e.sunderRemaining) e.sunderRemaining = Math.max(0, e.sunderRemaining - dt);
-    e.attackAcc += dt;
+    const berserk = getBerserkFactor(e);
+    e.attackAcc += dt * berserk.speedMult;
     const skillCadence = getEnemySkillCadence(e);
     if (e.attackAcc >= e.attackInterval) {
       e.attackAcc -= e.attackInterval;
       e.attackCount += 1;
       const useEnemySkill = e.attackCount % skillCadence === 0;
       const skillDef = ENEMY_SKILLS[e.id];
-      const rawEnemyAtk = useEnemySkill ? e.atk * skillDef.multiplier : e.atk;
+      const effAtk = e.atk * berserk.atkMult;
+      const rawEnemyAtk = useEnemySkill ? effAtk * skillDef.multiplier : effAtk;
       const rangedDelay = useEnemySkill ? getEnemyRangedImpactDelay(e.id) : 0;
       const skillCastIdx = Math.max(0, Math.floor(e.attackCount / skillCadence) - 1);
       const skillDebuffs = !useEnemySkill

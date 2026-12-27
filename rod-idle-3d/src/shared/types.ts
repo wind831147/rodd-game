@@ -15,7 +15,7 @@ import type {
   NavTab,
 } from './combatTypes';
 
-export type BiomeId = 'forest' | 'desert' | 'icefield';
+export type BiomeId = 'forest' | 'desert' | 'icefield' | 'volcano' | 'ruins' | 'sanctum';
 
 export type WeatherType = 'sunny' | 'rain' | 'blizzard' | 'volcano';
 
@@ -29,7 +29,7 @@ export type * from './combatTypes';
 export type { EnemyDebuffSpec, HeroDebuffId, HeroDebuffRuntime, MobRoleId } from './statusTypes';
 export type { SkillDef, SkillId, SkillLevels, SkillRuntime, SkillSet, SkillSets } from './skillTypes';
 
-export type EnemyTraitId = 'armor' | 'flurry' | 'crush' | 'regen';
+export type EnemyTraitId = 'armor' | 'flurry' | 'crush' | 'regen' | 'thorns' | 'berserk';
 
 export type EnemyModelId =
   | 'forest_slime'
@@ -58,7 +58,34 @@ export type EnemyModelId =
   | 'ice_mammoth'
   | 'boss_frost_giant'
   | 'boss_fenrir_wolf'
-  | 'mega_frost_dragon';
+  | 'mega_frost_dragon'
+  | 'volcano_slime'
+  | 'volcano_goblin'
+  | 'volcano_hound'
+  | 'volcano_gargoyle'
+  | 'volcano_tortoise'
+  | 'volcano_shroom'
+  | 'boss_obsidian_colossus'
+  | 'boss_inferno_bull'
+  | 'mega_balrog_overlord'
+  | 'ruins_wraith'
+  | 'ruins_sentinel'
+  | 'ruins_stalker'
+  | 'ruins_eye'
+  | 'ruins_gorgon'
+  | 'ruins_crystal'
+  | 'boss_rune_warden'
+  | 'boss_void_scorpion'
+  | 'mega_astral_arbiter'
+  | 'sanctum_seraph'
+  | 'sanctum_paladin'
+  | 'sanctum_pegasus'
+  | 'sanctum_wheel'
+  | 'sanctum_griffin'
+  | 'sanctum_mage'
+  | 'boss_sky_templar'
+  | 'boss_celestial_titan'
+  | 'mega_genesis_dragon';
 
 export interface BiomeDef {
   id: BiomeId;
@@ -263,6 +290,8 @@ export interface GameState {
   bossTimer: number;
   clearedFinalBoss: boolean;
   showVictoryModal: boolean;
+  /** Campaign cap version at which this save was last written (e.g. 300 in V8.0) */
+  campaignCap: number;
 
   party: HeroState[];
   equipped: Record<EquipSlot, EquipmentItem | null>;

@@ -2,7 +2,7 @@ import type { BiomeDef, BiomeId, EnemyModelId, EnemyTier, WeatherType } from '..
 
 export const STAGES_PER_BIOME = 50;
 
-export const BIOME_ORDER: BiomeId[] = ['forest', 'desert', 'icefield'];
+export const BIOME_ORDER: BiomeId[] = ['forest', 'desert', 'icefield', 'volcano', 'ruins', 'sanctum'];
 
 export const CAMPAIGN_MAX_STAGE = BIOME_ORDER.length * STAGES_PER_BIOME;
 
@@ -36,6 +36,36 @@ export const BIOMES: Record<BiomeId, BiomeDef> = {
     majorBoss: 'boss_frost_giant',
     secondaryMajorBoss: 'boss_fenrir_wolf',
     megaBoss: 'mega_frost_dragon',
+  },
+  volcano: {
+    id: 'volcano',
+    name: '熔岩黑曜火山',
+    startStage: 151,
+    endStage: 200,
+    normalEnemies: ['volcano_slime', 'volcano_goblin', 'volcano_hound'],
+    majorBoss: 'boss_obsidian_colossus',
+    secondaryMajorBoss: 'boss_inferno_bull',
+    megaBoss: 'mega_balrog_overlord',
+  },
+  ruins: {
+    id: 'ruins',
+    name: '幽光星隕古遺跡',
+    startStage: 201,
+    endStage: 250,
+    normalEnemies: ['ruins_wraith', 'ruins_sentinel', 'ruins_stalker'],
+    majorBoss: 'boss_rune_warden',
+    secondaryMajorBoss: 'boss_void_scorpion',
+    megaBoss: 'mega_astral_arbiter',
+  },
+  sanctum: {
+    id: 'sanctum',
+    name: '雲巔星穹聖殿',
+    startStage: 251,
+    endStage: 300,
+    normalEnemies: ['sanctum_seraph', 'sanctum_paladin', 'sanctum_pegasus'],
+    majorBoss: 'boss_sky_templar',
+    secondaryMajorBoss: 'boss_celestial_titan',
+    megaBoss: 'mega_genesis_dragon',
   },
 };
 
@@ -90,21 +120,34 @@ export function getWeatherForStage(stage: number): WeatherType {
   const biome = getBiomeForStage(safeStage).id;
 
   if (tier === 'mega_boss') {
-    return biome === 'icefield' ? 'blizzard' : biome === 'desert' ? 'volcano' : 'rain';
+    if (biome === 'icefield') return 'blizzard';
+    if (biome === 'desert' || biome === 'volcano') return 'volcano';
+    if (biome === 'sanctum') return 'sunny';
+    return 'rain';
   }
   if (tier === 'major_boss') {
-    if (biome === 'forest') return 'rain';
-    if (biome === 'desert') return 'volcano';
+    if (biome === 'forest' || biome === 'ruins') return 'rain';
+    if (biome === 'desert' || biome === 'volcano') return 'volcano';
+    if (biome === 'sanctum') return 'sunny';
     return 'blizzard';
   }
 
-  // Biome-consistent dynamic weather rotation every 3 stages (forest no longer rolls volcano)
+  // Biome-consistent dynamic weather rotation every 3 stages
   const phase = Math.floor((safeStage - 1) / 3) % 4;
   if (biome === 'forest') {
     return phase === 0 || phase === 2 ? 'sunny' : 'rain';
   }
   if (biome === 'desert') {
     return phase === 0 || phase === 2 ? 'sunny' : phase === 1 ? 'volcano' : 'rain';
+  }
+  if (biome === 'volcano') {
+    return phase === 0 || phase === 2 ? 'volcano' : 'sunny';
+  }
+  if (biome === 'ruins') {
+    return phase === 0 || phase === 2 ? 'rain' : 'sunny';
+  }
+  if (biome === 'sanctum') {
+    return phase === 0 || phase === 2 ? 'sunny' : phase === 1 ? 'blizzard' : 'rain';
   }
   return phase === 0 || phase === 2 ? 'blizzard' : phase === 1 ? 'rain' : 'sunny';
 }

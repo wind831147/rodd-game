@@ -18,7 +18,7 @@ export async function runV721Checks(tools) {
   const { check, load, source, splitHero, oldSave, loadAs, g } = tools;
   const { ENEMY_TEMPLATES, createEnemyForStage, createEnemyWaveForStage } = await load('enemies/enemyData.ts');
   const { ENEMY_SKILLS, BOSS_DEBUFF_ROTATION } = await load('enemies/enemySkills.ts');
-  const { getMajorBossId } = await load('world/worldData.ts');
+  const { BIOME_ORDER, CAMPAIGN_MAX_STAGE, getMajorBossId } = await load('world/worldData.ts');
   const { getStageWaveConfig } = await load('enemies/stageWaves.ts');
 
   await check('Stages 1-10 and 51-150 are built exactly as in V7.20', () => {
@@ -38,7 +38,7 @@ export async function runV721Checks(tools) {
   await check('S11-49 change their three monsters every five stages, escorts included, and the third forest does the same', () => {
     const errors = [];
     const seen = new Set();
-    for (const offset of [0, 150]) for (let stage = 11; stage <= 50; stage += 1) {
+    for (const offset of [0, CAMPAIGN_MAX_STAGE]) for (let stage = 11; stage <= 50; stage += 1) {
       const names = ROSTERS[Math.floor((stage - 1) / 5) * 5 + 1].split(' ').map((x) => `forest_${x}`);
       const found = new Set();
       for (let wave = 0; wave < 3; wave += 1) for (const e of createEnemyWaveForStage(stage + offset, wave)) if (e.tier === 'normal') {
@@ -95,8 +95,8 @@ export async function runV721Checks(tools) {
     return errors.length === 0 || errors.join('; ');
   });
 
-  await check('All three biomes alternate their two Major Bosses (+10/+30 vs +20/+40) with equal stats', () => {
-    const ids = [10, 20, 30, 40, 50, 160, 170, 180, 190].map((s) => createEnemyWaveForStage(s, 0)[0].id.replace('boss_', '')).join();
+  await check('All three early biomes alternate their two Major Bosses (+10/+30 vs +20/+40) with equal stats', () => {
+    const ids = [10, 20, 30, 40, 50, CAMPAIGN_MAX_STAGE + 10, CAMPAIGN_MAX_STAGE + 20, CAMPAIGN_MAX_STAGE + 30, CAMPAIGN_MAX_STAGE + 40].map((s) => createEnemyWaveForStage(s, 0)[0].id.replace('boss_', '')).join();
     const desertBosses = [60, 70, 80, 90].map(getMajorBossId).join();
     const iceBosses = [110, 120, 130, 140].map(getMajorBossId).join();
     const statsOf = (id) => { const { id: _, name: __, ...rest } = ENEMY_TEMPLATES[id]; return JSON.stringify([rest, ENEMY_SKILLS[id].multiplier, BOSS_DEBUFF_ROTATION[id]]); };
@@ -121,7 +121,7 @@ export async function runV721Checks(tools) {
     const typeIds = [...types.slice(types.indexOf('type EnemyModelId'), types.indexOf(';', types.indexOf('type EnemyModelId'))).matchAll(/'(\w+)'/g)].map((m) => m[1]).sort();
     const same = [ENEMY_TEMPLATES, ENEMY_SKILLS, ENEMY_RIG_PROFILES].map((x) => Object.keys(x)).concat([ALL_ENEMY_IDS]).every((ids) => [...ids].sort().join() === typeIds.join());
     const noModel = typeIds.filter((id) => !renderToStaticMarkup(createElement(EnemySilhouette, { enemyId: id })).includes('mesh'));
-    return (typeIds.length === 27 && same && noModel.length === 0 && NEW_IDS.every(isForestNewcomer)) || [typeIds.length, same, noModel].join();
+    return (typeIds.length === BIOME_ORDER.length * 9 && same && noModel.length === 0 && NEW_IDS.every(isForestNewcomer)) || [typeIds.length, same, noModel].join();
   });
 
   await check('The new monsters keep their approved numbers, and lean so little that no foot sinks deep into the ground', async () => {

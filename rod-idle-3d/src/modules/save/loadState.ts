@@ -5,45 +5,59 @@ import { createEnemyWaveForStage } from '../enemies/enemyData';
 import { getStageWaveConfig } from '../enemies/stageWaves';
 import { getHudMainEnemy } from '../combat/combatPack';
 import { leaveFight } from '../combat/freshFight';
-import { getRetreat, readRetreatMemory, readRetreatNote } from '../combat/retreatRule';
+import { getRetreat, NO_RETREAT_MEMORY, readRetreatMemory, readRetreatNote } from '../combat/retreatRule';
 import { readHpBeforeAttempt } from '../combat/stageArrival';
-import { getBiomeForStage, getStageTier, getWeatherForStage, getZoneDisplayName } from '../world/worldData';
+import { CAMPAIGN_MAX_STAGE, getBiomeForStage, getStageTier, getWeatherForStage, getZoneDisplayName } from '../world/worldData';
 import { normalizeSkills, withCooldowns, type SkillState } from '../skills/skillSets';
 import type { GameState } from '../../shared/types';
 import { MIN_OFFLINE_SECONDS, computeOfflineSummary, type SavePayload } from './saveData';
 
 type SavedProgress = Pick<GameState, 'stage' | 'party' | 'equipped'> &
-  Pick<SavePayload, 'maxStageReached' | 'hpBeforeAttempt' | 'isFarmingFallback' | 'retreatMemory' | 'retreatNote'> &
+  Pick<SavePayload, 'maxStageReached' | 'hpBeforeAttempt' | 'isFarmingFallback' | 'retreatMemory' | 'retreatNote' | 'campaignCap' | 'clearedFinalBoss'> &
   Partial<Record<keyof SkillState, unknown>>;
 
 /**
  * Hero and skills of a save, for loading, importing and restoring. Applies the builds for its stage
  * (creating them for old saves), clamps HP and repairs damaged skill data.
  *
- * A save made on the defeat screen holds 0 HP. Since V7.22 loading it does what waiting there would have done:
- * the hero goes on in the stage the retreat rule names. A save from before has no farm flag; it starts the lost
- * fight again, the same as pressing 「再戰」: full HP, and ready skills on Boss stages.
+ * Legacy endless saves (campaignCap < CAMPAIGN_MAX_STAGE with stage or maxStageReached > prevCap)
+ * are losslessly aligned to `prevCap + 1` (e.g. #151 Volcano entrance) while preserving all hero
+ * levels, attributes, gold, materials, skills and high-stage equipment.
  */
 export function restoreProgress(
   saved: SavedProgress,
-): Pick<GameState, 'stage' | 'party' | 'hpBeforeAttempt' | 'isFarmingFallback' | 'retreatMemory' | 'retreatNote'> & { hasFallen: boolean } & SkillState {
-  const { stage: savedStage, equipped, maxStageReached = savedStage } = saved;
+): Pick<GameState, 'stage' | 'maxStageReached' | 'party' | 'hpBeforeAttempt' | 'isFarmingFallback' | 'retreatMemory' | 'retreatNote' | 'clearedFinalBoss' | 'campaignCap'> & { hasFallen: boolean; aligned: boolean } & SkillState {
+  const { stage: rawSavedStage, equipped } = saved;
+  const rawMax = saved.maxStageReached ?? rawSavedStage;
+  const prevCap = typeof saved.campaignCap === 'number' && Number.isFinite(saved.campaignCap) ? saved.campaignCap : 150;
+  const needsCampaignAlign = prevCap < CAMPAIGN_MAX_STAGE && (rawSavedStage > prevCap || rawMax > prevCap);
+
+  const savedStage = needsCampaignAlign ? prevCap + 1 : rawSavedStage;
+  const maxStageReached = needsCampaignAlign ? prevCap + 1 : rawMax;
   const [first = INITIAL_HERO, ...rest] = saved.party ?? [];
-  const hasFallen = !(first.hp > 0);
-  const position = {
-    stage: savedStage,
-    maxStageReached,
-    isFarmingFallback: saved.isFarmingFallback === true && savedStage < maxStageReached,
-    retreatMemory: readRetreatMemory(saved.retreatMemory, maxStageReached),
-    retreatNote: readRetreatNote(saved.retreatNote),
-  };
+  const hasFallen = !needsCampaignAlign && !(first.hp > 0);
+  const position = needsCampaignAlign
+    ? {
+        stage: savedStage,
+        maxStageReached,
+        isFarmingFallback: false,
+        retreatMemory: NO_RETREAT_MEMORY,
+        retreatNote: null,
+      }
+    : {
+        stage: savedStage,
+        maxStageReached,
+        isFarmingFallback: saved.isFarmingFallback === true && savedStage < maxStageReached,
+        retreatMemory: readRetreatMemory(saved.retreatMemory, maxStageReached),
+        retreatNote: readRetreatNote(saved.retreatNote),
+      };
   const isRetreating = hasFallen && typeof saved.isFarmingFallback === 'boolean';
   const { stage, isFarmingFallback, retreatMemory, retreatNote } = isRetreating ? getRetreat(position) : position;
   // The HP ratio is measured on the saved levels, so repair them first: a damaged save may lack some
   const before = { ...first, upgrades: saneUpgrades(first.upgrades) };
   const hero = keepHpRatio(before, syncHeroBuild(before, stage), equipped);
   const { maxHp } = computeHeroStats(hero, equipped, false);
-  const hp = hasFallen ? maxHp : Math.max(1, Math.min(hero.hp, maxHp));
+  const hp = hasFallen || needsCampaignAlign ? maxHp : Math.max(1, Math.min(hero.hp, maxHp));
   const state = normalizeSkills(saved, hero, stage);
   const { skills } = state;
   const isReady = hasFallen && !isRetreating && getStageTier(stage) !== 'normal';
@@ -52,12 +66,16 @@ export function restoreProgress(
     ...state,
     skills: isReady ? withCooldowns(skills, () => 0) : (left ?? skills),
     stage,
+    maxStageReached,
     isFarmingFallback,
     retreatMemory,
     retreatNote,
+    clearedFinalBoss: needsCampaignAlign ? false : Boolean(saved.clearedFinalBoss),
+    campaignCap: CAMPAIGN_MAX_STAGE,
     party: [{ ...hero, hp }, ...rest],
-    hpBeforeAttempt: hasFallen ? null : readHpBeforeAttempt(saved),
+    hpBeforeAttempt: hasFallen || needsCampaignAlign ? null : readHpBeforeAttempt(saved),
     hasFallen,
+    aligned: needsCampaignAlign,
   };
 }
 
@@ -84,10 +102,10 @@ export function rehydrateGameState(state: GameState | undefined): void {
     accessory: normalizeItem(state.equipped.accessory),
   };
   state.inventory = state.inventory.map((i) => normalizeItem(i)!);
-  const { hasFallen, ...progress } = restoreProgress(state);
+  const { hasFallen, aligned, ...progress } = restoreProgress(state);
   Object.assign(state, progress);
   // The fight starts over, so its first waves do too
-  if (hasFallen) state.killsInStage = 0;
+  if (hasFallen || aligned) state.killsInStage = 0;
 
   const biome = getBiomeForStage(state.stage);
   state.biome = biome.id;

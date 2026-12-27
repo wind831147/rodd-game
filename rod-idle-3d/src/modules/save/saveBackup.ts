@@ -42,6 +42,7 @@ export function buildSaveCode(s: GameState): string {
     gold: s.gold,
     materials: s.materials,
     clearedFinalBoss: s.clearedFinalBoss,
+    campaignCap: s.campaignCap,
     lastSavedAt: Date.now(),
   });
 }

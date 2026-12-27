@@ -47,12 +47,13 @@ export const useGameStore = create<GameState>()(
         speed: s.speed,
         muted: s.muted,
         clearedFinalBoss: s.clearedFinalBoss,
+        campaignCap: s.campaignCap,
         lastSavedAt: s.lastSavedAt,
       }),
       // Fields an old save lacks must read as missing, not as those of a new game: `restoreProgress` tells them apart
       merge: (saved, fresh) => ({
         ...fresh,
-        ...({ skillSets: undefined, isFarmingFallback: undefined, retreatMemory: undefined, retreatNote: undefined, ...(saved as object | undefined) } as Partial<GameState>),
+        ...({ skillSets: undefined, isFarmingFallback: undefined, retreatMemory: undefined, retreatNote: undefined, campaignCap: undefined, ...(saved as object | undefined) } as Partial<GameState>),
       }),
       onRehydrateStorage: () => (state) => {
         rehydrateGameState(state);

@@ -27,6 +27,12 @@ const DEBUG_JUMPS: { stage: number; label: string }[] = [
   { stage: 100, label: '#100 沙漠終極' },
   { stage: 101, label: '#101 冰原' },
   { stage: 150, label: '#150 冰原終極' },
+  { stage: 151, label: '#151 火山' },
+  { stage: 200, label: '#200 火山終極' },
+  { stage: 201, label: '#201 古遺跡' },
+  { stage: 250, label: '#250 遺跡終極' },
+  { stage: 251, label: '#251 星穹聖殿' },
+  { stage: 300, label: '#300 聖殿終極' },
 ];
 
 export function TopBar() {

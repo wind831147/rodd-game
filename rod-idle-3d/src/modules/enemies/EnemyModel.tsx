@@ -48,6 +48,8 @@ const ELITE_RING_COLOR: Record<EnemyTraitId, string> = {
   flurry: '#ef4444',
   crush: '#fb923c',
   regen: '#4ade80',
+  thorns: '#c084fc',
+  berserk: '#f43f5e',
 };
 
 /** Eyes, core and gems. The body, wings and horns of the late Bosses glow faintly and must keep their colour */

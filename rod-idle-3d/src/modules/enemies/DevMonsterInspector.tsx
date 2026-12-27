@@ -14,6 +14,12 @@ export const ALL_ENEMY_IDS: EnemyModelId[] = [
   'boss_sand_pharaoh', 'boss_anubis_warden', 'mega_sun_sphinx',
   'ice_wisp', 'ice_yeti', 'ice_knight', 'ice_owl', 'ice_shaman', 'ice_mammoth',
   'boss_frost_giant', 'boss_fenrir_wolf', 'mega_frost_dragon',
+  'volcano_slime', 'volcano_goblin', 'volcano_hound', 'volcano_gargoyle', 'volcano_tortoise', 'volcano_shroom',
+  'boss_obsidian_colossus', 'boss_inferno_bull', 'mega_balrog_overlord',
+  'ruins_wraith', 'ruins_sentinel', 'ruins_stalker', 'ruins_eye', 'ruins_gorgon', 'ruins_crystal',
+  'boss_rune_warden', 'boss_void_scorpion', 'mega_astral_arbiter',
+  'sanctum_seraph', 'sanctum_paladin', 'sanctum_pegasus', 'sanctum_wheel', 'sanctum_griffin', 'sanctum_mage',
+  'boss_sky_templar', 'boss_celestial_titan', 'mega_genesis_dragon',
 ];
 
 const WEATHERS: { id: WeatherType; label: string }[] = [

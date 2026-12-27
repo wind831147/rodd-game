@@ -130,6 +130,8 @@ const TRAIT_SKILLS: Record<EnemyTraitId, SkillId[]> = {
   flurry: ['heavy_cleave', 'whirlwind', 'war_cry'],
   crush: ['heavy_cleave', 'war_cry', 'iron_bulwark'],
   regen: ['whirlwind', 'iron_bulwark', 'sunder_thrust'],
+  thorns: ['war_cry', 'iron_bulwark', 'sunder_thrust'],
+  berserk: ['heavy_cleave', 'war_cry', 'iron_bulwark'],
 };
 /** Without these the fight against the trait is clearly harder; the third skill is a matter of taste */
 const TRAIT_KEY_SKILL: Record<EnemyTraitId, SkillId | null> = {
@@ -137,6 +139,8 @@ const TRAIT_KEY_SKILL: Record<EnemyTraitId, SkillId | null> = {
   flurry: null,
   crush: 'iron_bulwark',
   regen: 'sunder_thrust',
+  thorns: 'iron_bulwark',
+  berserk: 'iron_bulwark',
 };
 const FALLBACK_SKILLS: SkillId[] = ['heavy_cleave', 'whirlwind', 'war_cry'];
 /** Points in skills that are not carried, before a fitting choice of slots counts as unfinished */
