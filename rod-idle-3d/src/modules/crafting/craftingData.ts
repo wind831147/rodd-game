@@ -12,7 +12,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
     rarity: 'rare',
     icon: './icons/forest_weapon.jpg',
     goldCost: 350,
-    materialCost: 6,
+    materialCost: 8,
     minStage: 10,
   },
   {
@@ -23,7 +23,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
     rarity: 'rare',
     icon: './icons/forest_armor.jpg',
     goldCost: 320,
-    materialCost: 6,
+    materialCost: 8,
     minStage: 10,
   },
   {
@@ -34,7 +34,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
     rarity: 'epic',
     icon: './icons/forest_accessory.jpg',
     goldCost: 750,
-    materialCost: 10,
+    materialCost: 12,
     minStage: 25,
   },
 
@@ -47,7 +47,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
     rarity: 'epic',
     icon: './icons/desert_weapon.jpg',
     goldCost: 12000,
-    materialCost: 14,
+    materialCost: 16,
     minStage: 55,
   },
   {
@@ -58,7 +58,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
     rarity: 'epic',
     icon: './icons/desert_armor.jpg',
     goldCost: 11000,
-    materialCost: 14,
+    materialCost: 16,
     minStage: 55,
   },
   {
@@ -69,7 +69,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
     rarity: 'legendary',
     icon: './icons/desert_accessory.jpg',
     goldCost: 32000,
-    materialCost: 22,
+    materialCost: 24,
     minStage: 75,
   },
 
@@ -82,7 +82,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
     rarity: 'legendary',
     icon: './icons/icefield_weapon.jpg',
     goldCost: 480000,
-    materialCost: 28,
+    materialCost: 32,
     minStage: 105,
   },
   {
@@ -93,7 +93,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
     rarity: 'legendary',
     icon: './icons/icefield_armor.jpg',
     goldCost: 450000,
-    materialCost: 28,
+    materialCost: 32,
     minStage: 105,
   },
   {
@@ -104,10 +104,14 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
     rarity: 'legendary',
     icon: './icons/icefield_accessory.jpg',
     goldCost: 680000,
-    materialCost: 35,
+    materialCost: 40,
     minStage: 125,
   },
 ];
+
+export function isRecipeUnlocked(recipe: CraftRecipe, maxStageReached: number): boolean {
+  return Math.max(1, Math.floor(maxStageReached)) >= recipe.minStage;
+}
 
 export function getRecipeEffectiveStage(recipe: CraftRecipe, currentStage: number): number {
   const safeStage = Math.max(1, Math.floor(currentStage));

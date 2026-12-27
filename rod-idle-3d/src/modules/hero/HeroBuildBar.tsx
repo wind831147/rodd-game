@@ -72,7 +72,7 @@ export function HeroBuildBar({ hero, gold, selected, applied, onSelect }: HeroBu
 
       {canEdit && !confirming && (
         <div className="hero-build-tools">
-          <span className={`hero-build-free ${free > 0 ? 'has-free' : ''}`}>自由點 {free}</span>
+          {free > 0 && <span className="hero-build-free has-free">自由點 {free}</span>}
           <button
             type="button"
             className="hud-btn hero-build-reset-btn"

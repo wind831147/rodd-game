@@ -202,23 +202,24 @@ export function OfflineAndVictoryModals() {
             <div className="modal-title">🌙 離線掛機收益結算</div>
             <div className="offline-subtitle">
               離線時間：{formatDuration(offlineSummary.elapsedSeconds)}
-              {hitCap ? '（已達 24 小時上限）' : ''} · 第 {offlineSummary.farmStage} 關離線農怪
+              {hitCap ? '（已達 24 小時上限）' : ''} · 效率 {offlineSummary.efficiencyPct ?? 45}% · 第 {offlineSummary.farmStage} 關離線農怪
               <br />
               保留原關卡進度・領取後生命回滿
             </div>
             <div className="modal-stats">
               <div className="stat-card">
-                <span className="stat-card-label">獲得金幣</span>
+                <span className="stat-card-label">獲得金幣（總額）</span>
                 <span className="stat-card-value">💰 +{formatNum(claim.totalGold)}</span>
               </div>
               <div className="stat-card">
                 <span className="stat-card-label">
                   獲得經驗{offlineSummary.levelsGained > 0 ? `（⬆️ +${offlineSummary.levelsGained} 級）` : ''}
+                  {offlineSummary.expCapped ? '（已達單次 +2 級上限）' : ''}
                 </span>
                 <span className="stat-card-value">✨ +{formatNum(offlineSummary.expEarned)}</span>
               </div>
               <div className="stat-card">
-                <span className="stat-card-label">獲得素材</span>
+                <span className="stat-card-label">獲得素材（總額）</span>
                 <span className="stat-card-value">💎 +{formatNum(claim.totalMaterials)}</span>
               </div>
               <div className="stat-card">
@@ -262,7 +263,8 @@ export function OfflineAndVictoryModals() {
                 {claim.dismantledCount > 0 && (
                   <div className="offline-dismantle-note">
                     ♻️ 自動分解 {formatNum(claim.dismantledCount)} 件
-                    （額外 💰+{formatNum(claim.dismantleGold)} · 💎+{formatNum(claim.dismantleMaterials)}）
+                    （含於上方總額：💰+{formatNum(claim.dismantleGold)}
+                    {claim.dismantleMaterials > 0 ? ` · 💎+${formatNum(claim.dismantleMaterials)}` : ''}）
                     {claim.overflowCount > 0 &&
                       `，其中 ${claim.overflowCount} 件是背包放不下的最弱裝備（含背包舊裝）`}
                   </div>

@@ -48,7 +48,7 @@ export async function runV722Checks({ check, load, ALL, splitHero, storage, g, u
     return renderToStaticMarkup(createElement(component, props)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   };
 
-  await check('The rule: 2, 4, 8, 16... stages down, never a Boss, an elite or below 1; a stage held for 40 waves is kept', () => {
+  await check('The rule: 2, 4, 4... stages down (capped at 4), never a Boss, an elite or below 1; a stage held for 40 waves is kept', () => {
     const errors = [];
     const from = (stage, retreatMemory = memory(), isFarmingFallback = true, max = 150) => rule.getRetreat({ stage, maxStageReached: max, isFarmingFallback, retreatMemory, retreatNote: null });
     const path = (stage) => {
@@ -58,8 +58,8 @@ export async function runV722Checks({ check, load, ALL, splitHero, storage, g, u
       return list.join();
     };
     // 145 and 135 are elites, 130 is a Boss
-    if (path(147) !== '144,139,131,114,82,18,1,1') errors.push(path(147));
-    if (path(98) !== '96,92,84,68,36,1,1,1') errors.push(path(98));
+    if (path(147) !== '144,139,134,129,124,119,114,109') errors.push(path(147));
+    if (path(98) !== '96,92,88,84,79,74,69,64') errors.push(path(98));
     for (let stage = 1; stage <= 160; stage += 1) for (const falls of [0, 1, 2, 5]) for (const isFarming of [true, false]) {
       const { stage: to, isFarmingFallback } = from(stage, memory(falls), isFarming, 160);
       const isLower = to < stage || stage === 1;
@@ -94,11 +94,11 @@ export async function runV722Checks({ check, load, ALL, splitHero, storage, g, u
       if (s.combatPhase !== 'fighting' || s.stage !== want || !s.isFarmingFallback || Math.abs(ratio() - 1) > 1e-6 || s.activeTab !== tab || s.maxStageReached !== 50 || s.autoRetreatAt !== null) errors.push(`${name}: #${s.stage} ${s.combatPhase} ${ratio()}`);
       if (s.gold !== gold || !s.logs[0].message.includes(`第 ${want} 關`) || !s.logs[0].message.includes(`第 ${stage} 關`)) errors.push(`${name}: ${s.logs[0].message}`);
     }
-    // Twice more: the steps grow, and the note sums up all of it
+    // Twice more: steps cap at 4, and the note sums up all of it
     put(47, 50, true);
-    for (const want of [44, 39, 31]) { fall(); run(3.1); if (g().stage !== want) errors.push(`#${g().stage} instead of #${want}`); }
+    for (const want of [44, 39, 34]) { fall(); run(3.1); if (g().stage !== want) errors.push(`#${g().stage} instead of #${want}`); }
     const text = show(CompactBattleLog);
-    if (!text.includes('在第 47 關農怪時倒下（共 3 次），已自動退到第 31 關') || !text.includes('紅色「挑戰」')) errors.push(text.slice(0, 120));
+    if (!text.includes('在第 47 關農怪時倒下（共 3 次），已自動退到第 34 關') || !text.includes('紅色「挑戰」')) errors.push(text.slice(0, 120));
     return errors.length === 0 || errors.join('; ');
   });
 

@@ -14,6 +14,7 @@ export function TitleScreenOverlay() {
   const zoneName = useGameStore((s) => s.zoneName);
   const hero = useGameStore((s) => s.party[0]);
   const gold = useGameStore((s) => s.gold);
+  const lastSavedAt = useGameStore((s) => s.lastSavedAt);
   const offlineSummary = useGameStore((s) => s.offlineSummary);
   const startGameFromTitle = useGameStore((s) => s.startGameFromTitle);
   const openSaveModal = useGameStore((s) => s.openSaveModal);
@@ -46,6 +47,12 @@ export function TitleScreenOverlay() {
                 {hero.name} Lv.{hero.level} · 💰 {formatNum(gold)}
               </strong>
             </div>
+            {lastSavedAt > 0 && (
+              <div className="title-save-row">
+                <span>上次遊玩</span>
+                <strong>{new Date(lastSavedAt).toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}</strong>
+              </div>
+            )}
             {offlineSummary && (
               <div className="title-offline-pill">
                 🌙 已累積 {formatDuration(offlineSummary.elapsedSeconds)} 離線掛機收益（進入後領取）

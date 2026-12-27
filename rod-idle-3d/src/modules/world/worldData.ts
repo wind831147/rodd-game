@@ -38,6 +38,21 @@ export function getBiomeForStage(stage: number): BiomeDef {
   return BIOMES[BIOME_ORDER[blockIndex]];
 }
 
+const CYCLE_ROMAN = ['', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+
+export function getEndlessCycle(stage: number): number {
+  return Math.floor((Math.max(1, Math.floor(stage)) - 1) / 150) + 1;
+}
+
+/** Main campaign shows biome name; 151+ appends 輪迴 cycle badge */
+export function getZoneDisplayName(stage: number): string {
+  const biome = getBiomeForStage(stage);
+  const cycle = getEndlessCycle(stage);
+  if (cycle <= 1) return biome.name;
+  const tag = CYCLE_ROMAN[cycle - 1] ?? String(cycle);
+  return `${biome.name}・輪迴${tag}`;
+}
+
 /** V7.21: the forest has a second major Boss on its 20th and 40th stage, so S10-S40 alternate */
 export function getMajorBossId(stage: number): EnemyModelId {
   const biome = getBiomeForStage(stage);
@@ -65,7 +80,7 @@ export function getWeatherForStage(stage: number): WeatherType {
   const biome = getBiomeForStage(safeStage).id;
 
   if (tier === 'mega_boss') {
-    return biome === 'icefield' ? 'blizzard' : 'volcano';
+    return biome === 'icefield' ? 'blizzard' : biome === 'desert' ? 'volcano' : 'rain';
   }
   if (tier === 'major_boss') {
     if (biome === 'forest') return 'rain';
@@ -73,10 +88,10 @@ export function getWeatherForStage(stage: number): WeatherType {
     return 'blizzard';
   }
 
-  // Creative dynamic weather rotation every 3 stages
+  // Biome-consistent dynamic weather rotation every 3 stages (forest no longer rolls volcano)
   const phase = Math.floor((safeStage - 1) / 3) % 4;
   if (biome === 'forest') {
-    return phase === 0 || phase === 2 ? 'sunny' : phase === 1 ? 'rain' : 'volcano';
+    return phase === 0 || phase === 2 ? 'sunny' : 'rain';
   }
   if (biome === 'desert') {
     return phase === 0 || phase === 2 ? 'sunny' : phase === 1 ? 'volcano' : 'rain';

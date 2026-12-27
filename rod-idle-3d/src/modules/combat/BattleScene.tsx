@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import type { Vector3 } from 'three';
@@ -6,6 +6,7 @@ import type { ActiveEnemy, FloatingDamage } from '../../shared/types';
 import { getCombatDelta, getCombatNow, isInspectPaused } from '../../shared/devInspectClock';
 import { useGameStore } from '../../store/gameStore';
 import { FloatingIsland, WeatherSystem, getSkyConfig } from '../world';
+import { requestCameraReset, subscribeCameraReset } from '../world/cameraResetBus';
 import { HeroModel } from '../hero';
 import { EnemyModel } from '../enemies';
 import { getPrimaryTarget } from './combatPack';
@@ -36,7 +37,7 @@ function getCameraView(aspect: number): CameraView {
 /** Gives dark bodies an edge against dark lava rock */
 const VOLCANO_FILL_INTENSITY = 0.35;
 
-function SimulationDriver() {
+function SimulationDriver({ onOrbitStateChange }: { onOrbitStateChange: (moved: boolean) => void }) {
   const stepSimulation = useGameStore((s) => s.stepSimulation);
   const lastShakeAt = useGameStore((s) => s.lastShakeAt);
   const lastSkillAt = useGameStore((s) => s.lastSkillAt);
@@ -48,6 +49,10 @@ function SimulationDriver() {
   const swoopOffset = useRef<Vec3>([0, 0, 0]);
   const phaseClock = useRef(0);
   const lastView = useRef<CameraView | null>(null);
+  const resetPending = useRef(false);
+  const reportedMoved = useRef(false);
+
+  useEffect(() => subscribeCameraReset(() => { resetPending.current = true; }), []);
 
   useFrame((_, delta) => {
     const combatDelta = getCombatDelta(delta);
@@ -55,10 +60,11 @@ function SimulationDriver() {
       stepSimulation(combatDelta);
     }
 
-    // Only when the screen shape changes class: the player's own rotate / zoom must survive every other frame
+    // Only when the screen shape changes class or user requests camera reset
     const view = getCameraView(size.width / Math.max(1, size.height));
-    if (controls && 'fov' in camera && lastView.current !== view) {
+    if (controls && 'fov' in camera && (lastView.current !== view || resetPending.current)) {
       lastView.current = view;
+      resetPending.current = false;
       camera.fov = view.fov;
       camera.updateProjectionMatrix();
       camera.position.set(...view.position);
@@ -67,6 +73,10 @@ function SimulationDriver() {
       for (let i = 0; i < 3; i += 1) {
         basePos.current[i] = view.position[i];
         swoopOffset.current[i] = 0;
+      }
+      if (reportedMoved.current) {
+        reportedMoved.current = false;
+        onOrbitStateChange(false);
       }
     }
 
@@ -84,6 +94,14 @@ function SimulationDriver() {
       basePos.current[0] = camera.position.x - swoopOffset.current[0];
       basePos.current[1] = camera.position.y - swoopOffset.current[1];
       basePos.current[2] = camera.position.z - swoopOffset.current[2];
+      const dx = basePos.current[0] - view.position[0];
+      const dy = basePos.current[1] - view.position[1];
+      const dz = basePos.current[2] - view.position[2];
+      const moved = dx * dx + dy * dy + dz * dz > 0.9;
+      if (moved !== reportedMoved.current) {
+        reportedMoved.current = moved;
+        onOrbitStateChange(moved);
+      }
     }
 
     // Subtle dramatic camera zoom/swoop during biome_transition
@@ -139,9 +157,13 @@ function isLatestHitStrong(enemy: ActiveEnemy, floats: FloatingDamage[]): boolea
 }
 
 export function BattleScene() {
+  const [cameraMoved, setCameraMoved] = useState(false);
+  const activeTab = useGameStore((s) => s.activeTab);
+  const showTitleScreen = useGameStore((s) => s.showTitleScreen);
   const biome = useGameStore((s) => s.biome);
   const weather = useGameStore((s) => s.weather);
   const enemies = useGameStore((s) => s.enemies);
+  const focusBoss = useGameStore((s) => s.focusBoss);
   const heroDebuffs = useGameStore((s) => s.heroDebuffs);
   const combatPhase = useGameStore((s) => s.combatPhase);
   const phaseTimer = useGameStore((s) => s.phaseTimer);
@@ -157,7 +179,7 @@ export function BattleScene() {
   const vfxEvents = useGameStore((s) => s.vfxEvents);
   const floatingDamages = useGameStore((s) => s.floatingDamages);
 
-  const primaryTargetId = getPrimaryTarget(enemies)?.instanceId ?? null;
+  const primaryTargetId = getPrimaryTarget(enemies, focusBoss)?.instanceId ?? null;
   const isMultiPack = enemies.length > 1;
 
   const phaseProgress =
@@ -168,12 +190,13 @@ export function BattleScene() {
   const sky = getSkyConfig(biome, weather);
 
   return (
-    <Canvas
-      shadows
-      dpr={[1, 2]}
-      camera={{ position: WIDE_VIEW.position, fov: WIDE_VIEW.fov, near: 0.1, far: 100 }}
-      style={{ width: '100%', height: '100%', display: 'block' }}
-    >
+    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+      <Canvas
+        shadows
+        dpr={[1, 2]}
+        camera={{ position: WIDE_VIEW.position, fov: WIDE_VIEW.fov, near: 0.1, far: 100 }}
+        style={{ width: '100%', height: '100%', display: 'block' }}
+      >
       {/* Dynamic sky background & atmospheric fog attached directly to Scene root */}
       <color attach="background" args={[sky.bg]} />
       <fog attach="fog" args={[sky.fog, 20, 56]} />
@@ -252,7 +275,7 @@ export function BattleScene() {
 
       <CombatVfx vfxEvents={vfxEvents} floatingDamages={floatingDamages} />
 
-      <SimulationDriver />
+      <SimulationDriver onOrbitStateChange={setCameraMoved} />
 
       <OrbitControls
         makeDefault
@@ -262,6 +285,25 @@ export function BattleScene() {
         minPolarAngle={0.45}
         maxPolarAngle={Math.PI / 2.25}
       />
-    </Canvas>
+      </Canvas>
+      {cameraMoved && !activeTab && !showTitleScreen && (
+        <button
+          type="button"
+          className="hud-btn hud-btn-gold"
+          onClick={requestCameraReset}
+          style={{
+            position: 'absolute',
+            right: 12,
+            top: 66,
+            zIndex: 18,
+            padding: '5px 10px',
+            fontSize: 11.5,
+          }}
+          title="重設 3D 戰鬥視角"
+        >
+          🎥 重設視角
+        </button>
+      )}
+    </div>
   );
 }

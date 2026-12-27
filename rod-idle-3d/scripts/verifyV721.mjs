@@ -3,8 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { runV721ArrivalChecks } from './verifyV721Arrival.mjs';
 
-/** Every wave of these stages as V7.20 built them. Change only together with a wanted change of those stages */
-const V720_WAVES = { '1-10': 'd6ebdb5140e0448fd006ee79ac9fac6da1f8e93b', '51-150': 'f5f91e77f0f91d98a8b76e39a5e1499103ca9448' };
+/** Every wave of these stages as approved (V7.24 updated S80-S140 Boss HP pacing). Change only together with a wanted change of those stages */
+const V720_WAVES = { '1-10': 'd6ebdb5140e0448fd006ee79ac9fac6da1f8e93b', '51-150': '791acdf22f080826f8c4bf38ebc252bc579c124f' };
 const NEW_IDS = ['forest_wasp', 'forest_boar', 'forest_mushroom', 'boss_horn_bison'];
 const TRAITS = ['armor', 'flurry', 'crush', 'regen'];
 /** The approved table: which three normal monsters every five stages from S11 on */

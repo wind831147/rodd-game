@@ -23,7 +23,7 @@ import {
   SKILLS,
   SKILL_SLOT_COUNT,
   createFreshSkills,
-  getSkillMaxLevel,
+  getSkillCapForId,
   isSkillUnlocked,
   mapSkills,
 } from './skillsData';
@@ -170,7 +170,7 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
     const steps = Math.min(
       Math.floor(maxSteps),
       getFreeSkillPoints(current, heroLevel),
-      getSkillMaxLevel(heroLevel) - current.levels[skillId],
+      getSkillCapForId(skillId, heroLevel) - current.levels[skillId],
     );
     if (steps <= 0) return 0;
 

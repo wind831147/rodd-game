@@ -15,7 +15,7 @@ import { computeBiteDamage } from '../enemies/mobRoles';
 import { SKILLS, SUNDER_DURATION, getBulwarkReduction, getSkillMultiplier } from '../skills/skillsData';
 import { playSfx } from '../audio';
 import { formatEnemySkillLog, inflictHeroDebuffs } from './combatDebuffs';
-import { applyPackDamage, getPrimaryTarget, isWaveCleared } from './combatPack';
+import { applyPackDamage, getBossPriorityTarget, isWaveCleared } from './combatPack';
 import { pushCappedVfxEvent, pushDamageFloat, shouldTriggerClashSpark } from './combatVfxQueue';
 
 export function resolvePendingSkillHits(
@@ -82,6 +82,7 @@ export function resolvePendingSkillHits(
       enemies: curEnemies,
       mode: isSunder ? 'single' : isHeavy ? 'cleave_splash' : 'whirlwind_aoe',
       isSunder,
+      focusBoss: s.focusBoss,
       baseDamage: stats.atk * getSkillMultiplier(hit.skillId, rt.level),
       critRate: Math.min(0.95, stats.critRate + 0.15),
       critDmg: stats.critDmg,
@@ -126,7 +127,7 @@ export function resolvePendingSkillHits(
 
     if (isSunder) {
       playSfx('skill_sunder', s.muted, s.biome);
-      const target = getPrimaryTarget(targetsBefore);
+      const target = getBossPriorityTarget(targetsBefore);
       nextVfx = pushCappedVfxEvent(
         nextVfx,
         { id: nextId(), type: 'sunder_thrust', originX: target?.originX, originZ: target?.originZ, createdAt: now },

@@ -1,5 +1,5 @@
-import type { EquipSlot, EquipmentItem, SalvageUndo } from '../../shared/types';
-import { RARITY_META, getSalvageReward } from './equipmentData';
+import type { EquipSlot, EquipmentItem, Rarity, SalvageUndo } from '../../shared/types';
+import { RARITY_META, getSalvageReward, normalizeItem } from './equipmentData';
 
 export const BAG_CAPACITY = 40;
 export const SALVAGE_UNDO_MS = 8000;
@@ -65,7 +65,72 @@ export function describeAutoSalvage(salvaged: EquipmentItem[], gold: number, mat
     salvaged.length === 1
       ? `【${RARITY_META[salvaged[0].rarity].label}】${salvaged[0].name}（戰力 ${salvaged[0].powerScore.toLocaleString()}）`
       : `最弱的 ${salvaged.length} 件`;
-  return `🎒 背包已滿，自動分解${what}：+${gold.toLocaleString()} 金幣、+${mat} 素材`;
+  const matPart = mat > 0 ? `、+${mat} 素材` : '';
+  return `🎒 背包已滿，自動分解${what}：+${gold.toLocaleString()} 金幣${matPart}`;
+}
+
+/** Handles incoming loot with optional auto-equip of stronger pieces and full-bag salvage protection */
+export function resolveIncomingLoot(params: {
+  equipped: Equipped;
+  inventory: EquipmentItem[];
+  incoming: EquipmentItem[];
+  autoEquip: boolean;
+  dismantleRarities?: Record<Rarity, boolean>;
+  protectUid?: string;
+}): {
+  equipped: Equipped;
+  inventory: EquipmentItem[];
+  autoEquipped: EquipmentItem[];
+  salvaged: EquipmentItem[];
+  gold: number;
+  mat: number;
+} {
+  const equipped: Equipped = { ...params.equipped };
+  const toBag: EquipmentItem[] = [];
+  const autoEquipped: EquipmentItem[] = [];
+  let gold = 0;
+  let mat = 0;
+  const salvaged: EquipmentItem[] = [];
+
+  for (const raw of params.incoming) {
+    const item = normalizeItem(raw) ?? raw;
+    if (params.autoEquip && isStrongerThanWorn(item, equipped)) {
+      const displaced = equipped[item.slot];
+      equipped[item.slot] = item;
+      autoEquipped.push(item);
+      if (displaced) {
+        if (params.dismantleRarities?.[displaced.rarity]) {
+          const r = getSalvageReward(displaced);
+          gold += r.gold;
+          mat += r.mat;
+          salvaged.push(displaced);
+        } else {
+          toBag.push(displaced);
+        }
+      }
+    } else {
+      toBag.push(item);
+    }
+  }
+
+  const protect =
+    params.protectUid && !autoEquipped.some((i) => i.uid === params.protectUid)
+      ? params.protectUid
+      : undefined;
+  const bag = toBag.length > 0 ? addToBag(params.inventory, toBag, equipped, protect) : {
+    inventory: params.inventory,
+    salvaged: [],
+    gold: 0,
+    mat: 0,
+  };
+  return {
+    equipped,
+    inventory: bag.inventory,
+    autoEquipped,
+    salvaged: [...salvaged, ...bag.salvaged],
+    gold: gold + bag.gold,
+    mat: mat + bag.mat,
+  };
 }
 
 export type UndoBlock = 'expired' | 'gold' | 'materials' | 'bag';

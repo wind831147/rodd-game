@@ -1,9 +1,17 @@
 import { useState } from 'react';
+import { formatNum } from '../../shared/format';
 import type { BiomeId } from '../../shared/types';
 import { blockHeldKey, useTimedConfirm } from '../../shared/ui/useTimedConfirm';
 import { useGameStore } from '../../store/gameStore';
 import { isBossFightLive } from '../hero/heroBuilds';
-import { BIOMES, getBiomeForStage } from '../world/worldData';
+import { OFFLINE_EFFICIENCY, computeOfflineRatePreview } from '../save/saveData';
+import {
+  BIOMES,
+  getBiomeForStage,
+  getEndlessCycle,
+  getStageTier,
+  getZoneDisplayName,
+} from '../world/worldData';
 import { getPickLabel } from './defeatReport';
 import { getHpRatio, getStageArrival, isAlreadyThere, isSettledIn } from './stageArrival';
 
@@ -26,6 +34,10 @@ interface StagePickerProps {
 /** Shared by the defeat screen and the stage capsule in the top bar. Offers reached stages only */
 export function StagePicker({ initialStage, onClose }: StagePickerProps) {
   const maxStageReached = useGameStore((s) => s.maxStageReached);
+  const hero = useGameStore((s) => s.party[0]);
+  const equipped = useGameStore((s) => s.equipped);
+  const mobSkillSlots = useGameStore((s) => s.skillSets.mob.slots);
+  const speed = useGameStore((s) => s.speed);
   const [pickedStage, setPickedStage] = useState(() =>
     Math.max(1, Math.min(maxStageReached, initialStage)),
   );
@@ -41,10 +53,15 @@ export function StagePicker({ initialStage, onClose }: StagePickerProps) {
   });
   const selectFarmMapStage = useGameStore((s) => s.selectFarmMapStage);
   const { armedKey, press, cancel } = useTimedConfirm();
+  const [cycle, setCycle] = useState<number>(() => getEndlessCycle(pickedStage));
   const [biomeId, setBiomeId] = useState<BiomeId>(() => getBiomeForStage(pickedStage).id);
 
+  const maxCycle = getEndlessCycle(maxStageReached);
+  const cycleOffset = (cycle - 1) * 150;
   const biome = BIOMES[biomeId];
-  const lastUnlocked = Math.min(biome.endStage, maxStageReached);
+  const biomeStart = biome.startStage + cycleOffset;
+  const biomeEnd = biome.endStage + cycleOffset;
+  const lastUnlocked = Math.min(biomeEnd, maxStageReached);
   const pick = (stage: number) => {
     cancel();
     setPickedStage(stage);
@@ -54,11 +71,52 @@ export function StagePicker({ initialStage, onClose }: StagePickerProps) {
     selectFarmMapStage(pickedStage);
   };
 
+  const farmPreview =
+    pickedStage < maxStageReached && getStageTier(pickedStage) === 'normal'
+      ? computeOfflineRatePreview({
+          stage: pickedStage,
+          hero,
+          equipped,
+          equippedSkillSlots: mobSkillSlots,
+        })
+      : null;
+  const onlineScale = speed / OFFLINE_EFFICIENCY;
+
   return (
     <div className="defeat-map-picker" role="group" aria-label="選擇關卡">
+      {maxCycle > 1 && (
+        <div className="defeat-map-biomes" style={{ marginBottom: 4 }}>
+          {Array.from({ length: maxCycle }, (_, idx) => {
+            const c = idx + 1;
+            const cStart = (c - 1) * 150 + 1;
+            const cEnd = Math.min(c * 150, maxStageReached);
+            return (
+              <button
+                key={c}
+                type="button"
+                className={`defeat-biome-btn ${cycle === c ? 'active' : ''}`}
+                onClick={() => {
+                  setCycle(c);
+                  const nextBiome = getBiomeForStage(cEnd);
+                  setBiomeId(nextBiome.id);
+                  pick(cEnd);
+                }}
+              >
+                <span>{c === 1 ? '主線' : `輪迴 ${c}`}</span>
+                <span className="defeat-biome-range">
+                  #{cStart}–{cEnd}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <div className="defeat-map-biomes">
         {BIOME_LIST.map((b) => {
-          const unlocked = maxStageReached >= b.startStage;
+          const start = b.startStage + cycleOffset;
+          const end = b.endStage + cycleOffset;
+          const unlocked = maxStageReached >= start;
           return (
             <button
               key={b.id}
@@ -67,12 +125,12 @@ export function StagePicker({ initialStage, onClose }: StagePickerProps) {
               className={`defeat-biome-btn ${biomeId === b.id ? 'active' : ''}`}
               onClick={() => {
                 setBiomeId(b.id);
-                pick(Math.min(b.endStage, maxStageReached));
+                pick(Math.min(end, maxStageReached));
               }}
             >
               <span>{b.name}</span>
               <span className="defeat-biome-range">
-                {unlocked ? `#${b.startStage}–${Math.min(b.endStage, maxStageReached)}` : '未解鎖'}
+                {unlocked ? `#${start}–${Math.min(end, maxStageReached)}` : '未解鎖'}
               </span>
             </button>
           );
@@ -83,13 +141,13 @@ export function StagePicker({ initialStage, onClose }: StagePickerProps) {
         <button
           type="button"
           className="hud-btn"
-          disabled={pickedStage <= biome.startStage}
+          disabled={pickedStage <= biomeStart}
           onClick={() => pick(pickedStage - 1)}
         >
           −1
         </button>
         <strong className="defeat-stage-picked">
-          {biome.name} 第 #{pickedStage} 關
+          {getZoneDisplayName(pickedStage)} 第 #{pickedStage} 關
         </strong>
         <button
           type="button"
@@ -102,7 +160,7 @@ export function StagePicker({ initialStage, onClose }: StagePickerProps) {
       </div>
 
       <div className="defeat-quick-nodes">
-        {getQuickNodes(biome.startStage, lastUnlocked).map((st) => (
+        {getQuickNodes(biomeStart, lastUnlocked).map((st) => (
           <button
             key={st}
             type="button"
@@ -114,6 +172,12 @@ export function StagePicker({ initialStage, onClose }: StagePickerProps) {
         ))}
       </div>
 
+      {farmPreview && (
+        <div className="stage-picker-note">
+          預估農怪（{speed}x）：約 💰 {formatNum(Math.round(farmPreview.goldPerMinute * onlineScale))}/分 · ✨{' '}
+          {formatNum(Math.round(farmPreview.expPerMinute * onlineScale))}/分
+        </div>
+      )}
       {hpNote && <div className="stage-picker-note">{hpNote}</div>}
 
       <div className="defeat-map-actions">

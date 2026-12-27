@@ -19,6 +19,13 @@ import {
 
 const BLOCK_TEXT = { ...RESET_BLOCK_TEXT, ...TOGGLE_BLOCK_TEXT };
 
+const TRAIT_REASON: Record<'armor' | 'flurry' | 'crush' | 'regen', string> = {
+  armor: '原理：岩甲會抵銷小額連擊，靠裂甲突刺破甲＋高單發傷害貫穿。',
+  flurry: '原理：裂傷依最大生命 % 扣血，撐高防禦可減傷，盲目堆血反而更痛。',
+  crush: '原理：重擊技能極痛且具前搖，不動壁壘可自動舉盾擋下大半技傷。',
+  regen: '原理：裂甲突刺可壓制 60% 再生回血，搭配高輸出火力壓過回血線。',
+};
+
 function getRebuildLabel(
   { preview, block }: RebuildPlan,
   traitName: string,
@@ -103,6 +110,7 @@ export function NextBossCard() {
           {plan.kind === 'fit' && <span className="next-boss-fit">✅ 已適合</span>}
         </span>
       </div>
+      <div style={{ fontSize: 11, color: '#cbd5e1', lineHeight: 1.35 }}>{TRAIT_REASON[trait]}</div>
 
       {plan.kind === 'place' && (
         <PlaceStep

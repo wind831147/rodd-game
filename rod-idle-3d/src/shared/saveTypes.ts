@@ -48,4 +48,6 @@ export interface OfflineSummary {
   dismantledCount: number;
   dismantleGold: number;
   dismantleMaterials: number;
+  efficiencyPct?: number;
+  expCapped?: boolean;
 }

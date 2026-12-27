@@ -1,6 +1,9 @@
 import type { SkillDef, SkillId, SkillRuntime } from '../../shared/types';
 
 export const SKILL_SLOT_COUNT = 3;
+/** V7.24: raised basic attack base multiplier (+18%) to keep skill damage share in 40%-55% */
+export const BASIC_ATTACK_MULT = 1.18;
+export const BULWARK_MAX_LEVEL = 10;
 
 export const SKILL_ORDER: SkillId[] = [
   'heavy_cleave',
@@ -18,8 +21,8 @@ export const SKILLS: Record<SkillId, SkillDef> = {
     description: '高舉大劍奮力劈下，對主目標造成巨額傷害並對周圍敵人造成 45% 順劈濺射。',
     unlockLevel: 2,
     cooldown: 6,
-    baseMultiplier: 2.35,
-    perLevelMultiplier: 0.18,
+    baseMultiplier: 2.05,
+    perLevelMultiplier: 0.155,
   },
   whirlwind: {
     id: 'whirlwind',
@@ -28,8 +31,8 @@ export const SKILLS: Record<SkillId, SkillDef> = {
     description: '迴旋揮舞大劍，對全場所有敵人造成 3 段連擊刀氣（多目標溫和分攤：2隻75%/3隻60%）。',
     unlockLevel: 11,
     cooldown: 9,
-    baseMultiplier: 1.2,
-    perLevelMultiplier: 0.095,
+    baseMultiplier: 1.04,
+    perLevelMultiplier: 0.082,
   },
   // V7.19: was 45% +4.5% per level, which made it part of the best three against every trait
   war_cry: {
@@ -43,17 +46,17 @@ export const SKILLS: Record<SkillId, SkillDef> = {
     perLevelMultiplier: 0.015,
     buffDuration: 8,
   },
-  // 8s: a Crush Boss uses a skill every 6.6-6.9s, and a shorter shield misses every second one
+  // 8s: a Crush Boss uses a skill every 6.6-6.9s; V7.24 caps at Lv.10 (55% -> 75%) to save skill points
   iron_bulwark: {
     id: 'iron_bulwark',
     name: '不動壁壘',
     icon: './icons/skills/iron_bulwark.jpg',
     description:
-      '清除負面狀態，8 秒內減輕敵人的技能傷害（普攻不減）。沉默時也能放；自動施放會等 Boss 要出技能才舉盾。',
+      '清除負面狀態，8 秒內減輕敵人的技能傷害（普攻不減，Lv.1 即 -55%、滿級 Lv.10 達 -75%）。沉默時也能放；自動施放會等 Boss 要出技能才舉盾。',
     unlockLevel: 26,
     cooldown: 11,
-    baseMultiplier: 0.45,
-    perLevelMultiplier: 0.012,
+    baseMultiplier: 0.55,
+    perLevelMultiplier: 0.0225,
     buffDuration: 8,
   },
   sunder_thrust: {
@@ -122,4 +125,10 @@ export function getUnlockedSkills(heroLevel: number): SkillId[] {
 
 export function getSkillMaxLevel(heroLevel: number): number {
   return 1 + Math.floor(Math.max(1, Math.floor(heroLevel)) / 2);
+}
+
+/** Per-skill level cap: iron_bulwark caps at Lv.10 so counter skills never starve main DPS skills */
+export function getSkillCapForId(id: SkillId, heroLevel: number): number {
+  const generalCap = getSkillMaxLevel(heroLevel);
+  return id === 'iron_bulwark' ? Math.min(BULWARK_MAX_LEVEL, generalCap) : generalCap;
 }

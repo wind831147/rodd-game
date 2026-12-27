@@ -5,7 +5,7 @@ import { computeHeroStats } from '../hero/heroData';
 import { syncHeroBuild } from '../hero/heroBuilds';
 import { syncSkillSet, withCooldowns } from '../skills/skillSets';
 import { SKILLS } from '../skills/skillsData';
-import { getBiomeForStage, getStageTier, getWeatherForStage } from '../world/worldData';
+import { getBiomeForStage, getStageTier, getWeatherForStage, getZoneDisplayName } from '../world/worldData';
 import { getHudMainEnemy } from './combatPack';
 import { NO_RETREAT_MEMORY } from './retreatRule';
 import { getHpRatio, getStageArrival } from './stageArrival';
@@ -31,7 +31,7 @@ export function startFreshFight(
     ...getReadiness(s, skillSet.skills),
     stage,
     biome: biome.id,
-    zoneName: biome.name,
+    zoneName: getZoneDisplayName(stage),
     weather: s.weatherOverride ?? getWeatherForStage(stage),
     killsInStage: 0,
     wavesInStage: getStageWaveConfig(stage).wavesInStage,

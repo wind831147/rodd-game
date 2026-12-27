@@ -15,7 +15,7 @@ import {
   SKILLS,
   SKILL_ORDER,
   SKILL_SLOT_COUNT,
-  getSkillMaxLevel,
+  getSkillCapForId,
   getUnlockedSkills,
   isSkillUnlocked,
   mapSkills,
@@ -111,13 +111,12 @@ export function changeSkillSets(
   };
 }
 
-/** Points spread evenly over the given skills, up to the level cap of each */
+/** Points spread evenly over the given skills, up to the per-skill level cap */
 export function spreadSkillPoints(ids: SkillId[], heroLevel: number): SkillLevels {
   const levels = mapSkills(() => 1);
-  const cap = getSkillMaxLevel(heroLevel);
   let free = getSkillPointTotal(heroLevel);
   while (free > 0) {
-    const open = ids.filter((id) => levels[id] < cap);
+    const open = ids.filter((id) => levels[id] < getSkillCapForId(id, heroLevel));
     if (open.length === 0) break;
     for (const id of open.slice(0, free)) levels[id] += 1;
     free -= Math.min(free, open.length);
@@ -125,11 +124,11 @@ export function spreadSkillPoints(ids: SkillId[], heroLevel: number): SkillLevel
   return levels;
 }
 
-/** The three skills that won most fights against each trait (V7.19, 100 fights per set and Boss) */
+/** Recommended three skills per Boss trait (V7.24: Crush uses War Cry over Whirlwind for focused DPS) */
 const TRAIT_SKILLS: Record<EnemyTraitId, SkillId[]> = {
   armor: ['war_cry', 'iron_bulwark', 'sunder_thrust'],
   flurry: ['heavy_cleave', 'whirlwind', 'war_cry'],
-  crush: ['heavy_cleave', 'whirlwind', 'iron_bulwark'],
+  crush: ['heavy_cleave', 'war_cry', 'iron_bulwark'],
   regen: ['whirlwind', 'iron_bulwark', 'sunder_thrust'],
 };
 /** Without these the fight against the trait is clearly harder; the third skill is a matter of taste */
@@ -175,12 +174,11 @@ export function isSkillSetFit(set: SkillSet, trait: EnemyTraitId, heroLevel: num
   const wanted = recommendSkills(trait, heroLevel);
   const carried = set.slots.filter((id) => id !== null);
   if (carried.length !== wanted.length || !wanted.every((id) => carried.includes(id))) return false;
-  const cap = getSkillMaxLevel(heroLevel);
   const idle = SKILL_ORDER.filter((id) => !wanted.includes(id)).reduce(
     (sum, id) => sum + set.levels[id] - 1,
     0,
   );
-  const room = wanted.reduce((sum, id) => sum + cap - set.levels[id], 0);
+  const room = wanted.reduce((sum, id) => sum + getSkillCapForId(id, heroLevel) - set.levels[id], 0);
   return Math.min(idle, room) < Math.max(MIN_IDLE_POINTS, Math.ceil(getSkillPointTotal(heroLevel) * MIN_IDLE_SHARE));
 }
 
@@ -188,14 +186,13 @@ export function isSkillSetFit(set: SkillSet, trait: EnemyTraitId, heroLevel: num
 export function getSkillTodo(sets: SkillSets, learned: SkillId[], hero: HeroState) {
   const unlocked = getUnlockedSkills(hero.level);
   const known = unlocked.filter((id) => learned.includes(id));
-  const maxLevel = getSkillMaxLevel(hero.level);
   let unequipped = 0;
   let points = 0;
   for (const set of hero.builds.bossEnabled ? [sets.mob, sets.boss] : [sets.mob]) {
     const missing = known.filter((id) => !set.slots.includes(id)).length;
     const empty = set.slots.filter((id) => id === null).length;
     unequipped = Math.max(unequipped, Math.min(missing, empty));
-    if (known.some((id) => set.levels[id] < maxLevel)) {
+    if (known.some((id) => set.levels[id] < getSkillCapForId(id, hero.level))) {
       points = Math.max(points, getFreeSkillPoints(set, hero.level));
     }
   }
@@ -227,9 +224,8 @@ function saneNumber(value: unknown, min: number, max: number): number {
 
 /** Damaged levels are clamped; more points than the hero ever earned are all given back */
 function saneLevels(levelOf: (id: SkillId) => unknown, heroLevel: number): SkillLevels {
-  const cap = getSkillMaxLevel(heroLevel);
   const levels = mapSkills((id) =>
-    isSkillUnlocked(id, heroLevel) ? Math.floor(saneNumber(levelOf(id), 1, cap)) : 1,
+    isSkillUnlocked(id, heroLevel) ? Math.floor(saneNumber(levelOf(id), 1, getSkillCapForId(id, heroLevel))) : 1,
   );
   return getSpentSkillPoints(levels) > getSkillPointTotal(heroLevel) ? mapSkills(() => 1) : levels;
 }

@@ -148,8 +148,11 @@ export interface DismantlePreview {
 interface BatchDismantleModalProps {
   open: boolean;
   selectedRarities: Record<Rarity, boolean>;
+  autoEquipStronger: boolean;
   preview: DismantlePreview;
   onToggleRarity: (rarity: Rarity) => void;
+  onSelectUpToEpic: () => void;
+  onToggleAutoEquip: () => void;
   onCancel: () => void;
   onSave: () => void;
 }
@@ -157,8 +160,11 @@ interface BatchDismantleModalProps {
 export function BatchDismantleModal({
   open,
   selectedRarities,
+  autoEquipStronger,
   preview,
   onToggleRarity,
+  onSelectUpToEpic,
+  onToggleAutoEquip,
   onCancel,
   onSave,
 }: BatchDismantleModalProps) {
@@ -171,9 +177,38 @@ export function BatchDismantleModal({
         className="modal-card glass-panel-gold dismantle-modal-card"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="modal-title">⚙ 一鍵分解品質設定</div>
+        <div className="modal-title">⚙ 自動穿戴與分解設定</div>
+
+        <label
+          className={`dismantle-rarity-row ${autoEquipStronger ? 'checked' : ''}`}
+          style={{ borderColor: autoEquipStronger ? '#facc15' : 'rgba(148, 163, 184, 0.28)' }}
+        >
+          <span className="dismantle-rarity-left">
+            <input
+              type="checkbox"
+              checked={autoEquipStronger}
+              onChange={onToggleAutoEquip}
+            />
+            <span className="dismantle-rarity-name" style={{ color: '#fde047' }}>
+              ⚡ 自動穿戴更強掉落／鍛造裝備
+            </span>
+          </span>
+          <span className="dismantle-rarity-count">{autoEquipStronger ? '開啟' : '關閉'}</span>
+        </label>
+
         <div className="dismantle-instant-warning">
           ⚠️ 注意：一旦勾選品質並儲存，之後點擊「一鍵分解」就會直接分解所選品質的背包裝備，不再跳出確認視窗（8 秒內可復原）！（身上已穿戴裝備絕不會被分解）
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <button
+            type="button"
+            className="hud-btn"
+            style={{ fontSize: 11.5, padding: '4px 10px' }}
+            onClick={onSelectUpToEpic}
+          >
+            ✨ 一鍵勾選：普通～史詩
+          </button>
         </div>
 
         <div className="dismantle-rarity-list">
@@ -211,8 +246,12 @@ export function BatchDismantleModal({
 
         <div className="dismantle-preview-box">
           目前會分解：<strong>{preview.count}</strong> 件 → 💰{' '}
-          <strong>{formatNum(preview.goldGain)}</strong> 金幣 / 💎{' '}
-          <strong>{formatNum(preview.matGain)}</strong> 素材
+          <strong>{formatNum(preview.goldGain)}</strong> 金幣
+          {preview.matGain > 0 && (
+            <>
+              {' '}/ 💎 <strong>{formatNum(preview.matGain)}</strong> 素材
+            </>
+          )}
           {preview.keptStronger > 0 && <div>另有 {preview.keptStronger} 件比身上強或部位未穿戴，會保留</div>}
         </div>
 

@@ -19,7 +19,7 @@ import {
   computeBulkUpgrade,
   computeHeroStats,
   countEffectiveLevels,
-  getUpgradeCost,
+  getSecondaryUpgradeCost,
   getUpgradeMaxLevel,
 } from '../hero/heroData';
 import {
@@ -41,7 +41,7 @@ import {
 } from '../crafting/craftingData';
 import { RARITY_ORDER, getDismantleBatch } from '../equipment/equipmentData';
 import { describeSkills, getFreeSkillPoints, isKeySkillMissing } from '../skills/skillSets';
-import { getSkillMaxLevel, getUnlockedSkills } from '../skills/skillsData';
+import { getSkillCapForId, getUnlockedSkills } from '../skills/skillsData';
 import { getHudMainEnemy } from './combatPack';
 
 export const MAX_DEFEAT_SUGGESTIONS = 3;
@@ -200,9 +200,8 @@ function getSkillAdvice(s: DefeatAdviceState, set: SkillSet): string | null {
   if (unlocked.some((id) => !set.slots.includes(id)) && set.slots.includes(null)) {
     return '有技能還沒放進配置欄';
   }
-  const maxLevel = getSkillMaxLevel(s.hero.level);
   const free = getFreeSkillPoints(set, s.hero.level);
-  return free > 0 && unlocked.some((id) => set.levels[id] < maxLevel)
+  return free > 0 && unlocked.some((id) => set.levels[id] < getSkillCapForId(id, s.hero.level))
     ? `有 ${free} 點技能點還沒用`
     : null;
 }
@@ -221,7 +220,7 @@ function getGoldAdvice({ hero, equipped }: DefeatAdviceState, gold: number): Gol
   ].filter(({ key }) => {
     const level = hero.upgrades[key];
     const room = getUpgradeMaxLevel(key, hero.level) - level;
-    return room > 0 && gold >= getUpgradeCost(level) && countEffectiveLevels(hero, equipped, key, 1) > 0;
+    return room > 0 && gold >= getSecondaryUpgradeCost(key, level) && countEffectiveLevels(hero, equipped, key, 1) > 0;
   });
   return { text: `金幣夠強化${names.map((n) => n.name).join('或')}`, count: 1 };
 }

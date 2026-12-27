@@ -109,8 +109,8 @@ export async function runV719Checks(tools) {
 
   await check('The new skills have the agreed values', () => {
     const { iron_bulwark: b, sunder_thrust: s } = SKILLS;
-    const got = [b.unlockLevel, b.cooldown, b.buffDuration, getBulwarkReduction(1), getBulwarkReduction(26), getBulwarkReduction(40), s.unlockLevel, s.cooldown, getSkillMultiplier('sunder_thrust', 1), getSkillMultiplier('sunder_thrust', 11)];
-    return got.map((x) => Math.round(x * 1000) / 1000).join() === '26,11,8,0.45,0.75,0.75,31,7,2.6,4.6' || got.join();
+    const got = [b.unlockLevel, b.cooldown, b.buffDuration, getBulwarkReduction(1), getBulwarkReduction(10), getBulwarkReduction(40), s.unlockLevel, s.cooldown, getSkillMultiplier('sunder_thrust', 1), getSkillMultiplier('sunder_thrust', 11)];
+    return got.map((x) => Math.round(x * 1000) / 1000).join() === '26,11,8,0.55,0.75,0.75,31,7,2.6,4.6' || got.join();
   });
 
   await check('The shield covers every skill of a Crush Boss in a row, silenced or not, at 1x, 2x and 3x', () => {

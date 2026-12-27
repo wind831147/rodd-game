@@ -18,7 +18,7 @@ export const RARITY_META: Record<
     emissive: '#475569',
     mult: 1.0,
     dismantleGold: 25,
-    dismantleMat: 1,
+    dismantleMat: 0,
   },
   rare: {
     label: '精良',
@@ -26,7 +26,7 @@ export const RARITY_META: Record<
     emissive: '#0284c7',
     mult: 1.45,
     dismantleGold: 70,
-    dismantleMat: 2,
+    dismantleMat: 0,
   },
   epic: {
     label: '史詩',
@@ -34,7 +34,7 @@ export const RARITY_META: Record<
     emissive: '#9333ea',
     mult: 2.15,
     dismantleGold: 180,
-    dismantleMat: 4,
+    dismantleMat: 0,
   },
   legendary: {
     label: '傳說',
@@ -42,7 +42,7 @@ export const RARITY_META: Record<
     emissive: '#d97706',
     mult: 3.2,
     dismantleGold: 450,
-    dismantleMat: 8,
+    dismantleMat: 0,
   },
 };
 

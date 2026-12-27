@@ -29,8 +29,10 @@ export function EquipmentPanel() {
   const equipped = useGameStore((s) => s.equipped);
   const inventory = useGameStore((s) => s.inventory);
   const dismantleRarities = useGameStore((s) => s.dismantleRarities);
+  const autoEquipStronger = useGameStore((s) => s.autoEquipStronger);
   const hasUndo = useGameStore((s) => s.salvageUndo !== null);
   const setDismantleRarities = useGameStore((s) => s.setDismantleRarities);
+  const setAutoEquipStronger = useGameStore((s) => s.setAutoEquipStronger);
   const equipItem = useGameStore((s) => s.equipItem);
   const autoEquipBest = useGameStore((s) => s.autoEquipBest);
   const dismantleItem = useGameStore((s) => s.dismantleItem);
@@ -43,7 +45,9 @@ export function EquipmentPanel() {
   const [draftRarities, setDraftRarities] = useState<Record<Rarity, boolean>>({
     ...dismantleRarities,
   });
+  const [draftAutoEquip, setDraftAutoEquip] = useState<boolean>(autoEquipStronger);
   const [dismantleNotice, setDismantleNotice] = useState<string | null>(null);
+  const [hideAutoTip, setHideAutoTip] = useState(false);
 
   useEffect(() => {
     if (!dismantleNotice) return;
@@ -87,6 +91,7 @@ export function EquipmentPanel() {
 
   const handleOpenSettingsModal = () => {
     setDraftRarities({ ...dismantleRarities });
+    setDraftAutoEquip(autoEquipStronger);
     setDismantleModalOpen(true);
   };
 
@@ -94,8 +99,13 @@ export function EquipmentPanel() {
     setDraftRarities((prev) => ({ ...prev, [rarity]: !prev[rarity] }));
   };
 
+  const handleSelectUpToEpic = () => {
+    setDraftRarities({ common: true, rare: true, epic: true, legendary: false });
+  };
+
   const handleSaveSettings = () => {
     setDismantleRarities(draftRarities);
+    if (draftAutoEquip !== autoEquipStronger) setAutoEquipStronger(draftAutoEquip);
     setDismantleModalOpen(false);
   };
 
@@ -168,6 +178,17 @@ export function EquipmentPanel() {
       </div>
 
       <div className={`equip-work-area ${selectedItem ? 'has-selection' : ''}`}>
+        {!hideAutoTip && inventory.length >= 15 && !autoEquipStronger && !dismantleRarities.rare && (
+          <div
+            className="hero-build-preview-note"
+            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}
+          >
+            <span>💡 提示：點右上「⚙」可開啟自動穿戴更強裝備與一鍵勾選普通～史詩分解！</span>
+            <button type="button" className="hud-btn" style={{ padding: '2px 7px', fontSize: 11 }} onClick={() => setHideAutoTip(true)}>
+              知道了
+            </button>
+          </div>
+        )}
         <div className="equip-split-layout">
           <div className="equip-left-col" aria-label="已穿戴裝備">
             {EQUIP_SLOTS.map((slot) => {
@@ -327,8 +348,11 @@ export function EquipmentPanel() {
       <BatchDismantleModal
         open={dismantleModalOpen}
         selectedRarities={draftRarities}
+        autoEquipStronger={draftAutoEquip}
         preview={dismantlePreview}
         onToggleRarity={handleToggleDraftRarity}
+        onSelectUpToEpic={handleSelectUpToEpic}
+        onToggleAutoEquip={() => setDraftAutoEquip((v) => !v)}
         onCancel={() => setDismantleModalOpen(false)}
         onSave={handleSaveSettings}
       />

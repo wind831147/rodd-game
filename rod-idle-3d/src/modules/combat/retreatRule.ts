@@ -40,7 +40,7 @@ export type Retreat = Pick<GameState, 'stage' | 'isFarmingFallback' | 'retreatMe
 export function getRetreat(s: RetreatState): Retreat {
   const { stage, isFarmingFallback: wasFarming, retreatMemory: { falls, wins }, retreatNote: note } = s;
   const isHeld = wasFarming && wins >= HOLD_WINS && getStageTier(stage) === 'normal';
-  const step = 2 ** (falls + 1);
+  const step = Math.min(4, 2 ** (falls + 1));
   const target = isHeld
     ? stage
     : wasFarming

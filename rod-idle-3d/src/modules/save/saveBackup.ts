@@ -33,6 +33,8 @@ export function buildSaveCode(s: GameState): string {
     equipped: s.equipped,
     inventory: s.inventory,
     dismantleRarities: s.dismantleRarities,
+    autoEquipStronger: s.autoEquipStronger,
+    focusBoss: s.focusBoss,
     skills: s.skills,
     learnedSkills: s.learnedSkills,
     equippedSkillSlots: s.equippedSkillSlots,

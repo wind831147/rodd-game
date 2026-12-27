@@ -46,6 +46,8 @@ export interface SavePayload {
   equipped?: Record<EquipSlot, EquipmentItem | null>;
   inventory?: EquipmentItem[];
   dismantleRarities?: Record<Rarity, boolean>;
+  autoEquipStronger?: boolean;
+  focusBoss?: boolean;
   skills?: Record<SkillId, SkillRuntime>;
   learnedSkills?: SkillId[];
   equippedSkillSlots?: (SkillId | null)[];
@@ -116,7 +118,7 @@ export function computeOfflineRatePreview(context: OfflineCalcContext): OfflineR
     secondsPerKill: Math.round(secondsPerKill * 10) / 10,
     goldPerMinute: Math.max(1, Math.round(effectiveKillsPerMin * goldPerKill)),
     expPerMinute: Math.max(1, Math.round(effectiveKillsPerMin * expPerKill)),
-    materialsPerHour: Math.max(1, Math.round(effectiveKillsPerMin * 60 * 0.12)),
+    materialsPerHour: Math.max(1, Math.round(effectiveKillsPerMin * 60 * 0.085)),
   };
 }
 
@@ -145,18 +147,19 @@ export function computeOfflineSummary(
   const farmStage = getSafeOfflineFarmStage(context.stage);
   const { secondsPerKill, goldPerKill, expPerKill } = estimateSecondsPerKill(context, farmStage);
 
-  // One offline claim never exceeds MAX_OFFLINE_LEVEL_GAIN levels; gold, loot and EXP all share this kill cap
+  // One offline claim never exceeds MAX_OFFLINE_LEVEL_GAIN levels for EXP,
+  // while kills, gold, materials and loot drops run for the full 24h at OFFLINE_EFFICIENCY
   let expToOfflineCap = -context.hero.exp;
   for (let i = 0; i < MAX_OFFLINE_LEVEL_GAIN; i += 1) {
     expToOfflineCap += getExpToNextLevel(context.hero.level + i);
   }
-  const killsEstimated = Math.min(
-    Math.floor((clampedSeconds / secondsPerKill) * OFFLINE_EFFICIENCY),
-    Math.max(1, Math.floor(expToOfflineCap / expPerKill)),
-  );
+  const killsEstimated = Math.floor((clampedSeconds / secondsPerKill) * OFFLINE_EFFICIENCY);
   const goldEarned = Math.round(killsEstimated * goldPerKill);
-  const expEarned = Math.round(killsEstimated * expPerKill);
-  const materialsEarned = Math.floor(killsEstimated * 0.12);
+  const rawExpEarned = Math.round(killsEstimated * expPerKill);
+  const expCap = Math.max(0, Math.floor(expToOfflineCap));
+  const expCapped = rawExpEarned > expCap;
+  const expEarned = expCapped ? expCap : rawExpEarned;
+  const materialsEarned = Math.floor(killsEstimated * 0.085);
 
   // Preview level-ups without mutating hero state
   let simLevel = context.hero.level;
@@ -220,6 +223,8 @@ export function computeOfflineSummary(
     dismantledCount,
     dismantleGold,
     dismantleMaterials,
+    efficiencyPct: Math.round(OFFLINE_EFFICIENCY * 100),
+    expCapped,
   };
 }
 

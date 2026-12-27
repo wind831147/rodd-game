@@ -40,7 +40,7 @@ export async function runV717Checks({ assert, server, source, storage, setupHero
     Array.from({ length: n }, (_, i) => make(stage, SLOTS[i % 3], RARITIES[i % 2]));
   const reset = (extra = {}) => {
     g().resetNewGame();
-    useGameStore.setState({ showTitleScreen: false, combatPhase: 'defeated', gold: 5000, materials: 50, ...extra });
+    useGameStore.setState({ showTitleScreen: false, combatPhase: 'defeated', maxStageReached: 10, gold: 5000, materials: 50, ...extra });
   };
   const uids = () => g().inventory.map((i) => i.uid).join();
   const realNow = performance.now.bind(performance);
@@ -70,7 +70,7 @@ export async function runV717Checks({ assert, server, source, storage, setupHero
       };
       const got = [
         attempt(() => useGameStore.setState({ gold: 1 })),
-        attempt(() => useGameStore.setState({ materials: 0 })),
+        attempt(() => useGameStore.setState((s) => ({ materials: 0, salvageUndo: s.salvageUndo ? { ...s.salvageUndo, mat: 2 } : null }))),
         attempt(() => useGameStore.setState({ inventory: bagOf(40) })),
         attempt(() => { clock += 8001; }),
         attempt(() => g().resetNewGame()),

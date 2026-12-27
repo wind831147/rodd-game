@@ -12,7 +12,7 @@ export async function runV719SkillSetChecks({
   check, load, ALL, EVEN, TRAIT_META, source, storage, setupHero, makeHero, g, useGameStore,
 }) {
   const sets = await load('skills/skillSets.ts');
-  const { getSkillMaxLevel, getUnlockedSkills } = await load('skills/skillsData.ts');
+  const { getSkillCapForId, getUnlockedSkills } = await load('skills/skillsData.ts');
   const { getAppliedBuildId, getBuildStage } = await load('hero/heroBuilds.ts');
   const report = await load('combat/defeatReport.ts');
   const { encodeSavePayload } = await load('save/saveData.ts');
@@ -31,7 +31,7 @@ export async function runV719SkillSetChecks({
       const spent = ALL.reduce((sum, skill) => sum + levels[skill] - 1, 0);
       const free = sets.getFreeSkillPoints(s.skillSets[id], level);
       if (spent + free !== total || spent > total) return `${id} points ${spent}+${free} of ${total}`;
-      if (ALL.some((skill) => !Number.isInteger(levels[skill]) || levels[skill] < 1 || levels[skill] > getSkillMaxLevel(level))) return `${id} levels ${JSON.stringify(levels)}`;
+      if (ALL.some((skill) => !Number.isInteger(levels[skill]) || levels[skill] < 1 || levels[skill] > getSkillCapForId(skill, level))) return `${id} levels ${JSON.stringify(levels)}`;
       const used = slots.filter(Boolean);
       if (slots.length !== 3 || new Set(used).size !== used.length || used.some((x) => !s.learnedSkills.includes(x))) return `${id} slots ${slots}`;
     }
@@ -246,7 +246,7 @@ export async function runV719SkillSetChecks({
 
   await check('One press by trait changes skills for free, learns what it needs, and only does what the preview showed', () => {
     const errors = [];
-    const want = { armor: 'war_cry,iron_bulwark,sunder_thrust', flurry: OLD.join(), crush: 'heavy_cleave,whirlwind,iron_bulwark', regen: 'whirlwind,iron_bulwark,sunder_thrust' };
+    const want = { armor: 'war_cry,iron_bulwark,sunder_thrust', flurry: OLD.join(), crush: 'heavy_cleave,war_cry,iron_bulwark', regen: 'whirlwind,iron_bulwark,sunder_thrust' };
     for (const trait of TRAITS) {
       splitHero(29);
       const fullPreview = g().rebuildForTrait('boss', trait);
@@ -300,7 +300,7 @@ export async function runV719SkillSetChecks({
       return renderToStaticMarkup(createElement(NextBossCard)).replace(/<[^>]+>/g, '');
     };
     const errors = [];
-    for (const [stage, trait, names] of [[59, 'armor', '戰吼不動壁壘裂甲突刺'], [29, 'flurry', '重劈斬旋風斬戰吼'], [39, 'crush', '重劈斬旋風斬不動壁壘'], [49, 'regen', '旋風斬不動壁壘裂甲突刺']]) {
+    for (const [stage, trait, names] of [[59, 'armor', '戰吼不動壁壘裂甲突刺'], [29, 'flurry', '重劈斬旋風斬戰吼'], [39, 'crush', '重劈斬戰吼不動壁壘'], [49, 'regen', '旋風斬不動壁壘裂甲突刺']]) {
       splitHero(stage);
       const before = show();
       if (!before.includes(TRAIT_META[trait].name) || !before.includes(`帶${names}`) || before.includes('已適合')) errors.push(`${trait} before: ${before}`);

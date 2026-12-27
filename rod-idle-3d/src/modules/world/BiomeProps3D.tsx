@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { WeatherType } from '../../shared/types';
+import { useForegroundFade } from './useForegroundFade';
 
 interface CloudConfig {
   baseX: number;
@@ -79,7 +80,9 @@ function PineTree({
   burned?: boolean;
   phase?: number;
 }) {
+  const treeRef = useRef<THREE.Group>(null);
   const flameGroupRef = useRef<THREE.Group>(null);
+  useForegroundFade(treeRef, position[0], position[2], !burned);
 
   useFrame((state) => {
     if (!burned || !flameGroupRef.current) return;
@@ -91,7 +94,7 @@ function PineTree({
 
   if (burned) {
     return (
-      <group position={position} scale={scale}>
+      <group ref={treeRef} position={position} scale={scale}>
         {/* Charred dark-ash trunk & jagged scorched limbs */}
         <mesh position={[0, 0.72, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.14, 0.25, 1.45, 6]} />
@@ -155,7 +158,7 @@ function PineTree({
   }
 
   return (
-    <group position={position} scale={scale}>
+    <group ref={treeRef} position={position} scale={scale}>
       <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.16, 0.24, 1.1, 6]} />
         <meshStandardMaterial color="#78350f" flatShading />
@@ -185,8 +188,8 @@ export function ForestProps({ weather = 'sunny' }: { weather?: WeatherType }) {
       <PineTree position={[-2.2, 0, -5.6]} scale={0.95} burned={isVolcano} phase={1.2} />
       <PineTree position={[1.8, 0, -5.8]} scale={1.2} burned={isVolcano} phase={2.1} />
       <PineTree position={[4.8, 0, -3.4]} scale={1.05} burned={isVolcano} phase={3.0} />
-      <PineTree position={[5.6, 0, 0.6]} scale={0.9} burned={isVolcano} phase={3.9} />
-      <PineTree position={[4.4, 0, 3.8]} scale={1.0} burned={isVolcano} phase={4.8} />
+      <PineTree position={[5.8, 0, 0.7]} scale={0.9} burned={isVolcano} phase={3.9} />
+      <PineTree position={[5.0, 0, 4.1]} scale={0.95} burned={isVolcano} phase={4.8} />
       <PineTree position={[-5.7, 0, -0.6]} scale={0.85} burned={isVolcano} phase={5.5} />
 
       {/* Mossy rocks */}
@@ -250,8 +253,10 @@ function Cactus({
   rotationY?: number;
   scale?: number;
 }) {
+  const cactusRef = useRef<THREE.Group>(null);
+  useForegroundFade(cactusRef, position[0], position[2]);
   return (
-    <group position={position} rotation={[0, rotationY, 0]} scale={scale}>
+    <group ref={cactusRef} position={position} rotation={[0, rotationY, 0]} scale={scale}>
       <mesh position={[0, 0.95, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.24, 0.28, 1.9, 6]} />
         <meshStandardMaterial color="#16a34a" flatShading />
@@ -282,7 +287,7 @@ export function DesertProps() {
       {/* Cacti */}
       <Cactus position={[-5.2, 0, -2.6]} rotationY={0.4} scale={1.0} />
       <Cactus position={[5.2, 0, -1.8]} rotationY={1.3} scale={1.1} />
-      <Cactus position={[4.5, 0, 3.5]} rotationY={2.1} scale={0.9} />
+      <Cactus position={[5.0, 0, 3.9]} rotationY={2.1} scale={0.9} />
       <Cactus position={[-1.4, 0, -5.8]} rotationY={0.8} scale={0.85} />
 
       {/* Mini pyramid accent */}
@@ -380,8 +385,10 @@ function SnowPine({
   position: [number, number, number];
   scale?: number;
 }) {
+  const treeRef = useRef<THREE.Group>(null);
+  useForegroundFade(treeRef, position[0], position[2]);
   return (
-    <group position={position} scale={scale}>
+    <group ref={treeRef} position={position} scale={scale}>
       <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.14, 0.22, 1.1, 6]} />
         <meshStandardMaterial color="#475569" flatShading />

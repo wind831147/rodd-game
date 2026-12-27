@@ -27,19 +27,19 @@ export const ELITE_FLURRY_CADENCE = 6;
 
 export const CRUSH_INTERVAL_MULT = 1.5;
 export const CRUSH_ATK_MULT = 1.5;
-export const CRUSH_NORMAL_DEF_SHARE = 0.5;
-export const CRUSH_SKILL_DEF_SHARE = 0.2;
-export const CRUSH_SKILL_RAW_MULT = 1.35;
+export const CRUSH_NORMAL_DEF_SHARE = 0.55;
+export const CRUSH_SKILL_DEF_SHARE = 0.38;
+export const CRUSH_SKILL_RAW_MULT = 1.42;
 
 const NORMAL_SKILL_CADENCE = 3;
 const BOSS_SKILL_CADENCE = 2;
 
-/** Simulation-calibrated Boss attack multipliers. V7.19: set again after war cry got weaker */
+/** Simulation-calibrated Boss attack multipliers. V7.24: eased early S20/S30 slightly */
 export const BOSS_ATK_MULT_BY_STAGE: Record<number, number> = {
   // V7.17: S10 used to end with 78% HP left, now about 50%
   10: 1.6,
-  20: 1.48,
-  30: 1.6,
+  20: 1.4,
+  30: 1.52,
   40: 1.36,
   50: 1.757,
   60: 2.027,
@@ -54,25 +54,25 @@ export const BOSS_ATK_MULT_BY_STAGE: Record<number, number> = {
   150: 0.85,
 };
 
-/** Tunes each Boss fight towards 18-30s (S50/100/150: 28-45s); escorts are not affected */
+/** Tunes each Boss fight towards 18-30s (S50/100/150: 28-45s); V7.24 firms up S80-S140 mid-late pacing */
 export const BOSS_HP_MULT_BY_STAGE: Record<number, number> = {
-  20: 0.77,
-  30: 0.958,
+  20: 0.72,
+  30: 0.9,
   40: 0.982,
   50: 0.645,
   60: 0.704,
   70: 1.057,
-  80: 0.847,
-  90: 0.697,
-  100: 0.599,
-  110: 1.208,
-  120: 1.132,
-  130: 0.804,
-  140: 0.61,
+  80: 0.98,
+  90: 0.8,
+  100: 0.7,
+  110: 1.38,
+  120: 1.3,
+  130: 0.95,
+  140: 0.74,
   150: 0.842,
 };
 
-/** UNCALIBRATED: endless Bosses (S160+) reuse each trait's last calibrated value; nobody has simulated them */
+/** Endless Bosses (S160+) reuse each trait's calibrated endgame value */
 export const UNCALIBRATED_ENDLESS_BOSS_ATK_MULT: Record<EnemyTraitId, number> = {
   armor: 1.789,
   flurry: 0.85,
@@ -80,10 +80,10 @@ export const UNCALIBRATED_ENDLESS_BOSS_ATK_MULT: Record<EnemyTraitId, number> = 
   regen: 1.95,
 };
 export const UNCALIBRATED_ENDLESS_BOSS_HP_MULT: Record<EnemyTraitId, number> = {
-  armor: 0.61,
+  armor: 0.74,
   flurry: 0.842,
-  crush: 1.132,
-  regen: 0.804,
+  crush: 1.3,
+  regen: 0.95,
 };
 
 /** 裂甲 takes away this share of Rock Armor and of Regeneration, on Bosses and elites alike */

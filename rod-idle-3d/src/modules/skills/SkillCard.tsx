@@ -3,7 +3,7 @@ import { useHoldRepeat } from '../../shared/ui/useHoldRepeat';
 import { useGameStore } from '../../store/gameStore';
 import { TRAIT_META } from '../enemies/enemyTraits';
 import { getTraitsForSkill } from './skillSets';
-import { SKILLS, getSkillMaxLevel, getSkillSummary, isSkillUnlocked } from './skillsData';
+import { BULWARK_MAX_LEVEL, SKILLS, getSkillCapForId, getSkillSummary, isSkillUnlocked } from './skillsData';
 
 const SKILL_HOLD_TIMING = { delayMs: 400, intervalMs: 240 };
 
@@ -64,7 +64,8 @@ export function SkillCard({ id, buildId, isPicked, isGuided, onPick, onLearned }
   const unlocked = isSkillUnlocked(id, heroLevel);
   const learned = unlocked && isLearned;
   const learnable = unlocked && !learned;
-  const maxLevel = getSkillMaxLevel(heroLevel);
+  const maxLevel = getSkillCapForId(id, heroLevel);
+  const isHardCap = id === 'iron_bulwark' && level >= BULWARK_MAX_LEVEL;
   const isLevelCapped = level >= maxLevel;
   const traitText = getTraitText(id);
   const states = [
@@ -138,7 +139,7 @@ export function SkillCard({ id, buildId, isPicked, isGuided, onPick, onLearned }
         </button>
       ) : isLevelCapped ? (
         <button type="button" className="hud-btn" disabled>
-          已達上限（需角色 Lv.{level * 2}）
+          {isHardCap ? '已達滿級（MAX）' : `已達上限（需角色 Lv.${level * 2}）`}
         </button>
       ) : (
         <div className="skill-upgrade-btn-row">

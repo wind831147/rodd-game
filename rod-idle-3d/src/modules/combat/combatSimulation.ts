@@ -15,11 +15,11 @@ import {
 import { getStageWaveConfig } from '../enemies/stageWaves';
 import { TRAIT_META } from '../enemies/enemyTraits';
 import { getWaveHealShare } from '../enemies/mobRoles';
-import { getBiomeForStage, getStageTier, getWeatherForStage } from '../world/worldData';
+import { getBiomeForStage, getStageTier, getWeatherForStage, getZoneDisplayName } from '../world/worldData';
 import { getFirstEliteHint } from '../enemies/earlyStages';
 import { playSfx } from '../audio';
 import { showPoisonLoss, showRemainingPoison, stepPoison, tickHeroDebuffs } from './combatDebuffs';
-import { mapSkills } from '../skills/skillsData';
+import { BASIC_ATTACK_MULT, mapSkills } from '../skills/skillsData';
 import { syncSkillSet } from '../skills/skillSets';
 import { stepAutoRetreat } from './autoRetreat';
 import { NO_RETREAT_MEMORY } from './retreatRule';
@@ -205,8 +205,8 @@ export function stepCombatSimulation(
     heroAttackAcc -= heroInterval;
     heroComboStep = lastAttackAt === 0 ? 0 : heroComboStep === 0 ? 1 : 0;
     const comboDir: 1 | -1 = heroComboStep === 0 ? 1 : -1;
-    const primary = getPrimaryTarget(enemies);
-    const rawDmg = stats.atk * (0.92 + Math.random() * 0.16);
+    const primary = getPrimaryTarget(enemies, s.focusBoss);
+    const rawDmg = stats.atk * BASIC_ATTACK_MULT * (0.92 + Math.random() * 0.16);
     const packRes = applyPackDamage({
       enemies,
       mode: 'single',
@@ -215,6 +215,7 @@ export function stepCombatSimulation(
       critDmg: stats.critDmg,
       isSkill: false,
       comboDir,
+      focusBoss: s.focusBoss,
       now,
       vfxEvents,
       floatingDamages,
@@ -261,8 +262,10 @@ export function stepCombatSimulation(
   // 6. Settle any newly killed enemies (individually, immediately on death!)
   const settle = settleNewlyKilledEnemies({
     enemies, stage: s.stage, biome: s.biome, muted: s.muted, now,
-    inventory, equipped: s.equipped, vfxEvents, floatingDamages, logs, bossClearBanner,
+    inventory, equipped: s.equipped, autoEquipStronger: s.autoEquipStronger,
+    dismantleRarities: s.dismantleRarities, vfxEvents, floatingDamages, logs, bossClearBanner,
   });
+  let equipped = settle.equipped;
   ({ enemies, inventory, vfxEvents, floatingDamages, logs, bossClearBanner } = settle);
 
   let nextLevel = hero.level;
@@ -341,9 +344,10 @@ export function stepCombatSimulation(
     const arrivingHero = stageChanged ? syncHeroBuild(hero, nextStage) : hero;
     const arrivingSkills = syncSkillSet(skills, s.skillSets, arrivingHero.builds, stageChanged ? nextStage : s.stage);
     const updatedHero: HeroState = { ...arrivingHero, level: nextLevel, exp: nextExp, hp: heroHp };
-    const updatedStats = computeHeroStats(updatedHero, s.equipped, warCryRemaining > 0, s.skills.war_cry.level);
+    const updatedStats = computeHeroStats(updatedHero, equipped, warCryRemaining > 0, s.skills.war_cry.level);
     updatedHero.hp =
       leveledUp || stageChanged ? updatedStats.maxHp : Math.min(updatedStats.maxHp, heroHp + updatedStats.maxHp * getWaveHealShare(s.stage));
+    const nextZoneName = getZoneDisplayName(nextStage);
 
     set({
       stage: stageChanged ? s.stage : nextStage,
@@ -353,13 +357,13 @@ export function stepCombatSimulation(
       retreatMemory: stageChanged ? NO_RETREAT_MEMORY : { ...s.retreatMemory, wins: s.retreatMemory.wins + 1 },
       retreatNote: stageChanged ? null : s.retreatNote,
       biome: biomeChanged ? s.biome : nextBiome.id,
-      zoneName: biomeChanged ? s.zoneName : nextBiome.name,
+      zoneName: stageChanged ? s.zoneName : nextZoneName,
       weather: stageChanged ? s.weather : (s.weatherOverride ?? nextWeather),
       pendingStage: stageChanged ? nextStage : null,
       pendingEnemy: nextMainEnemy,
       pendingEnemies: nextWave,
       pendingBiomeId: biomeChanged ? nextBiome.id : null,
-      pendingBiomeName: biomeChanged ? nextBiome.name : null,
+      pendingBiomeName: stageChanged ? nextZoneName : null,
       pendingWeather: stageChanged ? nextWeather : null,
       killsInStage: nextKills,
       wavesInStage: stageChanged ? s.wavesInStage : getStageWaveConfig(nextStage).wavesInStage,
@@ -390,6 +394,7 @@ export function stepCombatSimulation(
       pendingEnemyHits: [],
       footstepAcc: 0,
       party: [updatedHero],
+      equipped,
       gold: nextGold,
       materials: nextMaterials,
       inventory,
@@ -424,13 +429,14 @@ export function stepCombatSimulation(
   const anySkillTele = enemies.some((e) => e.hp > 0 && e.telegraphing && e.nextIsSkill);
   const updatedHero: HeroState = { ...hero, level: nextLevel, exp: nextExp, hp: heroHp };
   if (leveledUp) {
-    const lvStats = computeHeroStats(updatedHero, s.equipped, warCryRemaining > 0, s.skills.war_cry.level, heroDebuffs);
+    const lvStats = computeHeroStats(updatedHero, equipped, warCryRemaining > 0, s.skills.war_cry.level, heroDebuffs);
     updatedHero.hp = lvStats.maxHp;
   }
   const hitStopRemaining = Math.max(pendingHitStop, lastShakeAt === now ? 0.055 : 0);
 
   set({
     party: [updatedHero],
+    equipped,
     enemies,
     enemy: hudEnemy,
     heroDebuffs,

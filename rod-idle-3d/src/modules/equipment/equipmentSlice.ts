@@ -41,7 +41,7 @@ function commitSalvage(
     logs: pushLog(
       s.logs,
       'loot',
-      `♻️ ${verb}共 ${taken.length} 件：+${gold.toLocaleString()} 金幣、+${mat} 素材`,
+      `♻️ ${verb}共 ${taken.length} 件：+${gold.toLocaleString()} 金幣${mat > 0 ? `、+${mat} 素材` : ''}`,
     ),
     lastSavedAt: Date.now(),
   });
@@ -52,12 +52,14 @@ export interface EquipmentSlice {
   equipped: Record<EquipSlot, EquipmentItem | null>;
   inventory: EquipmentItem[];
   dismantleRarities: Record<Rarity, boolean>;
+  autoEquipStronger: boolean;
   equipItem: (uid: string) => void;
   autoEquipBest: () => void;
   dismantleItem: (uid: string) => void;
   dismantleAllLower: () => void;
   dismantleByRarities: (rarities: Rarity[]) => { count: number; goldGain: number; matGain: number };
   setDismantleRarities: (next: Record<Rarity, boolean>) => void;
+  setAutoEquipStronger: (enabled: boolean) => void;
   salvageUndo: SalvageUndo | null;
   /** Takes the last salvage back. False when that is no longer possible in full */
   undoSalvage: () => boolean;
@@ -68,6 +70,7 @@ export const createEquipmentSlice: GameSlice<EquipmentSlice> = (set, get) => ({
   equipped: { ...INITIAL_EQUIPPED },
   inventory: [],
   dismantleRarities: { ...DEFAULT_DISMANTLE_RARITIES },
+  autoEquipStronger: false,
   salvageUndo: null,
 
   setDismantleRarities: (next) => {
@@ -76,6 +79,12 @@ export const createEquipmentSlice: GameSlice<EquipmentSlice> = (set, get) => ({
       dismantleRarities: { ...DEFAULT_DISMANTLE_RARITIES, ...next },
       lastSavedAt: Date.now(),
     });
+  },
+
+  setAutoEquipStronger: (enabled) => {
+    playSfx('button', get().muted, get().biome);
+    set({ autoEquipStronger: Boolean(enabled), lastSavedAt: Date.now() });
+    if (enabled) get().autoEquipBest();
   },
 
   equipItem: (uid) => {
@@ -155,7 +164,7 @@ export const createEquipmentSlice: GameSlice<EquipmentSlice> = (set, get) => ({
       logs: pushLog(
         s.logs,
         'loot',
-        `↩️ 已復原 ${undo.taken.length} 件裝備：-${undo.gold.toLocaleString()} 金幣、-${undo.mat} 素材`,
+        `↩️ 已復原 ${undo.taken.length} 件裝備：-${undo.gold.toLocaleString()} 金幣${undo.mat > 0 ? `、-${undo.mat} 素材` : ''}`,
       ),
       lastSavedAt: Date.now(),
     });

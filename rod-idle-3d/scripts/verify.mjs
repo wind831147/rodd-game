@@ -938,8 +938,8 @@ try {
       computeHitOnEnemy(0.01, { trait: 'armor', maxHp: 10000 }) === 1 &&
       near(computeEnemyHitDamage({ ...hitCase, trait: 'flurry', isSkill: false }), (1 / 2.1) * 480) &&
       near(computeEnemyHitDamage({ ...hitCase, trait: 'flurry', isSkill: true }), (1 / 2.1) * 760) &&
-      computeEnemyHitDamage({ ...hitCase, trait: 'crush', isSkill: false }) === computeMitigatedDamage(1000, 250) &&
-      computeEnemyHitDamage({ ...hitCase, trait: 'crush', isSkill: true }) === computeMitigatedDamage(1350, 100) &&
+      computeEnemyHitDamage({ ...hitCase, trait: 'crush', isSkill: false }) === computeMitigatedDamage(1000, 275) &&
+      computeEnemyHitDamage({ ...hitCase, trait: 'crush', isSkill: true }) === computeMitigatedDamage(1420, 190) &&
       near(computeEnemyRegenHp({ trait: 'regen', hp: 500, maxHp: 1000 }, 1), 517) &&
       computeEnemyRegenHp({ trait: 'regen', hp: 999, maxHp: 1000 }, 1) === 1000 &&
       computeEnemyRegenHp({ trait: 'regen', hp: 0, maxHp: 1000 }, 1) === 0,
@@ -971,7 +971,7 @@ try {
 
   // V7.15 Boss HP multipliers, trait placement, defeat report
   const hpTable = enemyTraits.BOSS_HP_MULT_BY_STAGE;
-  const wantHpTable = [0.77, 0.958, 0.982, 0.645, 0.704, 1.057, 0.847, 0.697, 0.599, 1.208, 1.132, 0.804, 0.61, 0.842];
+  const wantHpTable = [0.72, 0.9, 0.982, 0.645, 0.704, 1.057, 0.98, 0.8, 0.7, 1.38, 1.3, 0.95, 0.74, 0.842];
   const { getBossHpMultiplier } = enemyTraits;
   const hpWithout = (st, i) => {
     const wave = createEnemyWaveForStage(st, 0);
@@ -988,8 +988,8 @@ try {
     wantHpTable.every((v, i) => getBossHpMultiplier(20 + i * 10) === v) &&
       Object.keys(hpTable).length === 14 &&
       getBossHpMultiplier(10) === 1 && getBossHpMultiplier(55) === 1 &&
-      [160, 170, 180, 190].map(getBossHpMultiplier).join() === '1.132,0.804,0.61,0.842' &&
-      Math.abs(boss100 / plain100 - 0.599) < 0.001 && escort90 === plainEscort90,
+      [160, 170, 180, 190].map(getBossHpMultiplier).join() === '1.3,0.95,0.74,0.842' &&
+      Math.abs(boss100 / plain100 - 0.7) < 0.001 && escort90 === plainEscort90,
     `Boss HP multipliers cover S20-S150, reuse the last value per trait beyond, and touch only the Boss (S100 x${(boss100 / plain100).toFixed(2)})`,
   );
 
@@ -1391,6 +1391,45 @@ try {
   await runV717Checks({ assert, server, source, storage, setupHero, g, useGameStore });
   await runV718Checks({ assert, server, source, storage, setupHero, makeHero, g, useGameStore });
   await runV719Checks({ assert, server, source, storage, setupHero, makeHero, g, useGameStore });
+
+  // V7.24 Checks: recipe lock, 0 dismantle mat, decoupled 24h offline, Boss sunder targeting, endless zone name, crit overflow
+  const { getZoneDisplayName } = await server.ssrLoadModule('/src/modules/world/worldData.ts');
+  useGameStore.getState().resetNewGame();
+  useGameStore.setState({ gold: 1e9, materials: 999, maxStageReached: 12 });
+  assert(
+    useGameStore.getState().craftRecipe('craft_desert_weapon') === null &&
+      useGameStore.getState().craftRecipe('craft_forest_weapon') !== null,
+    'V7.24: Crafting locks unreached recipes (minStage) while allowing unlocked ones',
+  );
+  const { RARITY_META } = await server.ssrLoadModule('/src/modules/equipment/equipmentData.ts');
+  assert(
+    Object.values(RARITY_META).every((m) => m.dismantleMat === 0),
+    'V7.24: Equipment dismantling produces 0 materials (gold only)',
+  );
+  const off24 = computeOfflineSummary(86400, {
+    stage: 150,
+    hero: { ...INITIAL_HERO, level: 79, exp: 0, upgrades: { atkLevel: 65, hpLevel: 65, defLevel: 65, critLevel: 49, aspdLevel: 48 } },
+    equipped: EMPTY_EQUIPPED,
+    equippedSkillSlots: ['heavy_cleave', 'whirlwind', 'war_cry'],
+  });
+  assert(
+    off24.killsEstimated > 500 && off24.levelsGained <= MAX_OFFLINE_LEVEL_GAIN && off24.efficiencyPct === 45,
+    `V7.24: 24h offline decouples kills (${off24.killsEstimated}) from +2 level EXP cap (${off24.levelsGained} lv)`,
+  );
+  const s50Wave = createEnemyWaveForStage(50, 0);
+  const sunderHit = combatPack.applyPackDamage({
+    enemies: s50Wave, mode: 'single', isSunder: true, baseDamage: 1000, critRate: 0, critDmg: 2,
+    isSkill: true, comboDir: 1, now: 0, vfxEvents: [], floatingDamages: [],
+  });
+  assert(
+    sunderHit.enemies[0].hp < s50Wave[0].hp && sunderHit.enemies[0].sunderRemaining > 0 &&
+      sunderHit.enemies.slice(1).every((e, idx) => e.hp === s50Wave[idx + 1].hp),
+    'V7.24: Sunder Thrust prioritizes Boss directly over living escorts',
+  );
+  assert(
+    getZoneDisplayName(10) === '翠綠森林' && getZoneDisplayName(157) === '翠綠森林・輪迴II',
+    `V7.24: Endless zone name shows 輪迴 badge (${getZoneDisplayName(157)})`,
+  );
 
   assert(
     storage.has('rod-idle-3d-save-v2'),

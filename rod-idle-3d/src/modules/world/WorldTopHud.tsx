@@ -4,6 +4,7 @@ import type { WeatherType } from '../../shared/types';
 import { useEscLayer } from '../../shared/ui/useEscLayer';
 import { useGameStore } from '../../store/gameStore';
 import { StagePicker } from '../combat/StagePicker';
+import { requestCameraReset } from './cameraResetBus';
 import { WEATHER_META } from './worldData';
 
 const DEBUG_WEATHERS: { value: WeatherType | null; label: string }[] = [
@@ -190,6 +191,16 @@ export function TopBar() {
               }}
             >
               💾 存檔備份／還原
+            </button>
+            <button
+              type="button"
+              className="hud-btn menu-action-row"
+              onClick={() => {
+                requestCameraReset();
+                closeMenu();
+              }}
+            >
+              🎥 重設 3D 視角
             </button>
             <button type="button" className="hud-btn menu-action-row" onClick={toggleMute}>
               {muted ? '🔇 音效：關閉（點此開啟）' : '🔊 音效：開啟（點此靜音）'}

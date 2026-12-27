@@ -13,6 +13,7 @@ import {
   computeBulkUpgrade,
   computeHeroStats,
   countEffectiveLevels,
+  getSecondaryUpgradeCost,
   getUpgradeCost,
   getUpgradeMaxLevel,
 } from './heroData';
@@ -228,8 +229,8 @@ export function getTotalUpgradeSpend(hero: HeroState): number {
   let spent = 0;
   const total = getBuildTotal(hero.builds.mob);
   for (let i = BASE_BUILD_TOTAL; i < total; i += 1) spent += getMainUpgradeCost(i);
-  for (let lv = 1; lv < hero.upgrades.critLevel; lv += 1) spent += getUpgradeCost(lv);
-  for (let lv = 1; lv < hero.upgrades.aspdLevel; lv += 1) spent += getUpgradeCost(lv);
+  for (let lv = 1; lv < hero.upgrades.critLevel; lv += 1) spent += getSecondaryUpgradeCost('critLevel', lv);
+  for (let lv = 1; lv < hero.upgrades.aspdLevel; lv += 1) spent += getSecondaryUpgradeCost('aspdLevel', lv);
   return spent;
 }
 
@@ -293,7 +294,7 @@ export function getCheapestUpgradeCost(
     const level = hero.upgrades[key];
     const canBuy =
       level < getUpgradeMaxLevel(key, hero.level) && countEffectiveLevels(hero, equipped, key, 1) > 0;
-    return canBuy ? getUpgradeCost(level) : Infinity;
+    return canBuy ? getSecondaryUpgradeCost(key, level) : Infinity;
   };
   return Math.min(
     total < getBuildTotalCap(hero.level) ? getMainUpgradeCost(total) : Infinity,

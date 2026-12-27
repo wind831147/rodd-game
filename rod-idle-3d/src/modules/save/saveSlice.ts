@@ -5,7 +5,7 @@ import { createEnemyWaveForStage } from '../enemies/enemyData';
 import { getStageWaveConfig } from '../enemies/stageWaves';
 import { getHudMainEnemy } from '../combat/combatPack';
 import { NO_RETREAT_MEMORY } from '../combat/retreatRule';
-import { getBiomeForStage, getWeatherForStage } from '../world/worldData';
+import { getBiomeForStage, getWeatherForStage, getZoneDisplayName } from '../world/worldData';
 import { createFreshSkills } from '../skills/skillsData';
 import { createFreshSkillSet } from '../skills/skillSets';
 import { playSfx } from '../audio';
@@ -122,6 +122,8 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       inventory: [],
       salvageUndo: null,
       dismantleRarities: { ...DEFAULT_DISMANTLE_RARITIES },
+      autoEquipStronger: false,
+      focusBoss: false,
       skills: createFreshSkills(),
       learnedSkills: [],
       equippedSkillSlots: createFreshSkillSet().slots,
@@ -239,6 +241,9 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
         `🌙 領取 ${formatDuration(summary.elapsedSeconds)} 離線收益：💰+${formatNum(claim.totalGold)}、✨+${formatNum(summary.expEarned)}、💎+${formatNum(claim.totalMaterials)}${lootNote}${dismantleNote}`,
       ),
     });
+    if (s.autoEquipStronger && claim.kept.length > 0) {
+      get().autoEquipBest();
+    }
   },
 
   checkOfflineProgress: () => {
@@ -300,7 +305,7 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
     set({
       maxStageReached: decoded.maxStageReached ?? decoded.stage,
       biome: biome.id,
-      zoneName: biome.name,
+      zoneName: getZoneDisplayName(stage),
       weather: getWeatherForStage(stage),
       killsInStage: 0,
       wavesInStage: getStageWaveConfig(stage).wavesInStage,
@@ -337,6 +342,8 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
       dismantleRarities: decoded.dismantleRarities
         ? { ...DEFAULT_DISMANTLE_RARITIES, ...decoded.dismantleRarities }
         : { ...DEFAULT_DISMANTLE_RARITIES },
+      autoEquipStronger: decoded.autoEquipStronger === true,
+      focusBoss: decoded.focusBoss === true,
       gold: decoded.gold ?? 0,
       materials: decoded.materials ?? 0,
       clearedFinalBoss: Boolean(decoded.clearedFinalBoss),

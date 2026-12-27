@@ -12,6 +12,49 @@
 
 ---
 
+## V7.24（2026-12-27）— 經濟與中後期戰鬥節奏全面調校、3D 鏡頭與多項 UX 體驗升級
+- **改動重點（分兩批完成）**：
+  - **Batch 1（經濟、裝備與操作便利性）**：
+    - 鍛造配方加入 `minStage` 關卡解鎖門檻（森林 `10/10/25`、沙漠 `55/55/75`、冰原 `105/105/125`），裝備分解 `💎` 素材歸零（`dismantleMat = 0`，僅返還金幣），改由一般小怪掉落（`0.24`）與離線收益（`0.085`）供給，並重調鍛造素材消耗為 `8/8/12`、`16/16/24`、`32/32/40`。
+    - 裝備設定 `⚙` 新增「自動穿戴戰力更高的新掉落裝備」（`autoEquipStronger`，預設 `false`）與分解彈窗「✨ 一鍵勾選：普通～史詩」快捷鈕。
+    - 離線 24 小時改為「僅經驗單次封頂 `+2` 級」，不再同步截斷擊殺數／金幣／裝備／素材收益；主頁封面新增上次遊玩時間顯示。
+    - Boss 戰於血條區新增 `🎯 先清護衛 / 🎯 集火 Boss` 切換（`focusBoss`，預設 `false`），且《裂甲突刺》永遠優先命中存活 Boss。
+    - 角色強化面板新增單項「灌滿 `+N`」與「⚖️ 一鍵平均灌滿」；無盡 `#151+` 關卡選擇器新增輪迴分頁並顯示「生態區・輪迴II」名稱。
+  - **Batch 2（戰鬥平衡、3D 視角與新手引導）**：
+    - 重擊 Boss 防禦減傷上修：`CRUSH_NORMAL_DEF_SHARE = 0.55`、`CRUSH_SKILL_DEF_SHARE = 0.38`、`CRUSH_SKILL_RAW_MULT = 1.42`。
+    - 暴擊率超過 `75%` 自動溢出轉暴傷（每 `+1%` 溢出 → `+2%` 暴傷）；攻速（`round(lv × 1.24)`）與暴擊（`round(lv × 1.15)`）採獨立金幣售價曲線（`getSecondaryUpgradeCost`）；`Lv.63–80` 經驗斜率由 `1.26` 緩和至 `1.215`。
+    - 普攻基礎倍率上調 `+18%`（`BASIC_ATTACK_MULT = 1.18`），《重劈斬》（`2.05 + 0.155/lv`）與《旋風斬》（`1.04 + 0.082/lv`）微調使技能佔比穩定於 `40%–55%`；《不動壁壘》封頂 `Lv.10`（Lv.1 即 `-55%`、`+2.25%/lv`、滿級 `-75%`），重擊推薦技能改為 `['heavy_cleave', 'war_cry', 'iron_bulwark']`。
+    - Boss 分段倍率微調（S20/S30 ATK `1.4 / 1.52`、HP `0.72 / 0.9`；S80–S140 HP 補厚為 `0.98 / 0.8 / 0.7 / 1.38 / 1.3 / 0.95 / 0.74`），自動撤退步長上限封頂 `4` 關（`MAX_RETREAT_STEP = 4`）。
+    - 森林一般關移除火山天氣；新增 3D 鏡頭偏離偵測「🎥 重設視角」浮動鈕與「⋯」選單項（`cameraResetBus.ts`）及前景樹木／仙人掌零配置半透明淡化（`useForegroundFade.ts`）；角色與裝備分頁新增首次提示條，Boss 卡補齊對策原理文案。
+- **Track 1 真實引擎 5 種子改前 → 改後遙測對照**：
+  - `balanced_active` 通關率：`100%`（5/5）→ `100%`（5/5），平均總戰敗 `27.8 (max 62)` → `12.8 (max 15)`，平均農怪 `1,229.7s` → `503.4s`。
+  - 全破 `💎` 結餘：`407`（戰鬥 513 + 分解 516 - 鍛造 622）→ `74.4`（區間 `46–101`，全 `< 300`，分解為 `0`）。
+  - S120 重擊 Boss 防禦減傷（DEF 0→6,500）：技能減傷 `10.1%` → `16.8%`（`+66%`）。
+  - 技能傷害佔比：S50 輸出組 `50.1%`、S150 標準組 `48.2%`、S150 輸出組 `52.0%`（全數落入 `40%–55%`）。
+  - `3x` 倍速通關：`39.63 min`（19 敗）→ `37.52 min`（11 敗），`S101–110` 打破 50 關零死滑行。
+- **涉及檔案**：
+  - `world/`：新增 `cameraResetBus.ts`、`useForegroundFade.ts`；修改 `BiomeProps3D.tsx`、`WorldTopHud.tsx`、`index.ts`、`worldData.ts`
+  - `combat/`：`BattleScene.tsx`、`StagePicker.tsx`、`combatPack.ts`、`combatPendingHits.ts`、`combatSimulation.ts`、`combatSlice.ts`、`defeatReport.ts`、`freshFight.ts`、`retreatRule.ts`
+  - `hero/`：`HeroBuildBar.tsx`、`HeroPanel.tsx`、`NextBossCard.tsx`、`UpgradeRow.tsx`、`heroBuilds.ts`、`heroData.ts`、`heroSlice.ts`
+  - `skills/`：`SkillCard.tsx`、`skillSets.ts`、`skillsData.ts`、`skillsSlice.ts`
+  - `equipment/`：`EquipmentModals.tsx`、`EquipmentPanel.tsx`、`bag.ts`、`equipmentData.ts`、`equipmentSlice.ts`
+  - `crafting/`：`CraftingPanel.tsx`、`crafting.css`、`craftingData.ts`、`craftingSlice.ts`、`index.ts`
+  - `enemies/`：`enemyTraits.ts`
+  - `health/`：`EnemyHpHud.tsx`、`enemyTrait.css`
+  - `save/`：`SaveAndModals.tsx`、`TitleScreenOverlay.tsx`、`loadState.ts`、`saveBackup.ts`、`saveData.ts`、`saveSlice.ts`
+  - `shared/` & `store/`：`saveTypes.ts`、`types.ts`、`ui/AppShellHud.tsx`、`store/gameStore.ts`
+  - `scripts/`：`balanceSim.mjs`、`verify.mjs`、`verifyV717.mjs`、`verifyV718.mjs`、`verifyV719.mjs`、`verifyV719Sets.mjs`、`verifyV721.mjs`、`verifyV722.mjs`
+- **驗證結果**：
+  - `npm run build`：PASS（`tsc -b && vite build` 零錯誤，gzip `426.69 → 433.24 kB`）。
+  - `npm run verify`：ALL PASSED（217 項，含 V7.24 新增 5 項檢查與 `even` / `two builds` / `attack only` / `idle` 150 關回歸模擬：無強化 S7 陣亡、只點攻擊 S20 首敗且 50 敗／62.5 分鐘農怪、平均配點 28 敗／30.6 分鐘農怪全破、一般關平均 MinHP `73.4%`）。
+  - Track 1 實機 Store 5 種子遙測與 Track 2 實機瀏覽器驗證皆通過（0 Console Errors）。
+- **給下一位 AI 的注意事項**：
+  - `src/shared/types.ts` 目前已達 `491` 行，逼近 500 行紅線，後續新增型別請放 `src/shared/saveTypes.ts` 或 `src/shared/statusTypes.ts`。
+  - Track 1 觀察到 `aspd` Lv.46+ 售價係數 `×1.24` 在極後期較高，以及 S120–140 Boss 本體偏軟，可列為後續平衡追蹤項目。
+  - 尚未推送上線，待使用者測試同意後再執行 commit 與 push。
+
+---
+
 ## V7.23（2026-12-26）— 小怪有分工，打得動角色了
 > 原因：玩家回報 Boss 難度剛好，但打到中間時小怪完全打不動角色。
 - **四種分工**（第 11 關起的一般小怪。精英本身、Boss、Boss 護衛不變，但和精英同一波的一般小怪也有分工）：💨 突襲（搶先攻擊）、🟢 中毒（6 秒持續扣血）、💔 破甲（4 秒防禦 −35%）、💥 猛擊（血越滿越痛，前 1 秒預警）。第一次攻擊就是技能。

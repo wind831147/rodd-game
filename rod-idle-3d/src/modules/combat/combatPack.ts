@@ -9,7 +9,7 @@ import type {
   GameState,
 } from '../../shared/types';
 import { nextId, pushLog } from '../../shared/format';
-import { addToBag, describeAutoSalvage } from '../equipment/bag';
+import { describeAutoSalvage, resolveIncomingLoot } from '../equipment/bag';
 import { RARITY_META, rollEquipmentDrop } from '../equipment/equipmentData';
 import { ELITE_BONUS_MATERIALS, computeHitOnEnemy } from '../enemies/enemyTraits';
 import { SUNDER_DURATION } from '../skills/skillsData';
@@ -30,16 +30,28 @@ export function getWhirlwindSplitFactor(aliveCount: number): number {
 
 /**
  * Primary Hero target:
- * - In Boss waves with alive escort minions, prioritize escorts first so the player
+ * - When `focusBoss` is true on a Boss wave, prioritizes the living Boss directly.
+ * - Otherwise in Boss waves with alive escort minions, prioritizes escorts first so the player
  *   clears escorts to relieve pressure before focusing down the Boss.
- * - Otherwise returns the first alive enemy (or enemies[0] as fallback).
  */
-export function getPrimaryTarget(enemies: ActiveEnemy[]): ActiveEnemy | null {
+export function getPrimaryTarget(enemies: ActiveEnemy[], focusBoss = false): ActiveEnemy | null {
   if (enemies.length === 0) return null;
+  if (focusBoss) {
+    const aliveBoss = enemies.find((e) => e.tier !== 'normal' && e.hp > 0);
+    if (aliveBoss) return aliveBoss;
+  }
   const aliveEscort = enemies.find((e) => e.isEscort && e.hp > 0);
   if (aliveEscort) return aliveEscort;
   const firstAlive = enemies.find((e) => e.hp > 0);
   return firstAlive ?? enemies[0];
+}
+
+/** Counter-skill target (裂甲突刺): always prioritizes the living Boss over escorts */
+export function getBossPriorityTarget(enemies: ActiveEnemy[]): ActiveEnemy | null {
+  if (enemies.length === 0) return null;
+  const aliveBoss = enemies.find((e) => e.tier !== 'normal' && e.hp > 0);
+  if (aliveBoss) return aliveBoss;
+  return getPrimaryTarget(enemies, false);
 }
 
 /**
@@ -83,6 +95,8 @@ export function applyPackDamage(params: {
   comboDir: 1 | -1;
   /** 裂甲突刺: goes through armor, then leaves the target 裂甲 */
   isSunder?: boolean;
+  /** Focus Boss directly when escorts are alive */
+  focusBoss?: boolean;
   now: number;
   vfxEvents: CombatVfxEvent[];
   floatingDamages: FloatingDamage[];
@@ -98,7 +112,9 @@ export function applyPackDamage(params: {
   } = params;
 
   const nextEnemies = params.enemies.map((e) => ({ ...e }));
-  const primary = getPrimaryTarget(nextEnemies);
+  const primary = params.isSunder
+    ? getBossPriorityTarget(nextEnemies)
+    : getPrimaryTarget(nextEnemies, params.focusBoss);
   if (!primary || primary.hp <= 0) {
     return {
       enemies: nextEnemies,
@@ -196,6 +212,8 @@ export function settleNewlyKilledEnemies(params: {
   now: number;
   inventory: EquipmentItem[];
   equipped: GameState['equipped'];
+  autoEquipStronger?: boolean;
+  dismantleRarities?: GameState['dismantleRarities'];
   vfxEvents: CombatVfxEvent[];
   floatingDamages: FloatingDamage[];
   logs: BattleLogEntry[];
@@ -207,6 +225,7 @@ export function settleNewlyKilledEnemies(params: {
   matGain: number;
   killedCount: number;
   killedBossTier: 'major_boss' | 'mega_boss' | null;
+  equipped: GameState['equipped'];
   inventory: EquipmentItem[];
   vfxEvents: CombatVfxEvent[];
   floatingDamages: FloatingDamage[];
@@ -218,6 +237,7 @@ export function settleNewlyKilledEnemies(params: {
   let matGain = 0;
   let killedCount = 0;
   let killedBossTier: 'major_boss' | 'mega_boss' | null = null;
+  let equipped = params.equipped;
   let inventory = params.inventory;
   let vfxEvents = params.vfxEvents;
   let floatingDamages = params.floatingDamages;
@@ -237,7 +257,7 @@ export function settleNewlyKilledEnemies(params: {
           ? 4
           : e.isEscort
             ? 0
-            : Math.random() < 0.35
+            : Math.random() < 0.24
               ? 1
               : 0;
     const enemyMat = baseMat + (e.isElite ? ELITE_BONUS_MATERIALS : 0);
@@ -288,14 +308,21 @@ export function settleNewlyKilledEnemies(params: {
     if (!e.isEscort) {
       const dropped = rollEquipmentDrop(params.stage, e.tier);
       if (dropped) {
-        const bag = addToBag(inventory, [dropped], params.equipped);
+        const bag = resolveIncomingLoot({
+          equipped,
+          inventory,
+          incoming: [dropped],
+          autoEquip: params.autoEquipStronger === true,
+          dismantleRarities: params.dismantleRarities,
+        });
+        equipped = bag.equipped;
         inventory = bag.inventory;
         goldGain += bag.gold;
         matGain += bag.mat;
         logs = pushLog(
           logs,
           'loot',
-          `獲得【${RARITY_META[dropped.rarity].label}】${dropped.name}（戰力 ${dropped.powerScore}）`,
+          `獲得【${RARITY_META[dropped.rarity].label}】${dropped.name}（戰力 ${dropped.powerScore}）${bag.autoEquipped.length > 0 ? '⚡已自動穿戴' : ''}`,
         );
         if (bag.salvaged.length > 0) {
           logs = pushLog(logs, 'loot', describeAutoSalvage(bag.salvaged, bag.gold, bag.mat));
@@ -319,6 +346,7 @@ export function settleNewlyKilledEnemies(params: {
     matGain,
     killedCount,
     killedBossTier,
+    equipped,
     inventory,
     vfxEvents,
     floatingDamages,

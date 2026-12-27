@@ -35,12 +35,12 @@ function getRealisticGearSpec(stage, slot) {
 
 export function createBalanceSim(game) {
   const {
-    INITIAL_HERO, computeHeroStats, getExpToNextLevel, getUpgradeCost, getUpgradeMaxLevel,
+    INITIAL_HERO, computeHeroStats, getExpToNextLevel, getUpgradeCost, getSecondaryUpgradeCost, getUpgradeMaxLevel,
     buyMainLevels, getBuildTotal, getResetFee, placeFreePoints,
     resetBuildPoints, syncHeroBuild, createEnemyWaveForStage, getStageWaveConfig, getBossSkillDebuffs,
     ENEMY_SKILLS, computeEnemyHitDamage, computeEnemyRegenHp, computeHitOnEnemy, getEnemySkillCadence,
     applyHeroDebuffs, isHeroSilenced, tickHeroDebuffs, HEAVY_CLEAVE_SPLASH_RATIO, getPrimaryTarget,
-    getWhirlwindSplitFactor, computeHeroRegen, computeMitigatedDamage, SKILLS, getSkillMaxLevel,
+    getWhirlwindSplitFactor, computeHeroRegen, computeMitigatedDamage, SKILLS, BASIC_ATTACK_MULT, getSkillMaxLevel,
     createEquipmentItem, stepPoison, computeBiteDamage, getBiteShare, getWaveHealShare, getMobSkillDebuffs,
   } = game;
 
@@ -118,7 +118,7 @@ export function createBalanceSim(game) {
             const interval = 1 / Math.max(0.45, st.aspd);
             if (hAcc >= interval) {
               hAcc -= interval;
-              hitExpected(primary, st.atk, st.critRate, st.critDmg);
+              hitExpected(primary, st.atk * BASIC_ATTACK_MULT, st.critRate, st.critDmg);
             }
           }
         }
@@ -272,7 +272,7 @@ export function createBalanceSim(game) {
             gold -= res.totalCost;
             hero = syncHeroBuild({ ...hero, builds: res.builds }, 1);
           } else {
-            const cost = getUpgradeCost(hero.upgrades[k]);
+            const cost = getSecondaryUpgradeCost(k, hero.upgrades[k]);
             if (hero.upgrades[k] >= getUpgradeMaxLevel(k, hero.level) || gold < cost) continue;
             gold -= cost;
             hero = { ...hero, upgrades: { ...hero.upgrades, [k]: hero.upgrades[k] + 1 } };

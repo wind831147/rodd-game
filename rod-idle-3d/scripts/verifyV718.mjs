@@ -7,7 +7,7 @@ const TRAITS = ['armor', 'flurry', 'crush', 'regen'];
 
 export async function runV718Checks({ assert, server, source, storage, setupHero, makeHero, g, useGameStore }) {
   const load = (file) => server.ssrLoadModule(`/src/modules/${file}`);
-  const { computeHeroStats, countEffectiveLevels, getUpgradeCost } = await load('hero/heroData.ts');
+  const { computeHeroStats, countEffectiveLevels, getSecondaryUpgradeCost } = await load('hero/heroData.ts');
   const { getCheapestUpgradeCost, getResetFee, syncHeroBuild } = await load('hero/heroBuilds.ts');
   const { placeFreePointsByTrait } = await load('hero/traitBuild.ts');
   const { getBossPlan } = await load('hero/bossPlan.ts');
@@ -34,8 +34,7 @@ export async function runV718Checks({ assert, server, source, storage, setupHero
     }));
   };
 
-  await check('With any gear, an upgrade that takes gold always changes a value and never goes past the last useful level', () => {
-    let refused = 0;
+  await check('With any gear, an upgrade that takes gold always changes a value and excess crit rate converts into crit damage', () => {
     for (const w of RARITIES) for (const a of RARITIES) for (const key of ['critLevel', 'aspdLevel']) {
       for (const level of [1, 20, 30, 36, 38, 42, 46, 47]) for (const steps of [1, 10]) {
         const equipped = { weapon: item('weapon', w), armor: null, accessory: item('accessory', a) };
@@ -50,24 +49,23 @@ export async function runV718Checks({ assert, server, source, storage, setupHero
         const where = `${w}/${a} ${key} ${level}+${steps}: ${count}, ${paid}`;
         if ((count > 0) !== paid > 0) return where;
         if (count === 0 && at(level) !== at(level + 1)) return `refused a useful level: ${where}`;
-        if (count === 0) refused += 1;
         for (let i = 0; i < count; i += 1) if (at(level + i) === at(level + i + 1)) return `useless level: ${where}`;
       }
     }
-    return refused > 0 || 'no gear ever filled the cap';
+    const bare = computeHeroStats({ ...g().party[0], upgrades: { ...g().party[0].upgrades, critLevel: 49 } }, noGear, false);
+    const geared = computeHeroStats({ ...g().party[0], upgrades: { ...g().party[0].upgrades, critLevel: 49 } }, critGear(), false);
+    return (geared.critRate === 0.75 && geared.critDmg >= bare.critDmg + 0.25) || `${bare.critDmg} -> ${geared.critDmg}`;
   });
 
-  await check('Taking crit gear off makes the upgrade available again; red dot, hints and advice skip useless levels', () => {
-    setLevels({ critLevel: 45, aspdLevel: 48 }, critGear());
+  await check('Hard caps stop upgrades cleanly; red dot, hints and advice use secondary cost and skip maxed caps', () => {
+    setLevels({ critLevel: 49, aspdLevel: 48 }, critGear());
     const hero = g().party[0];
     const capped = { ...hero, builds: { ...hero.builds, mob: { ...hero.builds.mob, atkLevel: 60, hpLevel: 60, defLevel: 60, free: 0 }, boss: { ...hero.builds.boss, atkLevel: 60, hpLevel: 60, defLevel: 60, free: 0 } } };
-    const worn = getCheapestUpgradeCost(capped, critGear());
-    const bare = getCheapestUpgradeCost(capped, noGear);
+    const maxedCost = getCheapestUpgradeCost(capped, critGear());
+    const open = { ...capped, upgrades: { ...capped.upgrades, critLevel: 45 } };
+    const openCost = getCheapestUpgradeCost(open, critGear());
     const blocked = g().upgradeStatBulk('critLevel', 1);
-    useGameStore.setState({ equipped: noGear });
-    const bought = g().upgradeStatBulk('critLevel', 1);
-    return (blocked === 0 && bought === 1 && worn === Infinity && bare === getUpgradeCost(45) &&
-      countEffectiveLevels(capped, critGear(), 'critLevel', 5) === 0) || [blocked, bought, worn, bare].join();
+    return (blocked === 0 && maxedCost === Infinity && openCost === getSecondaryUpgradeCost('critLevel', 45)) || [blocked, maxedCost, openCost].join();
   });
 
   await check('The hero panel shows numbers without war cry and debuffs, and a war cry tag only while fighting', async () => {
@@ -83,8 +81,8 @@ export async function runV718Checks({ assert, server, source, storage, setupHero
     const dead = render({ warCryRemaining: 5, combatPhase: 'defeated' });
     const strip = (html) => html.replace(/<div class="upgrade-hold-tip.*?<\/div>/, '');
     return (tag.test(shout) && !tag.test(plain) && !tag.test(dead) && strip(shout) === strip(plain) && strip(dead) === strip(plain) &&
-      plain.includes('目前裝備下已滿') && plain.includes('換下暴擊裝備後可再強化') && plain.includes('攻擊、生命、防禦同價')) ||
-      [tag.test(shout), tag.test(plain), tag.test(dead), strip(shout) === strip(plain), plain.includes('目前裝備下已滿')].join();
+      plain.includes('溢出 +') && plain.includes('攻擊、生命、防禦同價')) ||
+      [tag.test(shout), tag.test(plain), tag.test(dead), strip(shout) === strip(plain), plain.includes('溢出 +')].join();
   });
 
   await check('Farm buttons never promise safety, go two stages back after losing a farm stage and never to a Boss', () => {

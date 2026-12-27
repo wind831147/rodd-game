@@ -139,3 +139,20 @@
   border-color: rgba(148, 163, 184, 0.4);
   color: #cbd5e1;
 }
+
+.recipe-card.is-locked {
+  opacity: 0.62;
+  filter: saturate(0.45);
+}
+
+.recipe-locked-tag {
+  font-size: 11px;
+  color: #f59e0b;
+  font-weight: 700;
+}
+
+.recipe-locked-btn {
+  background: rgba(30, 41, 59, 0.7);
+  border-color: rgba(148, 163, 184, 0.25);
+  color: #94a3b8;
+}

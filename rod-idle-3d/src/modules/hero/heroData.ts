@@ -106,8 +106,12 @@ export function computeHeroStats(
   const maxHp = Math.round((baseHp + hpUpgradeBonus + equipHp) * (1 + equipHpPct));
   let def = Math.round((baseDef + defUpgradeBonus + equipDef) * (1 + equipDefPct));
 
-  const critRate = Math.min(0.75, 0.08 + Math.max(0, critLevel - 1) * 0.0125 + equipCrit);
-  const critDmg = Math.min(2.5, 1.55 + Math.max(0, critLevel - 1) * 0.026);
+  const rawCritRate = 0.08 + Math.max(0, critLevel - 1) * 0.0125 + equipCrit;
+  const critRate = Math.min(0.75, rawCritRate);
+  const overflowCrit = Math.max(0, rawCritRate - 0.75);
+  // Excess crit rate past 75% converts into crit damage (+2% critDmg per +1% overflow critRate)
+  const baseCritDmg = Math.min(2.5, 1.55 + Math.max(0, critLevel - 1) * 0.026);
+  const critDmg = Math.round((baseCritDmg + overflowCrit * 2) * 1000) / 1000;
   // Base ASPD 1.04 hits/sec inspired by RO fresh one-handed Swordsman; reaches 2.45 cap around Stages 110-130
   let aspd = Math.min(2.45, 1.04 + Math.max(0, aspdLevel - 1) * 0.03);
 
@@ -140,9 +144,20 @@ export function computeHeroStats(
   };
 }
 
+export function getCritOverflowRate(
+  hero: HeroState,
+  equipped: Record<EquipSlot, EquipmentItem | null>,
+): number {
+  let equipCrit = 0;
+  for (const slot of ['weapon', 'armor', 'accessory'] as EquipSlot[]) {
+    equipCrit += equipped[slot]?.critBonus ?? 0;
+  }
+  const rawCritRate = 0.08 + Math.max(0, hero.upgrades.critLevel - 1) * 0.0125 + equipCrit;
+  return Math.max(0, rawCritRate - 0.75);
+}
+
 /**
- * How many of the next `maxSteps` levels of `key` still change anything with this gear. Crit gear can
- * fill the crit cap before the last level; paying for such a level would buy nothing.
+ * How many of the next `maxSteps` levels of `key` still change anything with this gear.
  */
 export function countEffectiveLevels(
   hero: HeroState,
@@ -172,6 +187,13 @@ export function getUpgradeCost(upgradeLevel: number): number {
   const expCost =
     18 * Math.pow(1.108, t1) * Math.pow(1.185, t2) * Math.pow(1.218, t3) * Math.pow(1.155, t4);
   return Math.round(expCost + lv * 10);
+}
+
+/** Aligns ASPD & CRIT gold cost curves closer to ATK/HP/DEF so ASPD is no longer 10-200x cheaper */
+export function getSecondaryUpgradeCost(key: 'critLevel' | 'aspdLevel', upgradeLevel: number): number {
+  const lv = Math.max(0, Math.floor(upgradeLevel));
+  const scaledLv = Math.round(lv * (key === 'aspdLevel' ? 1.24 : 1.15));
+  return getUpgradeCost(scaledLv);
 }
 
 /** `currentLevel` is the price index: the attribute level for crit/ASPD, the build total for ATK/HP/DEF */
@@ -216,11 +238,16 @@ export function getExpToNextLevel(level: number): number {
     return Math.round(lv15 * Math.pow(1.205, lv - 15));
   }
   const lv45 = lv15 * Math.pow(1.205, 30);
-  // Tier 3 (Lv.46-80): steep advanced leveling
-  if (lv <= 80) {
+  // Tier 3a (Lv.46-62): steep advanced leveling
+  if (lv <= 62) {
     return Math.round(lv45 * Math.pow(1.26, lv - 45));
   }
-  const lv80 = lv45 * Math.pow(1.26, 35);
+  const lv62 = lv45 * Math.pow(1.26, 17);
+  // Tier 3b (Lv.63-80): softened endgame slope so mob grinding stays rewarding
+  if (lv <= 80) {
+    return Math.round(lv62 * Math.pow(1.215, lv - 62));
+  }
+  const lv80 = lv62 * Math.pow(1.215, 18);
   // Tier 4 (Lv.81+): classic RO high-level grind
   return Math.round(lv80 * Math.pow(1.36, lv - 80));
 }

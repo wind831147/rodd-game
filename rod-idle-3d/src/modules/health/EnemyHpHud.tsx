@@ -13,6 +13,8 @@ export function EnemyHpHud() {
   const isFarmingFallback = useGameStore((s) => s.isFarmingFallback);
   const maxStageReached = useGameStore((s) => s.maxStageReached);
   const retryBoss = useGameStore((s) => s.retryBoss);
+  const focusBoss = useGameStore((s) => s.focusBoss);
+  const toggleFocusBoss = useGameStore((s) => s.toggleFocusBoss);
   const activeEnemySkillName = useGameStore((s) => s.activeEnemySkillName);
   const enemyNextIsSkill = useGameStore((s) => s.enemyNextIsSkill);
   const enemyTelegraphing = useGameStore((s) => s.enemyTelegraphing);
@@ -58,6 +60,16 @@ export function EnemyHpHud() {
                   ? `護衛 ${escortsAlive}/${subEnemies.length}`
                   : `${aliveCount}/${pack.length} 隻`}
               </span>
+            )}
+            {isBoss && escortsAlive > 0 && (
+              <button
+                type="button"
+                className={`focus-boss-toggle ${focusBoss ? 'is-on' : ''}`}
+                onClick={toggleFocusBoss}
+                title={focusBoss ? '目前全招集火 Boss 本體（點擊切換先清護衛）' : '目前普攻先清護衛、裂甲直刺 Boss（點擊切換集火 Boss）'}
+              >
+                {focusBoss ? '🎯 集火 Boss' : '🎯 先清護衛'}
+              </button>
             )}
           </div>
         </div>

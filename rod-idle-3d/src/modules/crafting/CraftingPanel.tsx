@@ -9,6 +9,7 @@ import {
   CRAFT_RECIPES,
   getRecipeDynamicCost,
   getRecipePreviewPower,
+  isRecipeUnlocked,
 } from './craftingData';
 import './crafting.css';
 
@@ -61,12 +62,17 @@ export function CraftingPanel() {
   };
 
   const getPowers = (recipe: CraftRecipe) => {
+    const unlocked = isRecipeUnlocked(recipe, maxStageReached);
     const previewPower = getRecipePreviewPower(recipe, maxStageReached);
     const currentPower = equipped[recipe.slot]?.powerScore ?? 0;
-    return { recipe, previewPower, currentPower, isUpgrade: previewPower > currentPower };
+    return { recipe, unlocked, previewPower, currentPower, isUpgrade: unlocked && previewPower > currentPower };
   };
   const all = CRAFT_RECIPES.map(getPowers);
-  const recipes = [...all.filter((r) => r.isUpgrade), ...all.filter((r) => !r.isUpgrade)];
+  const recipes = [
+    ...all.filter((r) => r.unlocked && r.isUpgrade),
+    ...all.filter((r) => r.unlocked && !r.isUpgrade),
+    ...all.filter((r) => !r.unlocked),
+  ];
   const toastIsUpgrade =
     craftedToast !== null &&
     craftedToast.powerScore > (equipped[craftedToast.slot]?.powerScore ?? 0);
@@ -101,20 +107,24 @@ export function CraftingPanel() {
 
       <div className="tab-scroll-list">
         <div className="recipe-grid">
-          {recipes.map(({ recipe, previewPower, currentPower, isUpgrade }) => {
+          {recipes.map(({ recipe, unlocked, previewPower, currentPower, isUpgrade }) => {
             const meta = RARITY_META[recipe.rarity];
             const { goldCost, materialCost, effectiveStage } = getRecipeDynamicCost(
               recipe,
               maxStageReached,
             );
-            const canAfford = gold >= goldCost && materials >= materialCost;
+            const canAfford = unlocked && gold >= goldCost && materials >= materialCost;
 
             return (
               <div
                 key={recipe.id}
-                className={`recipe-card ${isUpgrade ? 'is-upgrade' : 'is-weaker'}`}
+                className={`recipe-card ${!unlocked ? 'is-locked' : isUpgrade ? 'is-upgrade' : 'is-weaker'}`}
                 style={{
-                  borderColor: isUpgrade ? meta.color : `${meta.color}44`,
+                  borderColor: !unlocked
+                    ? 'rgba(148,163,184,0.22)'
+                    : isUpgrade
+                      ? meta.color
+                      : `${meta.color}44`,
                   boxShadow: isUpgrade ? `0 0 14px ${meta.color}33` : undefined,
                 }}
               >
@@ -123,8 +133,10 @@ export function CraftingPanel() {
                     <div
                       className="equip-icon-frame equip-icon-lg craft-icon-placeholder"
                       style={{
-                        borderColor: meta.color,
-                        boxShadow: `0 0 12px ${meta.color}66, inset 0 0 6px ${meta.color}33`,
+                        borderColor: unlocked ? meta.color : 'rgba(148,163,184,0.35)',
+                        boxShadow: unlocked
+                          ? `0 0 12px ${meta.color}66, inset 0 0 6px ${meta.color}33`
+                          : undefined,
                       }}
                     >
                       <img
@@ -155,7 +167,11 @@ export function CraftingPanel() {
                     </div>
                     <div className="recipe-power-line">
                       <span>預期戰力 {formatCompactNum(previewPower)}</span>
-                      {!isUpgrade && <span className="recipe-weaker-tag">低於現有裝備</span>}
+                      {!unlocked ? (
+                        <span className="recipe-locked-tag">🔒 第 #{recipe.minStage} 關解鎖</span>
+                      ) : !isUpgrade ? (
+                        <span className="recipe-weaker-tag">低於現有裝備</span>
+                      ) : null}
                     </div>
                     <div style={{ fontSize: 11.5, color: '#e2e8f0' }}>
                       💰 {formatNum(goldCost)} ／ 💎 {materialCost}
@@ -164,7 +180,7 @@ export function CraftingPanel() {
                 </div>
                 <button
                   type="button"
-                  className={`hud-btn ${isUpgrade ? 'hud-btn-gold' : 'recipe-weaker-btn'}`}
+                  className={`hud-btn ${!unlocked ? 'recipe-locked-btn' : isUpgrade ? 'hud-btn-gold' : 'recipe-weaker-btn'}`}
                   disabled={!canAfford}
                   onKeyDown={blockHeldKey}
                   onClick={() =>
@@ -173,11 +189,13 @@ export function CraftingPanel() {
                       : press(recipe.id, () => handleCraft(recipe.id))
                   }
                 >
-                  {isUpgrade
-                    ? '鍛造'
-                    : armedKey === recipe.id
-                      ? `確認？戰力 ${formatCompactNum(currentPower)} → ${formatCompactNum(previewPower)}`
-                      : '仍要鍛造'}
+                  {!unlocked
+                    ? `🔒 抵達第 #${recipe.minStage} 關解鎖`
+                    : isUpgrade
+                      ? '鍛造'
+                      : armedKey === recipe.id
+                        ? `確認？戰力 ${formatCompactNum(currentPower)} → ${formatCompactNum(previewPower)}`
+                        : '仍要鍛造'}
                 </button>
               </div>
             );

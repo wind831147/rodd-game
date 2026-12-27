@@ -7,7 +7,7 @@ import { getHudMainEnemy } from '../combat/combatPack';
 import { leaveFight } from '../combat/freshFight';
 import { getRetreat, readRetreatMemory, readRetreatNote } from '../combat/retreatRule';
 import { readHpBeforeAttempt } from '../combat/stageArrival';
-import { getBiomeForStage, getStageTier, getWeatherForStage } from '../world/worldData';
+import { getBiomeForStage, getStageTier, getWeatherForStage, getZoneDisplayName } from '../world/worldData';
 import { normalizeSkills, withCooldowns, type SkillState } from '../skills/skillSets';
 import type { GameState } from '../../shared/types';
 import { MIN_OFFLINE_SECONDS, computeOfflineSummary, type SavePayload } from './saveData';
@@ -75,6 +75,8 @@ export function rehydrateGameState(state: GameState | undefined): void {
   state.dismantleRarities = state.dismantleRarities
     ? { ...DEFAULT_DISMANTLE_RARITIES, ...state.dismantleRarities }
     : { ...DEFAULT_DISMANTLE_RARITIES };
+  state.autoEquipStronger = state.autoEquipStronger === true;
+  state.focusBoss = state.focusBoss === true;
 
   state.equipped = {
     weapon: normalizeItem(state.equipped.weapon),
@@ -89,7 +91,7 @@ export function rehydrateGameState(state: GameState | undefined): void {
 
   const biome = getBiomeForStage(state.stage);
   state.biome = biome.id;
-  state.zoneName = biome.name;
+  state.zoneName = getZoneDisplayName(state.stage);
   state.weather = getWeatherForStage(state.stage);
   const waveCfg = getStageWaveConfig(state.stage);
   state.wavesInStage = waveCfg.wavesInStage;

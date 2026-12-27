@@ -25,7 +25,7 @@ import { computeHeroStats } from '../hero/heroData';
 import { syncHeroBuild } from '../hero/heroBuilds';
 import { createEnemyWaveForStage } from '../enemies/enemyData';
 import { getStageWaveConfig } from '../enemies/stageWaves';
-import { getBiomeForStage, getStageTier, getWeatherForStage } from '../world/worldData';
+import { getBiomeForStage, getStageTier, getWeatherForStage, getZoneDisplayName } from '../world/worldData';
 import { syncSkillSet } from '../skills/skillSets';
 import { playSfx } from '../audio';
 import { getHudMainEnemy } from './combatPack';
@@ -56,6 +56,7 @@ export interface CombatSlice {
   materials: number;
   speed: 1 | 2 | 3;
   muted: boolean;
+  focusBoss: boolean;
 
   activeTab: NavTab | null;
   logFilter: 'all' | LogCategory;
@@ -126,6 +127,7 @@ export interface CombatSlice {
   setLogFilter: (filter: 'all' | LogCategory) => void;
   cycleSpeed: () => void;
   toggleMute: () => void;
+  toggleFocusBoss: () => void;
   debugJumpStage: (targetStage: number) => void;
   debugGrantResources: (gold: number, materials: number) => void;
   debugSetWeather: (weather: WeatherType | null) => void;
@@ -178,6 +180,7 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
   materials: 0,
   speed: 1,
   muted: false,
+  focusBoss: false,
 
   activeTab: null,
   logFilter: 'all',
@@ -251,6 +254,11 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
   },
 
   toggleMute: () => set((s) => ({ muted: !s.muted })),
+
+  toggleFocusBoss: () => {
+    playSfx('button', get().muted, get().biome);
+    set((s) => ({ focusBoss: !s.focusBoss, lastSavedAt: Date.now() }));
+  },
 
   stepSimulation: (deltaSec) => {
     stepCombatSimulation(set, get, deltaSec);
@@ -343,7 +351,7 @@ export const createCombatSlice: GameSlice<CombatSlice> = (set, get) => ({
       pendingEnemy: targetEnemy,
       pendingEnemies: targetWave,
       pendingBiomeId: nextBiome.id,
-      pendingBiomeName: nextBiome.name,
+      pendingBiomeName: getZoneDisplayName(clamped),
       pendingWeather: nextWeather,
       killsInStage: 0,
       wavesInStage: getStageWaveConfig(clamped).wavesInStage,

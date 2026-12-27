@@ -15,6 +15,7 @@ import {
   computeBulkUpgrade,
   computeHeroStats,
   countEffectiveLevels,
+  getSecondaryUpgradeCost,
   getUpgradeMaxLevel,
 } from './heroData';
 import {
@@ -89,7 +90,7 @@ export const createHeroSlice: GameSlice<HeroSlice> = (set, get) => ({
       const room = Math.max(0, getUpgradeMaxLevel(key, hero.level) - curLv);
       const useful = countEffectiveLevels(hero, s.equipped, key, Math.min(steps, room));
       if (useful <= 0) return 0;
-      ({ count, totalCost } = computeBulkUpgrade(curLv, s.gold, useful));
+      ({ count, totalCost } = computeBulkUpgrade(curLv, s.gold, useful, (lv) => getSecondaryUpgradeCost(key, lv)));
       updatedHero = { ...hero, upgrades: { ...hero.upgrades, [key]: curLv + count } };
     }
     if (count <= 0) return 0;

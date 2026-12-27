@@ -341,6 +341,8 @@ export interface GameState {
   equipped: Record<EquipSlot, EquipmentItem | null>;
   inventory: EquipmentItem[];
   dismantleRarities: Record<Rarity, boolean>;
+  autoEquipStronger: boolean;
+  focusBoss: boolean;
   salvageUndo: SalvageUndo | null;
   skills: Record<SkillId, SkillRuntime>;
   learnedSkills: SkillId[];
@@ -434,6 +436,7 @@ export interface GameState {
   cycleSpeed: () => void;
   toggleMute: () => void;
   toggleAutoCast: () => void;
+  toggleFocusBoss: () => void;
 
   stepSimulation: (deltaSec: number) => void;
   castSkill: (skillId: SkillId, manual?: boolean) => void;
@@ -462,6 +465,7 @@ export interface GameState {
   dismantleAllLower: () => void;
   dismantleByRarities: (rarities: Rarity[]) => { count: number; goldGain: number; matGain: number };
   setDismantleRarities: (next: Record<Rarity, boolean>) => void;
+  setAutoEquipStronger: (enabled: boolean) => void;
   undoSalvage: () => boolean;
   clearSalvageUndo: (id: number) => void;
   craftRecipe: (recipeId: string) => EquipmentItem | null;

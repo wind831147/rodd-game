@@ -1,6 +1,8 @@
 export {
   BIOMES,
   getBiomeForStage,
+  getEndlessCycle,
+  getZoneDisplayName,
   getStageTier,
   WEATHER_META,
   getWeatherForStage,

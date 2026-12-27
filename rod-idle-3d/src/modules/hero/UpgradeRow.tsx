@@ -3,7 +3,7 @@ import { formatNum } from '../../shared/format';
 import type { HeroBuild, HeroUpgrades } from '../../shared/types';
 import {
   computeBulkUpgrade,
-  getUpgradeCost,
+  getSecondaryUpgradeCost,
   getUpgradeHardCap,
   getUpgradeMaxLevel,
 } from './heroData';
@@ -53,7 +53,12 @@ function BuyActions({
     isSmartActive && !isCapped
       ? computeBulkUpgrade(priceIndex, gold, Math.min(10, room), priceAt)
       : null;
+  const maxBulk =
+    isSmartActive && !isCapped && room > 10
+      ? computeBulkUpgrade(priceIndex, gold, room, priceAt)
+      : null;
   const bulkDisabled = !bulk || bulk.count === 0;
+  const showFillAll = maxBulk !== null && maxBulk.count > 10;
 
   const singleHoldProps = useHoldRepeat(() => onStep(upgradeKey, 1), !canAffordSingle);
   const bulkHoldProps = useHoldRepeat(() => onStep(upgradeKey, 10), bulkDisabled);
@@ -63,6 +68,18 @@ function BuyActions({
 
   return (
     <div className="upgrade-row-actions">
+      {showFillAll && maxBulk && (
+        <button
+          type="button"
+          className="hud-btn upgrade-bulk-btn"
+          onClick={() => onStep(upgradeKey, maxBulk.count)}
+          title={`一次強化 ${maxBulk.count} 次（共 ${formatNum(maxBulk.totalCost)} 金幣）`}
+        >
+          <span className="upgrade-btn-main">灌滿 +{maxBulk.count}</span>
+          <span className="upgrade-btn-cost">💰 {formatNum(maxBulk.totalCost)}</span>
+        </button>
+      )}
+
       {bulk && (
         <button
           type="button"
@@ -204,7 +221,11 @@ export function UpgradeRow({
           }
           gold={gold}
           priceIndex={isMain ? getBuildTotal(build) : level}
-          priceAt={isMain ? getMainUpgradeCost : getUpgradeCost}
+          priceAt={
+            isMain
+              ? getMainUpgradeCost
+              : (lv) => getSecondaryUpgradeCost(upgradeKey as 'critLevel' | 'aspdLevel', lv)
+          }
         />
       )}
     </div>

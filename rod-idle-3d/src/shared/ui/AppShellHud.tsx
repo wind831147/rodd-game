@@ -11,6 +11,7 @@ import {
   CraftingPanel,
   getRecipeDynamicCost,
   getRecipePreviewPower,
+  isRecipeUnlocked,
 } from '../../modules/crafting';
 import { HomeSavePanel } from '../../modules/save';
 import { HeroVitalBars } from '../../modules/health';
@@ -55,6 +56,7 @@ export function useUpgradeHints() {
   }
 
   const canCraft = CRAFT_RECIPES.some((r) => {
+    if (!isRecipeUnlocked(r, maxStageReached)) return false;
     const { goldCost, materialCost } = getRecipeDynamicCost(r, maxStageReached);
     return (
       gold >= goldCost &&
