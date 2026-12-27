@@ -50,7 +50,7 @@ export function planRebuild(
   const isResetting = isBuildMismatched(opened.builds[buildId], trait, hero.level);
   const skills = isSkillSetFit(skillSets[buildId], trait, hero.level)
     ? null
-    : createTraitSkillSet(trait, hero.level);
+    : createTraitSkillSet(trait, hero.level, skillSets[buildId].variants);
   if (!isEnabling && !isResetting && !skills) return null;
   const resetBlock = isResetting ? getResetBlock(opened, buildId, gold, position) : null;
   if (skills && !isEnabling && resetBlock) {

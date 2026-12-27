@@ -83,10 +83,22 @@ export function EnemyHpHud() {
             {formatNum(mainEnemy.hp)} / {formatNum(mainEnemy.maxHp)}
           </span>
           {/* Inside the bar, so the card keeps its height */}
-          {(mainEnemy.sunderRemaining ?? 0) > 0 && mainEnemy.hp > 0 && (
-            <span className="enemy-sunder-tag" title="裂甲：護甲與回血減少 60%">
-              裂甲 {(mainEnemy.sunderRemaining ?? 0).toFixed(1)}s
-            </span>
+          {mainEnemy.hp > 0 && ((mainEnemy.sunderRemaining ?? 0) > 0 || (mainEnemy.slowRemaining ?? 0) > 0) && (
+            <div className="enemy-bar-tags">
+              {(mainEnemy.sunderRemaining ?? 0) > 0 && (
+                <span className="enemy-sunder-tag" title="裂甲：護甲與回血減少 60%">
+                  裂甲 {(mainEnemy.sunderRemaining ?? 0).toFixed(1)}s
+                </span>
+              )}
+              {(mainEnemy.slowRemaining ?? 0) > 0 && (
+                <span
+                  className="enemy-slow-tag"
+                  title={`緩速：攻速降低 ${Math.round((mainEnemy.slowRatio ?? 0.25) * 100)}%`}
+                >
+                  緩速 {(mainEnemy.slowRemaining ?? 0).toFixed(1)}s
+                </span>
+              )}
+            </div>
           )}
         </div>
 

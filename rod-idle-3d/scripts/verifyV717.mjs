@@ -198,12 +198,12 @@ export async function runV717Checks({ assert, server, source, storage, setupHero
         }));
       };
       const read = () => [g().warCryRemaining, ...Object.values(g().skills).map((s) => s.cooldownRemaining)].join();
-      const full = [0, SKILLS.heavy_cleave.cooldown, SKILLS.whirlwind.cooldown, SKILLS.war_cry.cooldown, SKILLS.iron_bulwark.cooldown, SKILLS.sunder_thrust.cooldown].join();
+      const full = [0, ...Object.values(SKILLS).map((sk) => sk.cooldown)].join();
       const results = [];
       state(20, 'fighting'); g().selectFarmMapStage(19); results.push(read() === full);
       state(20, 'fighting'); g().retreatToSafeFarm(); results.push(read() === full);
-      state(19, 'fighting'); g().selectFarmMapStage(18); results.push(read() === '5,0,0,0,0,0');
-      state(20, 'respawning'); g().selectFarmMapStage(19); results.push(read() === '5,0,0,0,0,0');
+      state(19, 'fighting'); g().selectFarmMapStage(18); results.push(read() === '5,0,0,0,0,0,0,0');
+      state(20, 'respawning'); g().selectFarmMapStage(19); results.push(read() === '5,0,0,0,0,0,0,0');
       state(20, 'defeated'); g().retryBoss(); results.push(read().endsWith(',0,0,0'));
       return results.every(Boolean) || results.join();
     });

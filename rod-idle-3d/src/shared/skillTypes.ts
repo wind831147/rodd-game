@@ -1,4 +1,15 @@
-export type SkillId = 'heavy_cleave' | 'whirlwind' | 'war_cry' | 'iron_bulwark' | 'sunder_thrust';
+export type SkillId =
+  | 'heavy_cleave'
+  | 'whirlwind'
+  | 'war_cry'
+  | 'iron_bulwark'
+  | 'sunder_thrust'
+  | 'pommel_tremor'
+  | 'execution_cleave';
+
+export type SkillVariantChoice = 'a' | 'b';
+
+export type SkillVariants = Record<SkillId, SkillVariantChoice>;
 
 export interface SkillDef {
   id: SkillId;
@@ -25,6 +36,7 @@ export type SkillLevels = Record<SkillId, number>;
 export interface SkillSet {
   slots: (SkillId | null)[];
   levels: SkillLevels;
+  variants: SkillVariants;
 }
 
 /**

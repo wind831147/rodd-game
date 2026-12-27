@@ -209,7 +209,19 @@ export function DevMonsterInspector() {
     }
   };
 
-  const triggerHero = (action: 'attack' | 'crit' | 'cleave' | 'whirlwind' | 'war_cry' | 'bulwark' | 'sunder' | 'hero_hit') => {
+  const triggerHero = (
+    action:
+      | 'attack'
+      | 'crit'
+      | 'cleave'
+      | 'whirlwind'
+      | 'war_cry'
+      | 'bulwark'
+      | 'sunder'
+      | 'tremor'
+      | 'execution'
+      | 'hero_hit',
+  ) => {
     const now = getCombatNow();
     if (action === 'attack' || action === 'crit') {
       const isCrit = action === 'crit';
@@ -278,6 +290,32 @@ export function DevMonsterInspector() {
           lastEnemyHitAt: hitNow, lastEnemyHitComboDir: 1,
           vfxEvents: pushManyVfx(s.vfxEvents, [{ type: 'sunder_thrust' }, { type: 'enemy_hit', isCrit: true, comboDir: 1 }], hitNow),
           floatingDamages: pushDmg(s.floatingDamages, { amount: 5210, isCrit: true, isSkill: true }, hitNow),
+        }));
+      });
+    } else if (action === 'tremor') {
+      useGameStore.setState((s) => ({
+        heroWindupRatio: 0, lastSkillAt: now, lastSkillId: 'pommel_tremor',
+        vfxEvents: pushManyVfx(s.vfxEvents, [{ type: 'dash_ring', originZ: 2.2, color: '#a78bfa' }], now),
+        floatingDamages: pushDmg(s.floatingDamages, { amount: 0, isCrit: false, isSkill: true, isSkillCallout: true, label: '震地柄擊！' }, now),
+      }));
+      scheduleAt(220, (hitNow) => {
+        useGameStore.setState((s) => ({
+          lastEnemyHitAt: hitNow, lastEnemyHitComboDir: 1, lastShakeAt: hitNow,
+          vfxEvents: pushManyVfx(s.vfxEvents, [{ type: 'pommel_tremor', isCrit: true }, { type: 'enemy_hit', isCrit: false, comboDir: 1 }], hitNow),
+          floatingDamages: pushDmg(s.floatingDamages, { amount: 4860, isCrit: false, isSkill: true }, hitNow),
+        }));
+      });
+    } else if (action === 'execution') {
+      useGameStore.setState((s) => ({
+        heroWindupRatio: 0, lastSkillAt: now, lastSkillId: 'execution_cleave',
+        vfxEvents: pushManyVfx(s.vfxEvents, [{ type: 'dash_ring', originZ: 2.2, color: '#f43f5e' }], now),
+        floatingDamages: pushDmg(s.floatingDamages, { amount: 0, isCrit: false, isSkill: true, isSkillCallout: true, label: '蓄力處決斬！' }, now),
+      }));
+      scheduleAt(240, (hitNow) => {
+        useGameStore.setState((s) => ({
+          lastEnemyHitAt: hitNow, lastEnemyHitComboDir: 1, lastShakeAt: hitNow,
+          vfxEvents: pushManyVfx(s.vfxEvents, [{ type: 'execution_cleave', isCrit: true }, { type: 'enemy_hit', isCrit: true, comboDir: 1 }], hitNow),
+          floatingDamages: pushDmg(s.floatingDamages, { amount: 11420, isCrit: true, isSkill: true, label: '⚡ 處決！' }, hitNow),
         }));
       });
     } else if (action === 'hero_hit') {
@@ -366,6 +404,8 @@ export function DevMonsterInspector() {
             <button type="button" data-inspect="hero-warcry" style={btnStyle()} onClick={() => triggerHero('war_cry')}>戰吼</button>
             <button type="button" data-inspect="hero-bulwark" style={btnStyle()} onClick={() => triggerHero('bulwark')}>不動壁壘</button>
             <button type="button" data-inspect="hero-sunder" style={btnStyle()} onClick={() => triggerHero('sunder')}>裂甲突刺</button>
+            <button type="button" data-inspect="hero-tremor" style={btnStyle()} onClick={() => triggerHero('tremor')}>震地柄擊</button>
+            <button type="button" data-inspect="hero-execution" style={btnStyle()} onClick={() => triggerHero('execution')}>處決斬</button>
             <button type="button" data-inspect="hero-hit" style={btnStyle()} onClick={() => triggerHero('hero_hit')}>主角受擊</button>
           </div>
 

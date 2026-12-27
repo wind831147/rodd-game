@@ -116,6 +116,60 @@ function applyThrustPose(o: HeroPoseState, p: number): void {
   o.bladeGlowHex = 0xf97316; o.bladeGlowBoost = 1.7 * hold;
 }
 
+/** 520ms: raise inverted greatsword high -> slam pommel into the earth at ~220ms -> recover */
+function applyPommelTremorPose(o: HeroPoseState, p: number): void {
+  if (p < 0.34) {
+    const u = easeOut(p / 0.34);
+    o.offsetY = lerp(0, 0.34, u); o.offsetZ = lerp(0, -1.35, u);
+    o.bodyRotX = lerp(0, 0.24, u); o.headRotX = lerp(0, -0.14, u);
+    setArms(o, lerp(0.25, 2.35, u), lerp(-0.15, 0.1, u), lerp(-0.18, 0.22, u), lerp(0.25, 2.15, u), 0.18 * u, lerp(0.12, 0.36, u));
+    o.capeRotX = lerp(-0.22, -0.82, u); o.leftLegRotX = 0.34 * u; o.rightLegRotX = -0.34 * u;
+    o.bladeGlowHex = 0xa78bfa; o.bladeGlowBoost = 1.1 * u;
+  } else if (p < 0.64) {
+    const slam = Math.min(1, (p - 0.34) / 0.18);
+    const s = slam * slam;
+    o.offsetY = lerp(0.34, -0.24, s); o.offsetZ = -1.35;
+    o.bodyRotX = lerp(0.24, -0.58, s); o.headRotX = lerp(-0.14, 0.2, s);
+    setArms(o, lerp(2.35, -0.55, s), 0.06, 0.08, lerp(2.15, 0.48, s), -0.1, -0.2,);
+    o.capeRotX = lerp(-0.82, -1.05, s); o.leftLegRotX = 0.42; o.rightLegRotX = -0.48;
+    o.bladeGlowHex = 0xf59e0b; o.bladeGlowBoost = 1.85 * (1 - (p - 0.34) * 1.2);
+  } else {
+    const rec = easeOut((p - 0.64) / 0.36);
+    o.offsetY = lerp(-0.24, 0, rec); o.offsetZ = lerp(-1.35, 0, rec);
+    o.bodyRotX = lerp(-0.58, 0, rec); o.headRotX = lerp(0.2, 0, rec);
+    setArms(o, lerp(-0.55, 0.25, rec), lerp(0.06, -0.15, rec), lerp(0.08, -0.18, rec), lerp(0.48, 0.25, rec), lerp(-0.1, 0, rec), lerp(-0.2, 0.12, rec));
+    o.capeRotX = lerp(-1.05, -0.22, rec); o.leftLegRotX = lerp(0.42, 0, rec); o.rightLegRotX = lerp(-0.48, 0, rec);
+    o.bladeGlowHex = 0xa78bfa; o.bladeGlowBoost = 0.9 * (1 - rec);
+  }
+}
+
+/** 560ms: deep crouched crimson charge -> surging guillotine overhead cleave at ~240ms -> return */
+function applyExecutionCleavePose(o: HeroPoseState, p: number): void {
+  if (p < 0.36) {
+    const u = easeOut(p / 0.36);
+    o.offsetY = -0.22 * u; o.offsetZ = lerp(0.18 * u, -1.9, Math.max(0, (p - 0.14) / 0.22));
+    o.bodyRotX = lerp(-0.16, 0.32, u); o.bodyRotY = -0.34 * u; o.headRotX = -0.12 * u;
+    setArms(o, lerp(0.25, 2.42, u), lerp(-0.15, -0.18, u), lerp(-0.18, 0.18, u), lerp(0.25, 2.25, u), 0.2 * u, lerp(0.12, 0.42, u));
+    o.capeRotX = lerp(-0.22, -0.96, u); o.leftLegRotX = 0.46 * u; o.rightLegRotX = -0.46 * u;
+    o.bladeGlowHex = 0xf43f5e; o.bladeGlowBoost = 1.2 + 0.9 * u;
+  } else if (p < 0.66) {
+    const down = Math.min(1, (p - 0.36) / 0.16);
+    const s = down * down;
+    o.offsetY = lerp(-0.1, -0.26, s); o.offsetZ = -2.45;
+    o.bodyRotX = lerp(0.32, -0.64, s); o.bodyRotY = lerp(-0.34, 0.42, s); o.headRotX = lerp(-0.12, 0.18, s);
+    setArms(o, lerp(2.42, -0.62, s), lerp(-0.18, 0.22, s), lerp(0.18, 0.12, s), lerp(2.25, 0.38, s), -0.18, -0.3);
+    o.capeRotX = -1.1; o.leftLegRotX = 0.54; o.rightLegRotX = -0.58;
+    o.bladeGlowHex = 0xfde047; o.bladeGlowBoost = 2.1 * (1 - (p - 0.36) * 1.1);
+  } else {
+    const rec = easeOut((p - 0.66) / 0.34);
+    o.offsetY = lerp(-0.26, 0, rec); o.offsetZ = lerp(-2.45, 0, rec);
+    o.bodyRotX = lerp(-0.64, 0, rec); o.bodyRotY = lerp(0.42, 0, rec); o.headRotX = lerp(0.18, 0, rec);
+    setArms(o, lerp(-0.62, 0.25, rec), lerp(0.22, -0.15, rec), lerp(0.12, -0.18, rec), lerp(0.38, 0.25, rec), lerp(-0.18, 0, rec), lerp(-0.3, 0.12, rec));
+    o.capeRotX = lerp(-1.1, -0.22, rec); o.leftLegRotX = lerp(0.54, 0, rec); o.rightLegRotX = lerp(-0.58, 0, rec);
+    o.bladeGlowHex = 0xf43f5e; o.bladeGlowBoost = 1.0 * (1 - rec);
+  }
+}
+
 export function evaluateHeroCombatPose(inp: HeroPoseInput, out: HeroPoseState): void {
   const { now, t, combatPhase, phaseProgress, warCryActive } = inp;
   const breathe = Math.sin(t * 3.2);
@@ -149,6 +203,8 @@ export function evaluateHeroCombatPose(inp: HeroPoseInput, out: HeroPoseState): 
   const isWhirl = inp.lastSkillAt > 0 && inp.lastSkillId === 'whirlwind' && skillElapsed >= 0 && skillElapsed < 1000;
   const isBulwark = inp.lastSkillAt > 0 && inp.lastSkillId === 'iron_bulwark' && skillElapsed >= 0 && skillElapsed < 500;
   const isThrust = inp.lastSkillAt > 0 && inp.lastSkillId === 'sunder_thrust' && skillElapsed >= 0 && skillElapsed < 450;
+  const isTremor = inp.lastSkillAt > 0 && inp.lastSkillId === 'pommel_tremor' && skillElapsed >= 0 && skillElapsed < 520;
+  const isExec = inp.lastSkillAt > 0 && inp.lastSkillId === 'execution_cleave' && skillElapsed >= 0 && skillElapsed < 560;
   const atkElapsed = now - inp.lastAttackAt;
   const isNormal = inp.lastAttackAt > 0 && atkElapsed >= 0 && atkElapsed < 400;
   const upcomingStep: 0 | 1 = inp.lastAttackAt === 0 ? 0 : inp.heroComboStep === 0 ? 1 : 0;
@@ -272,6 +328,10 @@ export function evaluateHeroCombatPose(inp: HeroPoseInput, out: HeroPoseState): 
     applyBulwarkPose(out, skillElapsed / 500);
   } else if (isThrust) {
     applyThrustPose(out, skillElapsed / 450);
+  } else if (isTremor) {
+    applyPommelTremorPose(out, skillElapsed / 520);
+  } else if (isExec) {
+    applyExecutionCleavePose(out, skillElapsed / 560);
   } else if (isNormal) {
     // 400ms: 0-130ms burst lunge -2.75 + ~190-deg sweep matching heroComboStep, 130-400ms spring recoil
     const forehand = inp.heroComboStep === 0;

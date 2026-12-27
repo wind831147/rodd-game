@@ -5,7 +5,9 @@ import type {
   HeroState,
   HeroStats,
   HeroUpgrades,
+  SkillVariantChoice,
 } from '../../shared/types';
+import { getWarCryParams } from '../skills/skillMasteries';
 import { getSkillMultiplier } from '../skills/skillsData';
 import { getDebuffStatModifiers } from '../combat/combatDebuffs';
 
@@ -66,6 +68,7 @@ export function computeHeroStats(
   warCryActive: boolean,
   warCryLevel = 1,
   heroDebuffs: HeroDebuffRuntime[] = [],
+  warCryVariant: SkillVariantChoice = 'a',
 ): HeroStats {
   const level = Math.max(1, hero.level);
   const { atkLevel, hpLevel, defLevel, critLevel, aspdLevel } = hero.upgrades;
@@ -121,7 +124,8 @@ export function computeHeroStats(
   let aspd = Math.min(2.45, 1.04 + Math.max(0, aspdLevel - 1) * 0.03);
 
   if (warCryActive) {
-    atk = Math.round(atk * (1 + getSkillMultiplier('war_cry', warCryLevel)));
+    const wcBonus = getSkillMultiplier('war_cry', warCryLevel) * getWarCryParams(warCryVariant).atkBonusScale;
+    atk = Math.round(atk * (1 + wcBonus));
     aspd = Math.min(3.1, aspd * 1.25);
   }
 

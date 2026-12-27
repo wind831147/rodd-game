@@ -410,7 +410,7 @@ export async function runV722Checks({ check, load, ALL, splitHero, storage, g, u
   await timed('The automatic way gives no more than the button: same HP, buffs and cooldowns, a Boss defeat costs the war cry', () => {
     const errors = [];
     const skills = () => [g().warCryRemaining, g().bulwarkRemaining, ...Object.entries(g().skills).map(([id, x]) => (x.cooldownRemaining === SKILLS[id].cooldown ? 'full' : x.cooldownRemaining))].join();
-    for (const [stage, max, isFarming, want] of [[50, 50, false, '0,0,3,3,full,3,3'], [20, 50, true, '0,0,3,3,full,3,3'], [47, 50, true, '0,0,3,3,3,3,3'], [48, 48, false, '0,0,3,3,3,3,3']]) {
+    for (const [stage, max, isFarming, want] of [[50, 50, false, '0,0,3,3,full,3,3,3,3'], [20, 50, true, '0,0,3,3,full,3,3,3,3'], [47, 50, true, '0,0,3,3,3,3,3,3,3'], [48, 48, false, '0,0,3,3,3,3,3,3,3']]) {
       for (const go of ['auto', 'button']) {
         put(stage, max, isFarming); fall();
         useGameStore.setState((s) => ({ warCryRemaining: 4, bulwarkRemaining: 2, skills: Object.fromEntries(Object.entries(s.skills).map(([id, x]) => [id, { ...x, cooldownRemaining: 3 }])) }));

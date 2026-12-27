@@ -20,6 +20,7 @@ import {
   getTelegraphWindow,
 } from '../enemies/enemyTraits';
 import { getBulwarkReduction } from '../skills/skillsData';
+import { getAppliedSkillVariant } from '../skills/skillSets';
 import { playSfx } from '../audio';
 import { formatEnemySkillLog, inflictHeroDebuffs } from './combatDebuffs';
 import {
@@ -107,8 +108,13 @@ export function resolveEnemyPackTurn(params: {
 
     e.hp = computeEnemyRegenHp(e, dt);
     if (e.sunderRemaining) e.sunderRemaining = Math.max(0, e.sunderRemaining - dt);
+    if (e.slowRemaining) {
+      e.slowRemaining = Math.max(0, e.slowRemaining - dt);
+      if (e.slowRemaining <= 0) e.slowRatio = 0;
+    }
     const berserk = getBerserkFactor(e);
-    e.attackAcc += dt * berserk.speedMult;
+    const slowMult = e.slowRemaining && e.slowRemaining > 0 ? Math.max(0.1, 1 - (e.slowRatio ?? 0.25)) : 1;
+    e.attackAcc += dt * berserk.speedMult * slowMult;
     const skillCadence = getEnemySkillCadence(e);
     if (e.attackAcc >= e.attackInterval) {
       e.attackAcc -= e.attackInterval;
@@ -161,8 +167,12 @@ export function resolveEnemyPackTurn(params: {
           warCryRemaining > 0,
           s.skills.war_cry.level,
           heroDebuffs,
+          getAppliedSkillVariant(s, 'war_cry'),
         );
-        const bulwarkReduction = bulwarkRemaining > 0 ? getBulwarkReduction(s.skills.iron_bulwark.level) : 0;
+        const bulwarkReduction =
+          bulwarkRemaining > 0
+            ? getBulwarkReduction(s.skills.iron_bulwark.level, getAppliedSkillVariant(s, 'iron_bulwark'))
+            : 0;
         const bite = computeBiteDamage(heroHp, biteShare, useEnemySkill, bulwarkReduction);
         const damage = bite + computeEnemyHitDamage({
           raw: rawEnemyAtk,

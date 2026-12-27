@@ -6,11 +6,13 @@ import type {
   SkillRuntime,
   SkillSet,
   SkillSets,
+  SkillVariantChoice,
 } from '../../shared/types';
 import { pushLog } from '../../shared/format';
 import { BUILD_LABEL, getAppliedBuildId, getBuildStage, syncHeroBuild } from '../hero/heroBuilds';
 import { playSfx } from '../audio';
 import { getCastResult } from './skillCast';
+import { isMasteryUnlocked } from './skillMasteries';
 import {
   changeSkillSets,
   createFreshSkillSet,
@@ -45,6 +47,7 @@ export interface SkillsSlice {
   swapSkillSlots: (fromIdx: number, toIdx: number, buildId?: HeroBuildId) => void;
   upgradeSkill: (skillId: SkillId, buildId?: HeroBuildId) => void;
   upgradeSkillBulk: (skillId: SkillId, maxSteps: number, buildId?: HeroBuildId) => number;
+  setSkillVariant: (skillId: SkillId, variant: SkillVariantChoice, buildId?: HeroBuildId) => void;
   resetSkills: (buildId?: HeroBuildId) => void;
   toggleAutoCast: () => void;
 }
@@ -186,6 +189,26 @@ export const createSkillsSlice: GameSlice<SkillsSlice> = (set, get) => ({
         : [...s.learnedSkills, skillId],
     });
     return steps;
+  },
+
+  setSkillVariant: (skillId, variant, buildId) => {
+    const s = get();
+    const heroLevel = s.party[0].level;
+    if (!isMasteryUnlocked(heroLevel) || (variant !== 'a' && variant !== 'b')) return;
+    const current = getEditableSet(s, buildId);
+    if (!current || current.variants?.[skillId] === variant) return;
+
+    playSfx('button', s.muted, s.biome);
+    set(
+      editSet(
+        s,
+        (prev) => ({
+          ...prev,
+          variants: { ...prev.variants, [skillId]: variant },
+        }),
+        buildId,
+      ),
+    );
   },
 
   resetSkills: (buildId) => {

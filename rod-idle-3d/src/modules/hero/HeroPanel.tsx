@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { formatNum } from '../../shared/format';
 import type { HeroBuildId, HeroStats, HeroUpgrades } from '../../shared/types';
 import { useGameStore } from '../../store/gameStore';
+import { getAppliedSkillVariant } from '../skills/skillSets';
 import { BossBuildIntro, HeroBuildBar } from './HeroBuildBar';
 import { getAppliedBuildId, getBuildStage, getBuildTotal, getBuyRoom, getMainUpgradeCost, isMainUpgradeKey } from './heroBuilds';
 import { UPGRADE_META, computeHeroStats, countEffectiveLevels, getCritOverflowRate, getSecondaryUpgradeCost, getUpgradeMaxLevel } from './heroData';
@@ -38,6 +39,7 @@ export function HeroPanel() {
   // Time stops on a defeat, so the shout would seem to last forever there
   const isWarCryActive = useGameStore((s) => s.warCryRemaining > 0 && s.combatPhase !== 'defeated');
   const warCryLevel = useGameStore((s) => s.skills.war_cry.level);
+  const warCryVariant = useGameStore((s) => getAppliedSkillVariant(s, 'war_cry'));
   const upgradeStatBulk = useGameStore((s) => s.upgradeStatBulk);
   const placeBuildPoints = useGameStore((s) => s.placeBuildPoints);
 
@@ -55,7 +57,7 @@ export function HeroPanel() {
   };
   // Without war cry and debuffs, so the numbers do not depend on the moment the panel is opened
   const getStatsWith = (upgrades: HeroUpgrades, warCry = false) =>
-    computeHeroStats({ ...hero, upgrades }, equipped, warCry, warCryLevel);
+    computeHeroStats({ ...hero, upgrades }, equipped, warCry, warCryLevel, [], warCryVariant);
   const stats = getStatsWith(editedUpgrades);
   const overflowCrit = getCritOverflowRate({ ...hero, upgrades: editedUpgrades }, equipped);
   const shout = isWarCryActive && !isPreview ? getStatsWith(editedUpgrades, true) : null;

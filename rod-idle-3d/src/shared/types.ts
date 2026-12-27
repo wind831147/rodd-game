@@ -1,7 +1,7 @@
 import type { EnemyDebuffSpec, HeroDebuffRuntime, MobRoleId } from './statusTypes';
 import type { StateCreator } from 'zustand';
 import type { OfflineSummary, RetreatMemory, RetreatNote, SalvageUndo } from './saveTypes';
-import type { SkillId, SkillRuntime, SkillSet, SkillSets } from './skillTypes';
+import type { SkillId, SkillRuntime, SkillSet, SkillSets, SkillVariantChoice } from './skillTypes';
 import type {
   BattleLogEntry,
   BossClearBanner,
@@ -27,7 +27,16 @@ export type EquipSlot = 'weapon' | 'armor' | 'accessory';
 
 export type * from './combatTypes';
 export type { EnemyDebuffSpec, HeroDebuffId, HeroDebuffRuntime, MobRoleId } from './statusTypes';
-export type { SkillDef, SkillId, SkillLevels, SkillRuntime, SkillSet, SkillSets } from './skillTypes';
+export type {
+  SkillDef,
+  SkillId,
+  SkillLevels,
+  SkillRuntime,
+  SkillSet,
+  SkillSets,
+  SkillVariantChoice,
+  SkillVariants,
+} from './skillTypes';
 
 export type EnemyTraitId = 'armor' | 'flurry' | 'crush' | 'regen' | 'thorns' | 'berserk';
 
@@ -141,6 +150,10 @@ export interface ActiveEnemy {
   nextIsSkill: boolean;
   /** 裂甲: seconds left with less armor and regeneration */
   sunderRemaining?: number;
+  /** 緩速: seconds left with reduced attack speed (non-stacking, refreshed on hit) */
+  slowRemaining?: number;
+  /** 緩速幅度 (e.g. 0.25 = -25% attack speed) */
+  slowRatio?: number;
   lastHitAt: number;
   lastAttackAt: number;
   lastSkillAt: number;
@@ -414,6 +427,7 @@ export interface GameState {
   setBossBuildEnabled: (enabled: boolean) => boolean;
   upgradeSkill: (skillId: SkillId, buildId?: HeroBuildId) => void;
   upgradeSkillBulk: (skillId: SkillId, maxSteps: number, buildId?: HeroBuildId) => number;
+  setSkillVariant: (skillId: SkillId, variant: SkillVariantChoice, buildId?: HeroBuildId) => void;
   resetSkills: (buildId?: HeroBuildId) => void;
   equipItem: (uid: string) => void;
   autoEquipBest: () => void;

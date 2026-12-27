@@ -109,18 +109,18 @@ export async function runV719ReviewChecks({ check, load, ALL, OLD, splitHero, ol
     const equip = (id, idx) => () => g().equipSkillToSlot(id, idx, 'boss');
     const full = (id) => SKILLS[id].cooldown;
     const got = {
-      newcomer: read(equip('sunder_thrust', 1)) === `2,0,0,20,${full('sunder_thrust')}`,
-      longerStays: read(equip('iron_bulwark', 1)) === '2,0,0,20,0',
-      swap: read(() => g().swapSkillSlots(0, 2, 'boss')) === '2,0,0,20,0',
-      outAndIn: read(() => { g().unequipSkillSlot(1, 'boss'); g().equipSkillToSlot('whirlwind', 1, 'boss'); }) === `2,${full('whirlwind')},0,20,0`,
-      upgrade: read(() => { useGameStore.setState((s) => ({ party: [{ ...s.party[0], level: 50 }] })); g().upgradeSkillBulk('whirlwind', 3, 'boss'); }) === '2,0,0,20,0',
-      reset: read(() => g().resetSkills('boss')) === `${full('heavy_cleave')},${full('whirlwind')},${full('war_cry')},20,0`,
-      card: read(() => g().rebuildForTrait('boss', 'armor')) === `2,0,0,20,${full('sunder_thrust')}`,
-      otherSet: read(() => g().equipSkillToSlot('sunder_thrust', 1, 'mob')) === '2,0,0,20,0',
-      defeated: read(equip('sunder_thrust', 1), 'defeated') === '2,0,0,20,0',
-      walking: read(equip('sunder_thrust', 1), 'walking', 29, { pendingStage: 30 }) === '2,0,0,20,0',
-      normalStage: read(() => { g().equipSkillToSlot('sunder_thrust', 1, 'mob'); g().resetSkills('mob'); }, 'fighting', 29) === '2,0,0,20,0',
-      retry: read(() => { g().equipSkillToSlot('sunder_thrust', 1, 'boss'); g().retryCurrentStage(); }, 'defeated') === '0,0,0,0,0',
+      newcomer: read(equip('sunder_thrust', 1)) === `2,0,0,20,${full('sunder_thrust')},0,0`,
+      longerStays: read(equip('iron_bulwark', 1)) === '2,0,0,20,0,0,0',
+      swap: read(() => g().swapSkillSlots(0, 2, 'boss')) === '2,0,0,20,0,0,0',
+      outAndIn: read(() => { g().unequipSkillSlot(1, 'boss'); g().equipSkillToSlot('whirlwind', 1, 'boss'); }) === `2,${full('whirlwind')},0,20,0,0,0`,
+      upgrade: read(() => { useGameStore.setState((s) => ({ party: [{ ...s.party[0], level: 50 }] })); g().upgradeSkillBulk('whirlwind', 3, 'boss'); }) === '2,0,0,20,0,0,0',
+      reset: read(() => g().resetSkills('boss')) === `${full('heavy_cleave')},${full('whirlwind')},${full('war_cry')},20,0,0,0`,
+      card: read(() => g().rebuildForTrait('boss', 'armor')) === `2,0,0,20,${full('sunder_thrust')},0,0`,
+      otherSet: read(() => g().equipSkillToSlot('sunder_thrust', 1, 'mob')) === '2,0,0,20,0,0,0',
+      defeated: read(equip('sunder_thrust', 1), 'defeated') === '2,0,0,20,0,0,0',
+      walking: read(equip('sunder_thrust', 1), 'walking', 29, { pendingStage: 30 }) === '2,0,0,20,0,0,0',
+      normalStage: read(() => { g().equipSkillToSlot('sunder_thrust', 1, 'mob'); g().resetSkills('mob'); }, 'fighting', 29) === '2,0,0,20,0,0,0',
+      retry: read(() => { g().equipSkillToSlot('sunder_thrust', 1, 'boss'); g().retryCurrentStage(); }, 'defeated') === '0,0,0,0,0,0,0',
     };
     const wrong = Object.keys(got).filter((key) => !got[key]);
     return wrong.length === 0 || wrong.join();

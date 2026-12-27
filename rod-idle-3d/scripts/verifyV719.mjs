@@ -3,7 +3,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { skillKit } from './skillKit.mjs';
 import { runV719SkillSetChecks } from './verifyV719Sets.mjs';
 
-const ALL = ['heavy_cleave', 'whirlwind', 'war_cry', 'iron_bulwark', 'sunder_thrust'];
+const ALL = [
+  'heavy_cleave',
+  'whirlwind',
+  'war_cry',
+  'iron_bulwark',
+  'sunder_thrust',
+  'pommel_tremor',
+  'execution_cleave',
+];
 const EVEN = { atkLevel: 5, hpLevel: 5, defLevel: 5 };
 
 /** V7.19: game speed, 不動壁壘, 裂甲突刺, weaker 戰吼, enemy tables and leaving a lost fight */
@@ -227,7 +235,7 @@ export async function runV719Checks(tools) {
       return [...ALL.map((id) => g().skills[id].cooldownRemaining), g().warCryRemaining, g().bulwarkRemaining].join();
     };
     const got = [leave(29), leave(30)].join(' ');
-    return got === '3,3,3,3,3,0,0 3,3,16,3,3,0,0' || got;
+    return got === '3,3,3,3,3,3,3,0,0 3,3,16,3,3,3,3,0,0' || got;
   });
 
   await check('Icons, sounds, effects and texts of the new skills are in place', async () => {

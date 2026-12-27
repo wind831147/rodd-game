@@ -8,6 +8,8 @@ const AUTO_CAST_ORDER: SkillId[] = [
   'iron_bulwark',
   'war_cry',
   'sunder_thrust',
+  'pommel_tremor',
+  'execution_cleave',
   'heavy_cleave',
   'whirlwind',
 ];

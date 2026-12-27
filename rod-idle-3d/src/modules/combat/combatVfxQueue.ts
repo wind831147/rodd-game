@@ -19,6 +19,8 @@ const ACTIVE_SKILL_VFX_TYPES = new Set<CombatVfxEvent['type']>([
   'whirlwind',
   'war_cry',
   'sunder_thrust',
+  'pommel_tremor',
+  'execution_cleave',
 ]);
 
 const BURST_VFX_TYPES = new Set<CombatVfxEvent['type']>(['clash_spark', 'enemy_hit']);

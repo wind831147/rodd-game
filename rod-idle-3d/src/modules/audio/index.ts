@@ -11,7 +11,12 @@ import {
   playSkillWhirlwind,
   playSlash,
 } from './combatSfx';
-import { playSkillBulwark, playSkillSunder } from './skillSfx';
+import {
+  playSkillBulwark,
+  playSkillExecution,
+  playSkillSunder,
+  playSkillTremor,
+} from './skillSfx';
 import {
   playBossRoar,
   playBossSpawn,
@@ -86,6 +91,12 @@ export function playSfx(
         break;
       case 'skill_sunder':
         playSkillSunder(bus, now);
+        break;
+      case 'skill_tremor':
+        playSkillTremor(bus, now);
+        break;
+      case 'skill_execution':
+        playSkillExecution(bus, now);
         break;
       case 'enemy_skill':
         playEnemySkill(bus, now);

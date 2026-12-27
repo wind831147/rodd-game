@@ -87,7 +87,7 @@ export interface PackDamageResult {
 
 export function applyPackDamage(params: {
   enemies: ActiveEnemy[];
-  mode: 'single' | 'cleave_splash' | 'whirlwind_aoe';
+  mode: 'single' | 'cleave_splash' | 'whirlwind_aoe' | 'all_aoe';
   baseDamage: number;
   critRate: number;
   critDmg: number;
@@ -95,6 +95,12 @@ export function applyPackDamage(params: {
   comboDir: 1 | -1;
   /** 裂甲突刺: goes through armor, then leaves the target 裂甲 */
   isSunder?: boolean;
+  /** Custom 裂甲 duration (default 6s, variant B uses 4s) */
+  sunderDuration?: number;
+  /** Prioritize living Boss over escorts (sunder_thrust, execution_cleave) */
+  bossPriority?: boolean;
+  /** Optional callout label on primary damage float (e.g. '⚡ 處決！') */
+  damageLabel?: string;
   /** Focus Boss directly when escorts are alive */
   focusBoss?: boolean;
   now: number;
@@ -112,9 +118,10 @@ export function applyPackDamage(params: {
   } = params;
 
   const nextEnemies = params.enemies.map((e) => ({ ...e }));
-  const primary = params.isSunder
-    ? getBossPriorityTarget(nextEnemies)
-    : getPrimaryTarget(nextEnemies, params.focusBoss);
+  const primary =
+    params.isSunder || params.bossPriority
+      ? getBossPriorityTarget(nextEnemies)
+      : getPrimaryTarget(nextEnemies, params.focusBoss);
   if (!primary || primary.hp <= 0) {
     return {
       enemies: nextEnemies,
@@ -154,7 +161,7 @@ export function applyPackDamage(params: {
     const dmg = computeHitOnEnemy(baseDamage * dmgScale * (isCrit ? critDmg : 1), target, params.isSunder);
 
     target.hp = Math.max(0, target.hp - dmg);
-    if (params.isSunder) target.sunderRemaining = SUNDER_DURATION;
+    if (params.isSunder) target.sunderRemaining = params.sunderDuration ?? SUNDER_DURATION;
     target.lastHitAt = now;
     target.lastHitComboDir = comboDir;
     hitCount += 1;
@@ -184,6 +191,7 @@ export function applyPackDamage(params: {
       isSkill,
       originX: target.originX,
       originZ: target.originZ,
+      ...(isPrimary && params.damageLabel ? { label: params.damageLabel } : {}),
       createdAt: now,
     });
 

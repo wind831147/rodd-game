@@ -12,6 +12,33 @@
 
 ---
 
+## V8.0 Phase 3（2026-12-27）— 中後期重劍主動技擴充（「7 選 3」）＋ Lv.50 技能專精二選一
+- **改動重點**：
+  - **新增 2 招中後期重劍主動技（維持 3 格主動技能欄「7 選 3」）**：
+    - **`Lv.45` 《震地柄擊》（`pommel_tremor`）**：冷卻 `10s`，基準倍率 `1.8`（每等 `+0.14`），`0.22s` 延遲砸地對全場存活敵人造成範圍衝擊，擊退敵方攻速進度條（普通 `35%`／Boss `25%`，下限 `0`）並施加 `5s` `25%` 緩速（不疊加只刷新，`combatEnemyTurn.ts` 乘以 `1 - slowRatio`）；於 `EnemyHpHud.tsx` 血條內同層級顯示 `緩速 X.Xs`（與 `裂甲` 並排不撐高卡片）。
+    - **`Lv.60` 《蓄力處決斬》（`execution_cleave`）**：冷卻 `8s`，基準倍率 `3.2`（每等 `+0.24`），`0.24s` 延遲落刃優先鎖定存活 Boss（沿用 `getBossPriorityTarget`），目標血量 `<= 50%` 時額外觸發 `1.65×` 處決增傷（飄字顯示 `⚡ 處決！`、戰鬥紀錄標註 `⚡ 處決命中`）。
+    - 更新 `combatAutoCast.ts` 之 `AUTO_CAST_ORDER` 納入兩招新技，並更新 `TRAIT_SKILLS`（`berserk` 推薦 `pommel_tremor / iron_bulwark / war_cry`、`thorns` 推薦 `iron_bulwark / execution_cleave / sunder_thrust`）與 `NextBossCard.tsx` 對策說明。
+  - **Lv.50 技能專精二選一（綁定 `skillSets.{mob,boss}.variants`）**：
+    - `skillTypes.ts` 新增 `SkillVariantChoice`、`SkillVariants` 與 `SkillSet.variants`；新增純資料模組 `src/modules/skills/skillMasteries.ts`（`MASTERY_UNLOCK_LEVEL = 50` 與全 7 招 A/B 分支參數，所有 `'a'` 分支與既有 V8.0-P2 行為 100% 一致，確保 S1–300 既有平衡與所有舊測試零變動）。
+    - `skillsSlice.ts` 新增 `setSkillVariant`（需 `heroLevel >= 50`，免費切換且不重置冷卻，小怪／Boss 兩套獨立保存）；`SkillCard.tsx` ＋ `skillMastery.css` 呈現未滿 50 級鎖定提示與滿 50 級 A/B 膠囊切換列。
+    - 完整串接全部 7 招 B 分支戰鬥計算：`heavy_cleave` B 單體 `+22%` 無濺射、`whirlwind` B 單體 3 段每段 `+18%`、`war_cry` B `11s` ＋ `0.85×` 增攻、`iron_bulwark` B 減傷 `-10%` ＋ 施放立即回血 `12%`、`sunder_thrust` B `4s` 裂甲 ＋ 傷害 `+25%`、`pommel_tremor` B 退條 `20%/15%` ＋ `7s` `32%` 緩速、`execution_cleave` B `<=55%` 觸發 `1.45×` 處決 ＋ 施放回血 `8%`。
+  - **Style 10 技能圖示、3D VFX、主角動作與音效**：
+    - 依 `arcane-rune-icon-forge` 透過 `icon:render` 產出 `public/icons/skills/pommel_tremor.jpg`（`32.1 KB`）與 `execution_cleave.jpg`（`30.2 KB`），皆為 `512×512`、無文字、無外框、`./icons/skills/...` 相對路徑。
+    - 新增 `src/modules/skills/LateSkillVfx.tsx`（`PommelTremorVfx` 琥珀金＋紫晶雙震波與 6 塊浮石，透明度 `<= 0.60`；`ExecutionCleaveVfx` 緋紅金白垂直巨斬與十字星芒，透明度 `<= 0.62`；零 `new THREE.*`／`setState` 在 `useFrame`），掛入 `ImpactVfx3D.tsx`、`combatVfxQueue.ts` 與 `DevMonsterInspector.tsx`。
+    - `heroCombatPose.ts` 新增 `applyPommelTremorPose` 與 `applyExecutionCleavePose`；`audio/skillSfx.ts` ＋ `audio/index.ts` 新增並註冊 `skill_tremor` 與 `skill_execution` 分層音效。
+  - **舊存檔向下相容與自動化驗證**：
+    - `skillSets.ts`（`normalizeSkills`）自動替不含新 2 招或 `variants` 的舊存檔與 Base64 存檔碼補齊預設等級 `1` 與預設專精 `'a'`。
+    - 新增 `scripts/verifyV80P3.mjs` 掛入 `scripts/verify.mjs`，驗證兩招新技、全部 7 招 A/B 專精、圖示／VFX／Pose／SFX、舊 5 技存檔遷移、HUD `緩速` 標籤與 `SkillCard` 專精 UI。
+- **影響模組**：`shared/`、`modules/skills/`、`modules/combat/`、`modules/hero/`、`modules/health/`、`modules/audio/`、`modules/enemies/`、`modules/save/`、`main.tsx`、`public/icons/skills/`、`scripts/`、`docs/`。
+- **驗證結果**：
+  - `npx --prefix rod-idle-3d tsc --noEmit`：PASS（0 錯誤）。
+  - `npm --prefix rod-idle-3d run build`：PASS（`tsc -b && vite build` 零錯誤）。
+  - `npm --prefix rod-idle-3d run verify`：ALL PASSED（0 循環依賴、0 缺漏 CSS、0 檔超 500 行、全 300 關五流派回歸＋V7.17～V7.24＋Chapter SOP＋V8.0-P3 全部通過）。
+- **交接備註**：
+  - 所有實作與自檢已完成，未執行 `git commit` / `git push`，待審查者複核與使用者實機測試同意後再推送。
+
+---
+
 ## V8.0 Phase 2（2026-12-27）— 主線擴充至 300 關（6 章、54 魔物、18 Boss）、2 大新特性、9 張鍛造圖示與舊無盡存檔無損遷移
 - **改動重點**：
   - **安全拆檔（零超 500 行、零循環依賴）**：

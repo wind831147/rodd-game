@@ -192,23 +192,23 @@ export async function runV717ReviewChecks({
       }));
     };
     const read = () => [g().warCryRemaining, ...Object.values(g().skills).map((s) => s.cooldownRemaining)].join();
-    const full = [0, SKILLS.heavy_cleave.cooldown, SKILLS.whirlwind.cooldown, SKILLS.war_cry.cooldown, SKILLS.iron_bulwark.cooldown, SKILLS.sunder_thrust.cooldown].join();
-    const fallen = `0,1,1,${SKILLS.war_cry.cooldown},1,1`;
+    const full = [0, ...Object.values(SKILLS).map((sk) => sk.cooldown)].join();
+    const fallen = `0,1,1,${SKILLS.war_cry.cooldown},1,1,1,1`;
     const got = [];
     const expect = (name, want) => { if (read() !== want) got.push(`${name}: ${read()} instead of ${want}`); };
-    state(30, 'defeated'); g().retryCurrentStage(); expect('Boss retry', '0,0,0,0,0,0');
+    state(30, 'defeated'); g().retryCurrentStage(); expect('Boss retry', '0,0,0,0,0,0,0,0');
     useGameStore.setState({ warCryRemaining: 7 }); g().selectFarmMapStage(28); expect('Boss retry then farm', full);
-    state(30, 'defeated'); g().retryBoss(); expect('Boss challenge', '0,0,0,0,0,0');
+    state(30, 'defeated'); g().retryBoss(); expect('Boss challenge', '0,0,0,0,0,0,0,0');
     useGameStore.setState({ warCryRemaining: 7 }); g().retreatToSafeFarm(); expect('Boss challenge then retreat', full);
-    state(29, 'defeated'); g().retryCurrentStage(); expect('normal retry', '0,1,1,1,1,1');
-    state(29, 'defeated'); g().retryBoss(); expect('normal challenge', '0,1,1,1,1,1');
+    state(29, 'defeated'); g().retryCurrentStage(); expect('normal retry', '0,1,1,1,1,1,1,1');
+    state(29, 'defeated'); g().retryBoss(); expect('normal challenge', '0,1,1,1,1,1,1,1');
     const texts = [getRetryLabel(29), getRetryLabel(30), getRetryLabel(150)].map((x) => x.includes('技能就緒')).join();
     if (texts !== 'false,true,true') got.push(`button text ${texts}`);
     // Really lost: the rest of the buffs is gone. Only a Boss defeat also costs the war cry (V7.19)
-    state(29, 'defeated'); g().selectFarmMapStage(28); expect('defeat then farm', '0,1,1,1,1,1');
+    state(29, 'defeated'); g().selectFarmMapStage(28); expect('defeat then farm', '0,1,1,1,1,1,1,1');
     state(30, 'defeated'); g().retreatToSafeFarm(); expect('Boss defeat then retreat', fallen);
-    state(25, 'defeated', { maxStageReached: 29, isFarmingFallback: true }); g().retryBoss(); expect('farm defeat then challenge', '0,1,1,1,1,1');
-    state(29, 'fighting'); g().selectFarmMapStage(28); expect('never lost', '5,1,1,1,1,1');
+    state(25, 'defeated', { maxStageReached: 29, isFarmingFallback: true }); g().retryBoss(); expect('farm defeat then challenge', '0,1,1,1,1,1,1,1');
+    state(29, 'fighting'); g().selectFarmMapStage(28); expect('never lost', '5,1,1,1,1,1,1,1');
     // Farming a Boss stage and challenging the farthest one is leaving the Boss too
     state(30, 'fighting', { maxStageReached: 35, isFarmingFallback: true }); g().retryBoss(); expect('farmed Boss then challenge', full);
     return got.length === 0 || got.join('; ');

@@ -1,4 +1,13 @@
-import type { SkillDef, SkillId, SkillRuntime } from '../../shared/types';
+import type { SkillDef, SkillId, SkillRuntime, SkillVariantChoice } from '../../shared/types';
+import {
+  getBulwarkParams,
+  getExecutionCleaveParams,
+  getHeavyCleaveParams,
+  getPommelTremorParams,
+  getSunderParams,
+  getWarCryParams,
+  getWhirlwindParams,
+} from './skillMasteries';
 
 export const SKILL_SLOT_COUNT = 3;
 /** V7.24: raised basic attack base multiplier (+18%) to keep skill damage share in 40%-55% */
@@ -11,6 +20,8 @@ export const SKILL_ORDER: SkillId[] = [
   'war_cry',
   'iron_bulwark',
   'sunder_thrust',
+  'pommel_tremor',
+  'execution_cleave',
 ];
 
 export const SKILLS: Record<SkillId, SkillDef> = {
@@ -70,6 +81,28 @@ export const SKILLS: Record<SkillId, SkillDef> = {
     baseMultiplier: 2.6,
     perLevelMultiplier: 0.2,
   },
+  pommel_tremor: {
+    id: 'pommel_tremor',
+    name: '震地柄擊',
+    icon: './icons/skills/pommel_tremor.jpg',
+    description:
+      '重劍劍柄重砸地面，對全場敵人造成範圍衝擊，擊退敵方攻速進度條（普通 35%／Boss 25%）並施加 5 秒 25% 緩速。',
+    unlockLevel: 45,
+    cooldown: 10,
+    baseMultiplier: 1.8,
+    perLevelMultiplier: 0.14,
+  },
+  execution_cleave: {
+    id: 'execution_cleave',
+    name: '蓄力處決斬',
+    icon: './icons/skills/execution_cleave.jpg',
+    description:
+      '沉重單體處決重斬，優先鎖定存活 Boss；當目標剩餘生命 ≤ 50% 時額外觸發 1.65× 處決增傷。',
+    unlockLevel: 60,
+    cooldown: 8,
+    baseMultiplier: 3.2,
+    perLevelMultiplier: 0.24,
+  },
 };
 
 const BULWARK_MAX_REDUCTION = 0.75;
@@ -82,6 +115,8 @@ export function mapSkills<T>(value: (id: SkillId) => T): Record<SkillId, T> {
     war_cry: value('war_cry'),
     iron_bulwark: value('iron_bulwark'),
     sunder_thrust: value('sunder_thrust'),
+    pommel_tremor: value('pommel_tremor'),
+    execution_cleave: value('execution_cleave'),
   };
 }
 
@@ -95,23 +130,52 @@ export function getSkillMultiplier(id: SkillId, level: number): number {
 }
 
 /** Share of enemy SKILL damage the shield takes away; normal attacks always hit in full */
-export function getBulwarkReduction(level: number): number {
-  return Math.min(BULWARK_MAX_REDUCTION, getSkillMultiplier('iron_bulwark', level));
+export function getBulwarkReduction(level: number, variant: SkillVariantChoice = 'a'): number {
+  const base = Math.min(BULWARK_MAX_REDUCTION, getSkillMultiplier('iron_bulwark', level));
+  return Math.max(0, base - getBulwarkParams(variant).reductionPenalty);
 }
 
-export function getSkillSummary(id: SkillId, level: number): string {
-  const pct = Math.round(getSkillMultiplier(id, level) * 100);
+export function getSkillSummary(id: SkillId, level: number, variant: SkillVariantChoice = 'a'): string {
+  const baseMult = getSkillMultiplier(id, level);
   switch (id) {
-    case 'war_cry':
-      return `8 秒內攻擊力 +${pct}%、攻速 +25%`;
-    case 'iron_bulwark':
-      return `8 秒內技能傷害 -${Math.round(getBulwarkReduction(level) * 100)}%（最多 -75%）`;
-    case 'whirlwind':
-      return `目前倍率：3 段 × ${pct}% 攻擊力`;
-    case 'sunder_thrust':
-      return `目前倍率：${pct}% 攻擊力，無視護甲`;
-    default:
-      return `目前倍率：${pct}% 攻擊力`;
+    case 'heavy_cleave': {
+      const p = getHeavyCleaveParams(variant);
+      const pct = Math.round(baseMult * p.dmgScale * 100);
+      return variant === 'b' ? `目前倍率：單體 ${pct}% 攻擊力（無濺射）` : `目前倍率：${pct}% 攻擊力`;
+    }
+    case 'war_cry': {
+      const p = getWarCryParams(variant);
+      const pct = Math.round(baseMult * p.atkBonusScale * 100);
+      return `${p.duration} 秒內攻擊力 +${pct}%、攻速 +25%`;
+    }
+    case 'iron_bulwark': {
+      const red = Math.round(getBulwarkReduction(level, variant) * 100);
+      const heal = Math.round(getBulwarkParams(variant).healPct * 100);
+      return heal > 0
+        ? `8 秒內技能傷害 -${red}%，施放回血 ${heal}%`
+        : `8 秒內技能傷害 -${red}%（最多 -75%）`;
+    }
+    case 'whirlwind': {
+      const p = getWhirlwindParams(variant);
+      const pct = Math.round(baseMult * p.dmgScale * 100);
+      return variant === 'b' ? `目前倍率：單體 3 段 × ${pct}% 攻擊力` : `目前倍率：3 段 × ${pct}% 攻擊力`;
+    }
+    case 'sunder_thrust': {
+      const p = getSunderParams(variant);
+      const pct = Math.round(baseMult * p.dmgScale * 100);
+      return `目前倍率：${pct}% 攻擊力，無視護甲＋裂甲 ${p.duration} 秒`;
+    }
+    case 'pommel_tremor': {
+      const p = getPommelTremorParams(variant);
+      const pct = Math.round(baseMult * 100);
+      return `目前倍率：全場 ${pct}%，退條 ${Math.round(p.normalPushback * 100)}%/${Math.round(p.bossPushback * 100)}%＋緩速 ${p.slowDuration}s`;
+    }
+    case 'execution_cleave': {
+      const p = getExecutionCleaveParams(variant);
+      const pct = Math.round(baseMult * 100);
+      const healText = p.healPct > 0 ? `＋回血 ${Math.round(p.healPct * 100)}%` : '';
+      return `目前倍率：${pct}%（≤${Math.round(p.hpThreshold * 100)}% 血量 ${p.executeMult}× 處決${healText}）`;
+    }
   }
 }
 

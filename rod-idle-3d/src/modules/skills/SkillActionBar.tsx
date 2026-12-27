@@ -1,12 +1,17 @@
 import { useGameStore } from '../../store/gameStore';
 import { getDebuffRemaining } from '../combat/combatDebuffs';
-import { SKILLS, SKILL_ORDER, SKILL_SLOT_COUNT, isSkillUnlocked } from './skillsData';
+import { getAppliedBuildId, getBuildStage } from '../hero/heroBuilds';
+import { getActiveVariant } from './skillMasteries';
+import { SKILLS, SKILL_ORDER, SKILL_SLOT_COUNT, getSkillSummary, isSkillUnlocked } from './skillsData';
 
 export function SkillActionBar() {
   const heroLevel = useGameStore((s) => s.party[0].level);
   const skills = useGameStore((s) => s.skills);
   const learnedSkills = useGameStore((s) => s.learnedSkills);
   const equippedSkillSlots = useGameStore((s) => s.equippedSkillSlots);
+  const activeVariants = useGameStore(
+    (s) => s.skillSets[getAppliedBuildId(s.party[0].builds, getBuildStage(s))].variants,
+  );
   const autoCastSkills = useGameStore((s) => s.autoCastSkills);
   const heroDebuffs = useGameStore((s) => s.heroDebuffs);
   const castSkill = useGameStore((s) => s.castSkill);
@@ -69,7 +74,7 @@ export function SkillActionBar() {
             title={
               isSilenced
                 ? `沉默中（剩餘 ${silenceRemaining.toFixed(1)}s），無法施放主動技能`
-                : `${def.name} Lv.${rt.level}：${def.description}`
+                : `${def.name} Lv.${rt.level}：${getSkillSummary(id, rt.level, getActiveVariant(activeVariants, id, heroLevel))}`
             }
           >
             <img className="skill-btn-img" src={def.icon} alt="" draggable={false} />

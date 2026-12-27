@@ -10,6 +10,7 @@ import { computeHeroStats, getExpToNextLevel } from '../hero/heroData';
 import { playSfx } from '../audio';
 import { showPoisonLoss, stepPoison, tickHeroDebuffs } from './combatDebuffs';
 import { BASIC_ATTACK_MULT, mapSkills } from '../skills/skillsData';
+import { getAppliedSkillVariant } from '../skills/skillSets';
 import { stepAutoRetreat } from './autoRetreat';
 import { pickAutoCastSkill } from './combatAutoCast';
 import { resolveEnemyPackTurn } from './combatEnemyTurn';
@@ -76,7 +77,8 @@ function runOneStep(set: CombatStoreSet, get: CombatStoreGet, clampedRaw: number
   const hero = s.party[0];
   let heroDebuffs = tickHeroDebuffs(s.heroDebuffs, dt);
   const warCryRemaining = Math.max(0, s.warCryRemaining - dt);
-  const stats = computeHeroStats(hero, s.equipped, warCryRemaining > 0, s.skills.war_cry.level, heroDebuffs);
+  const warCryVariant = getAppliedSkillVariant(s, 'war_cry');
+  const stats = computeHeroStats(hero, s.equipped, warCryRemaining > 0, s.skills.war_cry.level, heroDebuffs, warCryVariant);
   const bulwarkRemaining = Math.max(0, s.bulwarkRemaining - dt);
   const skills = mapSkills((id) => ({
     ...s.skills[id],
@@ -298,7 +300,7 @@ function runOneStep(set: CombatStoreSet, get: CombatStoreGet, clampedRaw: number
   const anySkillTele = enemies.some((e) => e.hp > 0 && e.telegraphing && e.nextIsSkill);
   const updatedHero: HeroState = { ...hero, level: nextLevel, exp: nextExp, hp: heroHp };
   if (leveledUp) {
-    const lvStats = computeHeroStats(updatedHero, equipped, warCryRemaining > 0, s.skills.war_cry.level, heroDebuffs);
+    const lvStats = computeHeroStats(updatedHero, equipped, warCryRemaining > 0, s.skills.war_cry.level, heroDebuffs, warCryVariant);
     updatedHero.hp = lvStats.maxHp;
   }
   const hitStopRemaining = Math.max(pendingHitStop, lastShakeAt === now ? 0.055 : 0);

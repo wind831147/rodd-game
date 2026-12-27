@@ -9,6 +9,7 @@ import { runV717Checks } from './verifyV717.mjs';
 import { runV718Checks } from './verifyV718.mjs';
 import { runV719Checks } from './verifyV719.mjs';
 import { runChapterSopChecks } from './verifyChapterSop.mjs';
+import { runV80P3Checks } from './verifyV80P3.mjs';
 
 const root = path.resolve('src');
 const LEGACY_LINE_WHITELIST = new Set(['modules/audio/worldUiSfx.ts']);
@@ -1393,6 +1394,7 @@ try {
   await runV717Checks({ assert, server, source, storage, setupHero, g, useGameStore });
   await runV718Checks({ assert, server, source, storage, setupHero, makeHero, g, useGameStore });
   await runV719Checks({ assert, server, source, storage, setupHero, makeHero, g, useGameStore });
+  await runV80P3Checks({ assert, server, source, setupHero, makeHero, g, useGameStore });
 
   // V7.24 Checks: recipe lock, 0 dismantle mat, decoupled 24h offline, Boss sunder targeting, endless zone name, crit overflow
   const { getZoneDisplayName } = await server.ssrLoadModule('/src/modules/world/worldData.ts');

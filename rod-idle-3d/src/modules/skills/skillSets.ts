@@ -9,8 +9,11 @@ import type {
   SkillRuntime,
   SkillSet,
   SkillSets,
+  SkillVariantChoice,
+  SkillVariants,
 } from '../../shared/types';
 import { getAppliedBuildId, getBuildStage, isBossFightLive } from '../hero/heroBuilds';
+import { createDefaultVariants, getActiveVariant } from './skillMasteries';
 import {
   SKILLS,
   SKILL_ORDER,
@@ -31,7 +34,17 @@ export function createFreshSkillSet(): SkillSet {
   return {
     slots: Array.from({ length: SKILL_SLOT_COUNT }, () => null),
     levels: mapSkills(() => 1),
+    variants: createDefaultVariants(),
   };
+}
+
+export function getAppliedSkillVariant(
+  s: Pick<GameState, 'party' | 'skillSets' | 'stage' | 'pendingStage' | 'combatPhase'>,
+  skillId: SkillId,
+): SkillVariantChoice {
+  const hero = s.party[0];
+  const buildId = getAppliedBuildId(hero.builds, getBuildStage(s));
+  return getActiveVariant(s.skillSets[buildId]?.variants, skillId, hero.level);
 }
 
 export function getSkillPointTotal(heroLevel: number): number {
@@ -130,8 +143,8 @@ const TRAIT_SKILLS: Record<EnemyTraitId, SkillId[]> = {
   flurry: ['heavy_cleave', 'whirlwind', 'war_cry'],
   crush: ['heavy_cleave', 'war_cry', 'iron_bulwark'],
   regen: ['whirlwind', 'iron_bulwark', 'sunder_thrust'],
-  thorns: ['war_cry', 'iron_bulwark', 'sunder_thrust'],
-  berserk: ['heavy_cleave', 'war_cry', 'iron_bulwark'],
+  thorns: ['iron_bulwark', 'execution_cleave', 'sunder_thrust'],
+  berserk: ['pommel_tremor', 'iron_bulwark', 'war_cry'],
 };
 /** Without these the fight against the trait is clearly harder; the third skill is a matter of taste */
 const TRAIT_KEY_SKILL: Record<EnemyTraitId, SkillId | null> = {
@@ -165,11 +178,16 @@ export function getTraitsToCarry(id: SkillId): EnemyTraitId[] {
   return (Object.keys(TRAIT_SKILLS) as EnemyTraitId[]).filter((t) => TRAIT_SKILLS[t].includes(id));
 }
 
-export function createTraitSkillSet(trait: EnemyTraitId, heroLevel: number): SkillSet {
+export function createTraitSkillSet(
+  trait: EnemyTraitId,
+  heroLevel: number,
+  variants: SkillVariants = createDefaultVariants(),
+): SkillSet {
   const ids = recommendSkills(trait, heroLevel);
   return {
     slots: Array.from({ length: SKILL_SLOT_COUNT }, (_, i) => ids[i] ?? null),
     levels: spreadSkillPoints(ids, heroLevel),
+    variants: { ...variants },
   };
 }
 
@@ -242,6 +260,11 @@ function saneSlots(raw: unknown[], heroLevel: number): (SkillId | null)[] {
   );
 }
 
+function saneVariants(raw: unknown): SkillVariants {
+  const rec = asRecord(raw);
+  return mapSkills((id) => (rec[id] === 'b' ? 'b' : 'a'));
+}
+
 /**
  * Loading, importing and restoring all go through here. Saves from before V7.19 have no `skillSets`:
  * the old slots and levels become the mob set and the Boss set starts as a copy of it.
@@ -261,15 +284,17 @@ export function normalizeSkills(
     // The oldest saves know neither slots nor learning: they start with what is unlocked
     slots: saneSlots(Array.isArray(raw.equippedSkillSlots) ? raw.equippedSkillSlots : unlocked, heroLevel),
     levels: saneLevels((id) => asRecord(rawSkills[id]).level, heroLevel),
+    variants: createDefaultVariants(),
   };
   const read = (value: unknown, fallback: SkillSet): SkillSet => {
-    const { slots, levels } = asRecord(value);
+    const { slots, levels, variants } = asRecord(value);
     return {
       slots: Array.isArray(slots) ? saneSlots(slots, heroLevel) : fallback.slots,
       levels:
         levels !== null && typeof levels === 'object'
           ? saneLevels((id) => asRecord(levels)[id], heroLevel)
           : fallback.levels,
+      variants: variants !== null && typeof variants === 'object' ? saneVariants(variants) : fallback.variants,
     };
   };
   const mob = read(sets.mob, applied);

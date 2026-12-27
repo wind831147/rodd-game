@@ -15,6 +15,8 @@ export type VfxEventType =
   | 'whirlwind'
   | 'war_cry'
   | 'sunder_thrust'
+  | 'pommel_tremor'
+  | 'execution_cleave'
   | 'enemy_hit'
   | 'enemy_death'
   | 'boss_spawn'

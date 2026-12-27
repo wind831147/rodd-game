@@ -7,7 +7,7 @@ import { getHudMainEnemy } from '../combat/combatPack';
 import { NO_RETREAT_MEMORY } from '../combat/retreatRule';
 import { CAMPAIGN_MAX_STAGE, getBiomeForStage, getWeatherForStage, getZoneDisplayName } from '../world/worldData';
 import { createFreshSkills } from '../skills/skillsData';
-import { createFreshSkillSet } from '../skills/skillSets';
+import { createFreshSkillSet, getAppliedSkillVariant } from '../skills/skillSets';
 import { playSfx } from '../audio';
 import { formatDuration, formatNum, pushLog } from '../../shared/format';
 import type {
@@ -212,7 +212,14 @@ export const createSaveSlice: GameSlice<SaveSlice> = (set, get) => ({
 
     const leveledUp = nextLevel > hero.level;
     const updatedHeroBase = { ...hero, level: nextLevel, exp: nextExp };
-    const updatedStats = computeHeroStats(updatedHeroBase, s.equipped, s.warCryRemaining > 0, s.skills.war_cry.level);
+    const updatedStats = computeHeroStats(
+      updatedHeroBase,
+      s.equipped,
+      s.warCryRemaining > 0,
+      s.skills.war_cry.level,
+      [],
+      getAppliedSkillVariant(s, 'war_cry'),
+    );
     const updatedHero = {
       ...updatedHeroBase,
       // Still down: the way out of the defeat screen heals. A living hero there would load as if the fight went on

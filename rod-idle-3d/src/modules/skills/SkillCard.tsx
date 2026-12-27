@@ -3,6 +3,12 @@ import { useHoldRepeat } from '../../shared/ui/useHoldRepeat';
 import { useGameStore } from '../../store/gameStore';
 import { TRAIT_META } from '../enemies/enemyTraits';
 import { getTraitsForSkill } from './skillSets';
+import {
+  MASTERY_UNLOCK_LEVEL,
+  SKILL_MASTERIES,
+  getActiveVariant,
+  isMasteryUnlocked,
+} from './skillMasteries';
 import { BULWARK_MAX_LEVEL, SKILLS, getSkillCapForId, getSkillSummary, isSkillUnlocked } from './skillsData';
 
 const SKILL_HOLD_TIMING = { delayMs: 400, intervalMs: 240 };
@@ -55,15 +61,20 @@ interface SkillCardProps {
 export function SkillCard({ id, buildId, isPicked, isGuided, onPick, onLearned }: SkillCardProps) {
   const heroLevel = useGameStore((s) => s.party[0].level);
   const level = useGameStore((s) => s.skillSets[buildId].levels[id]);
+  const rawVariants = useGameStore((s) => s.skillSets[buildId].variants);
   const isEquipped = useGameStore((s) => s.skillSets[buildId].slots.includes(id));
   const isLearned = useGameStore((s) => s.learnedSkills.includes(id));
   const hasPoints = useGameStore((s) => s.getAvailableSkillPoints(buildId) > 0);
   const learnSkill = useGameStore((s) => s.learnSkill);
+  const setSkillVariant = useGameStore((s) => s.setSkillVariant);
 
   const def = SKILLS[id];
   const unlocked = isSkillUnlocked(id, heroLevel);
   const learned = unlocked && isLearned;
   const learnable = unlocked && !learned;
+  const masteryUnlocked = isMasteryUnlocked(heroLevel);
+  const activeVariant = getActiveVariant(rawVariants, id, heroLevel);
+  const branches = SKILL_MASTERIES[id];
   const maxLevel = getSkillCapForId(id, heroLevel);
   const isHardCap = id === 'iron_bulwark' && level >= BULWARK_MAX_LEVEL;
   const isLevelCapped = level >= maxLevel;
@@ -110,7 +121,7 @@ export function SkillCard({ id, buildId, isPicked, isGuided, onPick, onLearned }
       </div>
       <div className="skill-card-facts">
         {traitText && <div className="skill-card-traits">適合對付：{traitText}</div>}
-        <div className="skill-card-scaled">{getSkillSummary(id, level)}</div>
+        <div className="skill-card-scaled">{getSkillSummary(id, level, activeVariant)}</div>
         <div className="skill-card-meta">
           冷卻 {def.cooldown} 秒
           {learned
@@ -120,6 +131,38 @@ export function SkillCard({ id, buildId, isPicked, isGuided, onPick, onLearned }
               : ` · 角色 Lv.${def.unlockLevel} 解鎖學習`}
         </div>
       </div>
+
+      {learned && (
+        <div className="skill-mastery-box" onClick={(e) => e.stopPropagation()}>
+          {!masteryUnlocked ? (
+            <div className="skill-mastery-locked">🔒 Lv.{MASTERY_UNLOCK_LEVEL} 解鎖專精分支</div>
+          ) : (
+            <>
+              <div className="skill-mastery-head">
+                <span>✦ 專精分支（免費切換）</span>
+              </div>
+              <div className="skill-mastery-pills">
+                {(['a', 'b'] as const).map((choice) => {
+                  const branch = branches[choice];
+                  const isActive = activeVariant === choice;
+                  return (
+                    <button
+                      key={choice}
+                      type="button"
+                      className={`skill-mastery-pill ${isActive ? 'is-active' : ''}`}
+                      data-variant={`${id}-${choice}`}
+                      onClick={() => setSkillVariant(id, choice, buildId)}
+                    >
+                      {choice === 'a' ? 'A' : 'B'} · {branch.name}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="skill-mastery-summary">{branches[activeVariant].summary}</div>
+            </>
+          )}
+        </div>
+      )}
 
       {!unlocked ? (
         <button type="button" className="hud-btn" disabled>
