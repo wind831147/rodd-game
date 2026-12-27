@@ -9,6 +9,8 @@ import type { LogCategory } from '../../shared/types';
 import { useEscLayer } from '../../shared/ui/useEscLayer';
 import { useGameStore } from '../../store/gameStore';
 import { RARITY_META } from '../equipment/equipmentData';
+import { ENEMY_TEMPLATES } from '../enemies/enemyTemplates';
+import { BIOMES, BIOME_ORDER, CAMPAIGN_MAX_STAGE } from '../world/worldData';
 import {
   MAX_OFFLINE_LEVEL_GAIN,
   MAX_OFFLINE_SECONDS,
@@ -283,16 +285,23 @@ export function OfflineAndVictoryModals() {
         </div>
       )}
 
-      {showVictoryModal && (
+      {showVictoryModal && (() => {
+        const finalBossName = ENEMY_TEMPLATES[BIOMES[BIOME_ORDER[BIOME_ORDER.length - 1]].megaBoss].name;
+        const biomeNames = BIOME_ORDER.map((id) => BIOMES[id].name);
+        const conqueredText =
+          biomeNames.length <= 1
+            ? biomeNames[0] ?? ''
+            : `${biomeNames.slice(0, -1).join('、')}與${biomeNames[biomeNames.length - 1]}`;
+        return (
         <div className="modal-backdrop">
           <div className="modal-card glass-panel-gold">
             <div className="modal-title">👑 恭喜通關《羅德放置 3D》！</div>
             <p style={{ fontSize: 13.5, color: '#e2e8f0', lineHeight: 1.6 }}>
-              大劍戰士羅德成功擊敗第 150 關終極大 Boss
+              大劍戰士羅德成功擊敗第 {CAMPAIGN_MAX_STAGE} 關終極大 Boss
               <br />
-              <strong style={{ color: '#fde047' }}>【永凍冰晶巨龍・極地之王】</strong>！
+              <strong style={{ color: '#fde047' }}>【{finalBossName}】</strong>！
               <br />
-              你已征服翠綠森林、灼熱沙漠與永凍冰原，接下來可繼續挑戰無盡輪迴關卡！
+              你已征服{conqueredText}，接下來可繼續挑戰無盡輪迴關卡！
             </p>
             <button
               className="hud-btn hud-btn-gold"
@@ -303,7 +312,8 @@ export function OfflineAndVictoryModals() {
             </button>
           </div>
         </div>
-      )}
+        );
+      })()}
     </>
   );
 }

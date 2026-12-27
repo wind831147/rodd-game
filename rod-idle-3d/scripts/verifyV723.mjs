@@ -3,8 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { runV723NumberChecks } from './verifyV723Numbers.mjs';
 
 const KINDS = {
-  rush: 'forest_wolf forest_boar desert_beetle', poison: 'forest_slime forest_wasp desert_scorpion ice_wisp',
-  break: 'forest_goblin desert_mummy ice_knight', heavy: 'forest_mushroom ice_yeti',
+  rush: 'forest_wolf forest_boar desert_beetle desert_vulture ice_owl',
+  poison: 'forest_slime forest_wasp desert_scorpion desert_priest ice_wisp',
+  break: 'forest_goblin desert_mummy ice_knight ice_shaman',
+  heavy: 'forest_mushroom desert_worm ice_yeti ice_mammoth',
 };
 
 /** V7.23: normal monsters have roles and bite, and nothing else changed */

@@ -1,4 +1,4 @@
-import { BIOMES } from '../world/worldData';
+import { BIOMES, BIOME_ORDER, CAMPAIGN_MAX_STAGE } from '../world/worldData';
 import { createEquipmentItem } from '../equipment/equipmentData';
 import type { CraftRecipe, EquipmentItem } from '../../shared/types';
 
@@ -116,7 +116,7 @@ export function isRecipeUnlocked(recipe: CraftRecipe, maxStageReached: number): 
 export function getRecipeEffectiveStage(recipe: CraftRecipe, currentStage: number): number {
   const safeStage = Math.max(1, Math.floor(currentStage));
   const biomeCap = BIOMES[recipe.biome].endStage;
-  if (recipe.biome === 'icefield' && safeStage > biomeCap) {
+  if (recipe.biome === BIOME_ORDER[BIOME_ORDER.length - 1] && safeStage > biomeCap) {
     return Math.max(safeStage, recipe.minStage);
   }
   return Math.min(biomeCap, Math.max(safeStage, recipe.minStage));
@@ -133,7 +133,7 @@ export function getRecipeDynamicCost(
     180,
     Math.round(220 * Math.pow(1.052, Math.max(0, effectiveStage - 1)) * rarityMult),
   );
-  const endlessExtraMat = Math.floor(Math.max(0, effectiveStage - 150) / 10) * 2;
+  const endlessExtraMat = Math.floor(Math.max(0, effectiveStage - CAMPAIGN_MAX_STAGE) / 10) * 2;
   const materialCost = recipe.materialCost + endlessExtraMat;
   return { goldCost, materialCost, effectiveStage };
 }

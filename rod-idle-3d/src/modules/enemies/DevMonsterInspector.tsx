@@ -10,8 +10,10 @@ import { ENEMY_SKILLS } from './enemySkills';
 export const ALL_ENEMY_IDS: EnemyModelId[] = [
   'forest_slime', 'forest_goblin', 'forest_wolf', 'forest_wasp', 'forest_boar', 'forest_mushroom',
   'boss_moss_golem', 'boss_horn_bison', 'mega_world_treant',
-  'desert_scorpion', 'desert_mummy', 'desert_beetle', 'boss_sand_pharaoh', 'mega_sun_sphinx',
-  'ice_wisp', 'ice_yeti', 'ice_knight', 'boss_frost_giant', 'mega_frost_dragon',
+  'desert_scorpion', 'desert_mummy', 'desert_beetle', 'desert_vulture', 'desert_priest', 'desert_worm',
+  'boss_sand_pharaoh', 'boss_anubis_warden', 'mega_sun_sphinx',
+  'ice_wisp', 'ice_yeti', 'ice_knight', 'ice_owl', 'ice_shaman', 'ice_mammoth',
+  'boss_frost_giant', 'boss_fenrir_wolf', 'mega_frost_dragon',
 ];
 
 const WEATHERS: { id: WeatherType; label: string }[] = [
@@ -314,7 +316,7 @@ export function DevMonsterInspector() {
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-        <span style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>DEV 戰鬥檢視 ({currentIdx + 1}/15)</span>
+        <span style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8' }}>DEV 戰鬥檢視 ({currentIdx + 1}/{ALL_ENEMY_IDS.length})</span>
         <div style={{ display: 'flex', gap: 4 }}>
           <button type="button" data-inspect="pause" style={btnStyle(paused)} onClick={() => setPaused((p) => !p)}>
             {paused ? '⏸ 暫停檢視' : '▶ 即時戰鬥'}

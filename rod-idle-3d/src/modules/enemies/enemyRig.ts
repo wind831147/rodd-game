@@ -20,14 +20,22 @@ export const ENEMY_RIG_PROFILES: Record<EnemyModelId, EnemyRigProfile> = {
   desert_scorpion: { archetype: 'crawler', attackStyle: 'pincer_snap', skillStyle: 'ranged_tail', meleeLunge: 2.3, skillLunge: 0.38, bobAmp: 0.025, bobSpeed: 3.5 },
   desert_mummy: { archetype: 'biped', attackStyle: 'mummy_claw', skillStyle: 'melee_frenzy_slash', meleeLunge: 2.4, skillLunge: 2.05, bobAmp: 0.035, bobSpeed: 2.7 },
   desert_beetle: { archetype: 'crawler', attackStyle: 'horn_gore', skillStyle: 'melee_horn_charge', meleeLunge: 2.35, skillLunge: 2.05, bobAmp: 0.025, bobSpeed: 3.3 },
+  desert_vulture: { archetype: 'floating', attackStyle: 'wisp_dash', skillStyle: 'melee_frenzy_slash', meleeLunge: 2.35, skillLunge: 2.0, bobAmp: 0.13, bobSpeed: 4.0, wingRate: 22, leanScale: 0.45 },
+  desert_priest: { archetype: 'biped', attackStyle: 'staff_wave', skillStyle: 'ranged_staff', meleeLunge: 2.25, skillLunge: 0.25, bobAmp: 0.035, bobSpeed: 2.6 },
+  desert_worm: { archetype: 'slime', attackStyle: 'bounce', skillStyle: 'melee_heavy_slam', meleeLunge: 2.2, skillLunge: 1.85, bobAmp: 0.025, bobSpeed: 2.2 },
   boss_sand_pharaoh: { archetype: 'biped', attackStyle: 'staff_wave', skillStyle: 'ranged_staff', meleeLunge: 1.95, skillLunge: 0.22, bobAmp: 0.045, bobSpeed: 2.2 },
+  boss_anubis_warden: { archetype: 'biped', attackStyle: 'lance_thrust', skillStyle: 'melee_heavy_slam', meleeLunge: 1.92, skillLunge: 1.68, bobAmp: 0.04, bobSpeed: 2.15 },
   mega_sun_sphinx: { archetype: 'winged_colossus', attackStyle: 'colossus_claw', skillStyle: 'ranged_breath', meleeLunge: 1.55, skillLunge: 0.3, bobAmp: 0.035, bobSpeed: 1.9 },
 
   // Icefield (101 - 150)
   ice_wisp: { archetype: 'floating', attackStyle: 'wisp_dash', skillStyle: 'ranged_shards', meleeLunge: 2.35, skillLunge: 0.48, bobAmp: 0.14, bobSpeed: 2.9 },
   ice_yeti: { archetype: 'biped', attackStyle: 'double_slam', skillStyle: 'melee_heavy_slam', meleeLunge: 2.35, skillLunge: 1.95, bobAmp: 0.04, bobSpeed: 2.9 },
   ice_knight: { archetype: 'biped', attackStyle: 'lance_thrust', skillStyle: 'melee_frenzy_slash', meleeLunge: 2.38, skillLunge: 2.0, bobAmp: 0.035, bobSpeed: 2.8 },
+  ice_owl: { archetype: 'floating', attackStyle: 'wisp_dash', skillStyle: 'melee_frenzy_slash', meleeLunge: 2.35, skillLunge: 2.0, bobAmp: 0.13, bobSpeed: 4.2, wingRate: 20, leanScale: 0.45 },
+  ice_shaman: { archetype: 'biped', attackStyle: 'staff_wave', skillStyle: 'ranged_staff', meleeLunge: 2.25, skillLunge: 0.25, bobAmp: 0.035, bobSpeed: 2.7 },
+  ice_mammoth: { archetype: 'quadruped', attackStyle: 'horn_gore', skillStyle: 'melee_horn_charge', meleeLunge: 2.25, skillLunge: 1.95, bobAmp: 0.03, bobSpeed: 2.3, leanScale: 0.4 },
   boss_frost_giant: { archetype: 'biped', attackStyle: 'club_chop', skillStyle: 'melee_heavy_slam', meleeLunge: 1.9, skillLunge: 1.65, bobAmp: 0.04, bobSpeed: 2.0 },
+  boss_fenrir_wolf: { archetype: 'quadruped', attackStyle: 'pounce_bite', skillStyle: 'melee_frenzy_slash', meleeLunge: 1.75, skillLunge: 1.55, bobAmp: 0.038, bobSpeed: 2.1, leanScale: 0.3 },
   mega_frost_dragon: { archetype: 'winged_colossus', attackStyle: 'colossus_claw', skillStyle: 'ranged_breath', meleeLunge: 1.48, skillLunge: 0.3, bobAmp: 0.04, bobSpeed: 1.8 },
 };
 

@@ -8,6 +8,7 @@ import { skillKit } from './skillKit.mjs';
 import { runV717Checks } from './verifyV717.mjs';
 import { runV718Checks } from './verifyV718.mjs';
 import { runV719Checks } from './verifyV719.mjs';
+import { runChapterSopChecks } from './verifyChapterSop.mjs';
 
 const root = path.resolve('src');
 const LEGACY_LINE_WHITELIST = new Set(['modules/audio/worldUiSfx.ts']);
@@ -479,12 +480,13 @@ try {
     enemyModelSrc.includes('key={enemyId}'),
     'EnemyModel enforces key={enemyId} to prevent R3F material/transform leakage across swaps',
   );
+  const { BIOME_ORDER } = await server.ssrLoadModule('/src/modules/world/worldData.ts');
   const { ENEMY_TEMPLATES } = await server.ssrLoadModule('/src/modules/enemies/enemyData.ts');
   const { ENEMY_RIG_PROFILES } = await server.ssrLoadModule('/src/modules/enemies/enemyRig.ts');
   const allEnemyIds = Object.keys(ENEMY_TEMPLATES);
   const missingRigProfiles = allEnemyIds.filter((id) => !ENEMY_RIG_PROFILES[id]);
   assert(
-    allEnemyIds.length === 19 && missingRigProfiles.length === 0,
+    allEnemyIds.length === BIOME_ORDER.length * 9 && missingRigProfiles.length === 0,
     `All ${allEnemyIds.length} enemies have articulated rig profiles (missing: ${missingRigProfiles.length})`,
   );
 
@@ -946,8 +948,8 @@ try {
     'Trait formulas match the design (armor, flurry, crush, regen)',
   );
 
-  // Delayed ranged hits must use the same trait rules as direct hits
-  const rangedErrors = [70, 80].filter((st) => {
+  // Delayed ranged hits must use the same trait rules as direct hits (S80 crush Pharaoh, S150 flurry Frost Dragon)
+  const rangedErrors = [80, 150].filter((st) => {
     setupHero(levels15, st);
     const spawned = g().enemies[0];
     const boss = {
@@ -959,7 +961,7 @@ try {
     const { def, maxHp } = g().getHeroStats();
     g().stepSimulation(0.05);
     const queued = g().pendingEnemyHits[0]?.trait === boss.trait;
-    for (let i = 0; i < 4; i += 1) g().stepSimulation(0.05);
+    for (let i = 0; i < 6; i += 1) g().stepSimulation(0.05);
     const shown = g().floatingDamages.find((d) => d.isHeroDamage)?.amount;
     const want = computeEnemyHitDamage({
       raw: boss.atk * ENEMY_SKILLS[boss.id].multiplier,
@@ -1383,11 +1385,12 @@ try {
   const bossIds = Object.values(ENEMY_TEMPLATES).filter((e) => e.id.startsWith('boss_') || e.id.startsWith('mega_')).map((e) => e.id);
   const pieceCounts = bossIds.flatMap((id) => ['armor', 'flurry', 'crush', 'regen'].map((trait) => getTraitPieces(id, trait).length));
   assert(
-    bossIds.length === 7 && pieceCounts.every((n) => n >= 2 && n <= 6) &&
+    bossIds.length === BIOME_ORDER.length * 3 && pieceCounts.every((n) => n >= 2 && n <= 6) &&
       getTraitPieces('boss_moss_golem', null).length === 0 && getTraitPieces('forest_slime', 'armor').length === 0,
     `Every Boss body shows every trait with 2 to 6 parts, other enemies show none (${pieceCounts.join()})`,
   );
 
+  await runChapterSopChecks({ assert, server, source });
   await runV717Checks({ assert, server, source, storage, setupHero, g, useGameStore });
   await runV718Checks({ assert, server, source, storage, setupHero, makeHero, g, useGameStore });
   await runV719Checks({ assert, server, source, storage, setupHero, makeHero, g, useGameStore });

@@ -1,15 +1,23 @@
-import type { EnemyDebuffSpec, HeroDebuffId, HeroDebuffRuntime, MobRoleId } from './statusTypes';
+import type { EnemyDebuffSpec, HeroDebuffRuntime, MobRoleId } from './statusTypes';
 import type { StateCreator } from 'zustand';
 import type { OfflineSummary, RetreatMemory, RetreatNote, SalvageUndo } from './saveTypes';
 import type { SkillId, SkillRuntime, SkillSet, SkillSets } from './skillTypes';
+import type {
+  BattleLogEntry,
+  BossClearBanner,
+  BossRecord,
+  CombatPhase,
+  CombatVfxEvent,
+  DefeatReason,
+  DefeatReport,
+  FloatingDamage,
+  LogCategory,
+  NavTab,
+} from './combatTypes';
 
 export type BiomeId = 'forest' | 'desert' | 'icefield';
 
-export type CombatPhase = 'fighting' | 'respawning' | 'walking' | 'biome_transition' | 'defeated';
-
 export type WeatherType = 'sunny' | 'rain' | 'blizzard' | 'volcano';
-
-export type DefeatReason = 'hero_died';
 
 export type EnemyTier = 'normal' | 'major_boss' | 'mega_boss';
 
@@ -17,10 +25,7 @@ export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 export type EquipSlot = 'weapon' | 'armor' | 'accessory';
 
-export type NavTab = 'hero' | 'items' | 'home' | 'skills' | 'craft';
-
-export type LogCategory = 'combat' | 'skill' | 'loot' | 'exp' | 'system';
-
+export type * from './combatTypes';
 export type { EnemyDebuffSpec, HeroDebuffId, HeroDebuffRuntime, MobRoleId } from './statusTypes';
 export type { SkillDef, SkillId, SkillLevels, SkillRuntime, SkillSet, SkillSets } from './skillTypes';
 
@@ -39,12 +44,20 @@ export type EnemyModelId =
   | 'desert_scorpion'
   | 'desert_mummy'
   | 'desert_beetle'
+  | 'desert_vulture'
+  | 'desert_priest'
+  | 'desert_worm'
   | 'boss_sand_pharaoh'
+  | 'boss_anubis_warden'
   | 'mega_sun_sphinx'
   | 'ice_wisp'
   | 'ice_yeti'
   | 'ice_knight'
+  | 'ice_owl'
+  | 'ice_shaman'
+  | 'ice_mammoth'
   | 'boss_frost_giant'
+  | 'boss_fenrir_wolf'
   | 'mega_frost_dragon';
 
 export interface BiomeDef {
@@ -54,6 +67,7 @@ export interface BiomeDef {
   endStage: number;
   normalEnemies: EnemyModelId[];
   majorBoss: EnemyModelId;
+  secondaryMajorBoss?: EnemyModelId;
   megaBoss: EnemyModelId;
 }
 
@@ -201,53 +215,6 @@ export interface EnemySkillDef {
   color: string;
 }
 
-export interface BattleLogEntry {
-  id: number;
-  category: LogCategory;
-  message: string;
-}
-
-export interface FloatingDamage {
-  id: number;
-  amount: number;
-  isCrit: boolean;
-  isSkill: boolean;
-  isHeroDamage?: boolean;
-  isKillCallout?: boolean;
-  isSkillCallout?: boolean;
-  isDebuffCallout?: boolean;
-  /** Sum of a few seconds of poison; not a hit */
-  isPoison?: boolean;
-  originX?: number;
-  originZ?: number;
-  /** Fixed place 0..4 so numbers on one target do not cover each other */
-  lane?: number;
-  label?: string;
-  createdAt: number;
-}
-
-/** Transient summary of the last lost fight; cleared on retry, farming, loading and reset */
-export interface DefeatReport {
-  stage: number;
-  /** The Boss on Boss stages, otherwise whoever landed the last hit */
-  enemyName: string;
-  killerName: string;
-  trait: EnemyTraitId | null;
-  /** null on normal stages */
-  bossHpPct: number | null;
-  wave: number;
-  wavesInStage: number;
-  enemiesLeft: number;
-  lastHitName: string;
-  lastHitAmount: number;
-  /** Last hit as a share of the hero's max HP */
-  lastHitPct: number;
-  fightSeconds: number;
-  /** Normal stages: the role of whoever landed the last hit, and what the hero was suffering from */
-  killerRole: MobRoleId | null;
-  statuses: HeroDebuffId[];
-}
-
 export interface PendingSkillHit {
   skillId: SkillId;
   delayRemaining: number;
@@ -263,46 +230,6 @@ export interface PendingEnemyHit {
   biteShare?: number;
   debuffs?: EnemyDebuffSpec[];
   trait?: EnemyTraitId | null;
-}
-
-export interface BossClearBanner {
-  id: number;
-  stage: number;
-  bossName: string;
-  tier: 'major_boss' | 'mega_boss';
-  goldGain: number;
-  expGain: number;
-  createdAt: number;
-  durationMs: number;
-}
-
-export interface CombatVfxEvent {
-  id: number;
-  type:
-    | 'slash'
-    | 'heavy_cleave'
-    | 'whirlwind'
-    | 'war_cry'
-    | 'sunder_thrust'
-    | 'enemy_hit'
-    | 'enemy_death'
-    | 'boss_spawn'
-    | 'enemy_strike'
-    | 'enemy_acid'
-    | 'enemy_slam'
-    | 'enemy_solar'
-    | 'enemy_frost'
-    | 'enemy_dark_slash'
-    | 'portal_flash'
-    | 'clash_spark'
-    | 'dash_ring';
-  isCrit?: boolean;
-  comboDir?: 1 | -1;
-  originX?: number;
-  originY?: number;
-  originZ?: number;
-  color?: string;
-  createdAt: number;
 }
 
 export type { OfflineRatePreview, OfflineSummary, RetreatMemory, RetreatNote, SalvageUndo } from './saveTypes';
@@ -383,7 +310,7 @@ export interface GameState {
   defeatEnemyName: string | null;
   defeatReport: DefeatReport | null;
   /** Defeats at the Boss fought last and the least HP it was left with. Never saved */
-  bossRecord: { stage: number; defeats: number; bestHpPct: number } | null;
+  bossRecord: BossRecord | null;
   /** `performance.now()` at which a fallen hero goes on by itself; null: waits for the player. Never saved */
   autoRetreatAt: number | null;
   retreatMemory: RetreatMemory;

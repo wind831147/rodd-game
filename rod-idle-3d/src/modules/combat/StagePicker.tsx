@@ -7,6 +7,8 @@ import { isBossFightLive } from '../hero/heroBuilds';
 import { OFFLINE_EFFICIENCY, computeOfflineRatePreview } from '../save/saveData';
 import {
   BIOMES,
+  BIOME_ORDER,
+  CAMPAIGN_MAX_STAGE,
   getBiomeForStage,
   getEndlessCycle,
   getStageTier,
@@ -15,7 +17,7 @@ import {
 import { getPickLabel } from './defeatReport';
 import { getHpRatio, getStageArrival, isAlreadyThere, isSettledIn } from './stageArrival';
 
-const BIOME_LIST = [BIOMES.forest, BIOMES.desert, BIOMES.icefield];
+const BIOME_LIST = BIOME_ORDER.map((id) => BIOMES[id]);
 
 /** Start, every fifth stage and the furthest one the player has reached in this biome */
 function getQuickNodes(startStage: number, lastUnlocked: number): number[] {
@@ -57,7 +59,7 @@ export function StagePicker({ initialStage, onClose }: StagePickerProps) {
   const [biomeId, setBiomeId] = useState<BiomeId>(() => getBiomeForStage(pickedStage).id);
 
   const maxCycle = getEndlessCycle(maxStageReached);
-  const cycleOffset = (cycle - 1) * 150;
+  const cycleOffset = (cycle - 1) * CAMPAIGN_MAX_STAGE;
   const biome = BIOMES[biomeId];
   const biomeStart = biome.startStage + cycleOffset;
   const biomeEnd = biome.endStage + cycleOffset;
@@ -88,8 +90,8 @@ export function StagePicker({ initialStage, onClose }: StagePickerProps) {
         <div className="defeat-map-biomes" style={{ marginBottom: 4 }}>
           {Array.from({ length: maxCycle }, (_, idx) => {
             const c = idx + 1;
-            const cStart = (c - 1) * 150 + 1;
-            const cEnd = Math.min(c * 150, maxStageReached);
+            const cStart = (c - 1) * CAMPAIGN_MAX_STAGE + 1;
+            const cEnd = Math.min(c * CAMPAIGN_MAX_STAGE, maxStageReached);
             return (
               <button
                 key={c}

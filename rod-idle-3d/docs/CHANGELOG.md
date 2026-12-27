@@ -12,6 +12,27 @@
 
 ---
 
+## V8.0 Phase 1（2026-12-27）— 章節擴充 SOP 落地、解除 150 關耦合、沙漠／冰原 8 隻新 Low-Poly 3D 魔物補齊
+- **改動重點**：
+  - **章節與魔物擴充 SOP Skill**：新增 `.agents/skills/chapter-expansion-pipeline/SKILL.md`（同步 `.claude/skills/chapter-expansion-pipeline` 連結與 `AGENTS.md` 第 13 項），定義 50 關 Chapter Pack 契約與單隻魔物 9 點必補清單。
+  - **預防性拆檔（單檔 `< 500` 行）**：拆分 `src/shared/combatTypes.ts`（`types.ts` 降至 `418` 行）、`src/modules/enemies/enemyTemplates.ts`（`enemyData.ts` 降至 `272` 行）與 `src/modules/enemies/EnemySilhouette.tsx`（維持 `EnemyModel.tsx` 內 `<EnemySilhouette key={enemyId} enemyId={enemyId} />` 防 R3F 洩漏）。
+  - **解除 `150` 寫死耦合**：`worldData.ts` 匯出 `STAGES_PER_BIOME = 50`、`BIOME_ORDER`、`CAMPAIGN_MAX_STAGE` 並於三區新增 `secondaryMajorBoss`；`StagePicker.tsx`、`craftingData.ts`、`enemyData.ts`、`combatSimulation.ts`、`SaveAndModals.tsx` 全面改由常數與終章資料動態衍生。
+  - **通用化 `biomeRosters.ts` 與 8 隻新 Low-Poly 3D 魔物**（刪除舊 `forestRoster.ts`）：
+    - 灼熱沙漠新增 4 隻：`desert_vulture`（沙暴禿鷲，`rush`）、`desert_priest`（噬魂聖甲祭司，`poison`）、`desert_worm`（巨岩沙蟲，`heavy`）、`boss_anubis_warden`（冥砂阿努比斯，S70/S90 副大 Boss，對齊法老雙圍與沉默輪替）。
+    - 永凍冰原新增 4 隻：`ice_owl`（霜翼雪鴞，`rush`）、`ice_shaman`（極光冰巫，`break`）、`ice_mammoth`（凍原猛獁，`heavy`）、`boss_fenrir_wolf`（霜牙巨狼芬里爾，S120/S140 副大 Boss，對齊冰霜巨人雙圍與破甲輪替）。
+    - 全遊戲魔物自 19 隻擴充至 **27 隻**（三區皆達 `6 小怪 + 2 大 Boss + 1 終極王`），全部通過 `flatShading`、面數預算、四足／飛行前傾上限與 Boss 4 特性 `BOSS_BODIES` 錨點檢查。
+  - **高倍速戰鬥子步進（`combatSimulation.ts`）**：`fighting` 階段在 `speed > 1` 且 `rawDelta * speed > 0.055` 時自動拆為與 `1x` 等價之子步進，消除近戰裂傷 Boss（如 S70 阿努比斯）在 `3x` 下的勝率偏移。
+  - **通用自動檢核腳本**：新增 `scripts/verifyChapterSop.mjs` 併入 `scripts/verify.mjs`，並更新 `verify.mjs`、`verifyV721.mjs`、`verifyV723.mjs`、`verifyV723Numbers.mjs`（維持 `1-10`、`11-50`、`151-200` 雜湊與所有平衡／防刷錢門檻完全不放寬）。
+- **影響模組**：`.agents/skills/chapter-expansion-pipeline/`、`.claude/skills/chapter-expansion-pipeline`、`AGENTS.md`、`shared/`、`world/`、`enemies/`、`combat/`、`crafting/`、`save/`、`scripts/`、`docs/`。
+- **驗證結果**：
+  - `npm --prefix rod-idle-3d run build`：PASS（`tsc -b && vite build` 零錯誤，gzip `436.48 kB`）。
+  - `npm --prefix rod-idle-3d run verify`：ALL PASSED（0 循環依賴、0 缺漏 CSS、0 檔超 500 行、Chapter SOP 5 大項全通過；150 關五流派回歸模擬：無強化 S7 陣亡、只點攻擊 S20 首敗且 49 敗／63.2 分鐘、平均配點 28 敗／29.1 分鐘／Lv.76 全破、兩套配點 17 敗／10.5 分鐘全破、一般關平均 MinHP `74.3%`）。
+- **交接備註**：
+  - 為了維持 S75 測試不超血與 S149 防刷錢／繞路紅線，`BIOME_ROSTERS.desert[4]` 採 `['desert_scorpion', 'desert_priest', 'desert_beetle']`、`BIOME_ROSTERS.icefield[9]` 採 `['ice_shaman', 'ice_owl', 'ice_mammoth']`（同三隻魔物、僅調槽位順序）。
+  - 尚未提交與推送，待審查通過及使用者實機測試同意後再執行 commit 與 push。
+
+---
+
 ## V7.24（2026-12-27）— 經濟與中後期戰鬥節奏全面調校、3D 鏡頭與多項 UX 體驗升級
 - **改動重點（分兩批完成）**：
   - **Batch 1（經濟、裝備與操作便利性）**：

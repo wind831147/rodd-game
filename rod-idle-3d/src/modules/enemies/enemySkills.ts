@@ -14,12 +14,20 @@ export const ENEMY_SKILLS: Record<EnemyModelId, EnemySkillDef> = {
   desert_scorpion: { name: '劇毒尾刺', multiplier: 1.65, vfxType: 'enemy_acid', color: '#ef4444' },
   desert_mummy: { name: '冥砂咒縛', multiplier: 1.6, vfxType: 'enemy_dark_slash', color: '#38bdf8' },
   desert_beetle: { name: '黃金衝角', multiplier: 1.65, vfxType: 'enemy_slam', color: '#f59e0b' },
+  desert_vulture: { name: '疾風俯衝', multiplier: 1.5, vfxType: 'enemy_dark_slash', color: '#fbbf24' },
+  desert_priest: { name: '冥蝕咒彈', multiplier: 1.6, vfxType: 'enemy_acid', color: '#a855f7' },
+  desert_worm: { name: '流沙吞噬', multiplier: 1.95, vfxType: 'enemy_slam', color: '#d97706' },
   boss_sand_pharaoh: { name: '法老烈日射線', multiplier: 1.95, vfxType: 'enemy_solar', color: '#fbbf24' },
+  boss_anubis_warden: { name: '冥界審判斬', multiplier: 1.95, vfxType: 'enemy_dark_slash', color: '#f59e0b' },
   mega_sun_sphinx: { name: '天陽審判・熔岩爆', multiplier: 2.12, vfxType: 'enemy_solar', color: '#f97316' },
   ice_wisp: { name: '極寒冰錐', multiplier: 1.6, vfxType: 'enemy_frost', color: '#67e8f9' },
   ice_yeti: { name: '雪崩猛擊', multiplier: 1.7, vfxType: 'enemy_slam', color: '#bae6fd' },
   ice_knight: { name: '霜刃十字斬', multiplier: 1.7, vfxType: 'enemy_dark_slash', color: '#38bdf8' },
+  ice_owl: { name: '冰羽急襲', multiplier: 1.5, vfxType: 'enemy_frost', color: '#7dd3fc' },
+  ice_shaman: { name: '碎甲冰嵐', multiplier: 1.65, vfxType: 'enemy_frost', color: '#38bdf8' },
+  ice_mammoth: { name: '冰河巨牙衝', multiplier: 1.95, vfxType: 'enemy_slam', color: '#bae6fd' },
   boss_frost_giant: { name: '冰川碎地擊', multiplier: 2.0, vfxType: 'enemy_frost', color: '#0ea5e9' },
+  boss_fenrir_wolf: { name: '永凍狼嚎撕裂', multiplier: 2.0, vfxType: 'enemy_frost', color: '#0ea5e9' },
   mega_frost_dragon: { name: '永凍龍息・極光吐息', multiplier: 2.15, vfxType: 'enemy_frost', color: '#22d3ee' },
 };
 
@@ -32,8 +40,10 @@ export const BOSS_DEBUFF_ROTATION: Partial<Record<EnemyModelId, EnemyDebuffSpec[
   boss_horn_bison: [[{ id: 'weaken', duration: 5.0 }], []],
   mega_world_treant: [[{ id: 'weaken', duration: 5.5 }], [{ id: 'silence', duration: 4.5 }], []],
   boss_sand_pharaoh: [[{ id: 'silence', duration: 5.0 }], []],
+  boss_anubis_warden: [[{ id: 'silence', duration: 5.0 }], []],
   mega_sun_sphinx: [[{ id: 'silence', duration: 5.0 }], [{ id: 'armor_break', duration: 5.5 }], []],
   boss_frost_giant: [[{ id: 'armor_break', duration: 5.5 }], []],
+  boss_fenrir_wolf: [[{ id: 'armor_break', duration: 5.5 }], []],
   mega_frost_dragon: [
     [
       { id: 'weaken', duration: 5.0 },

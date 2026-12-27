@@ -1,6 +1,6 @@
 # 《羅德放置 3D》AI 交接現況總覽（HANDOFF）
 
-> **最後更新**：2026-12-27（V7.24：Batch 1 鍛造 `minStage` 關卡鎖定與 `💎` 素材經濟重整（分解素材歸零）、自動穿戴更強裝備與分解一鍵勾選、離線 24h 僅封頂經驗、Boss 戰 `🎯 集火 Boss / 先清護衛` 切換與裂甲突刺鎖定 Boss、單項灌滿與一鍵平均灌滿、無盡 `#151+` 輪迴分頁；Batch 2 重擊 Boss 防禦減傷上修、暴擊超 75% 溢出轉暴傷、攻速／暴擊獨立售價曲線、普攻／技能佔比平衡與不動壁壘 Lv.10 封頂、Boss 分段節奏與撤退步長上限 4 關、森林移除火山天氣、3D 鏡頭重設按鈕與前景樹半透明防遮擋、角色／裝備首次提示條。V7.23：第 11 關起一般小怪四種分工。V7.22：戰敗自動退關農怪與存檔。V7.21：森林新怪與荊角巨牛。V7.19：不動壁壘、裂甲突刺與雙組技能）
+> **最後更新**：2026-12-27（V8.0 Phase 1：建立 50 關章節與魔物擴充標準流程 Skill `chapter-expansion-pipeline` 並導入 `verifyChapterSop.mjs` 自動驗證；預防性拆檔 `combatTypes.ts`、`enemyTemplates.ts`、`EnemySilhouette.tsx`；全面解除 `150` 寫死耦合改由 `STAGES_PER_BIOME` / `BIOME_ORDER` / `CAMPAIGN_MAX_STAGE` 衍生；通用化 `biomeRosters.ts` 並補齊灼熱沙漠 4 隻＋永凍冰原 4 隻共 **8 隻新 Low-Poly 3D 魔物**，全遊戲達 **27 隻魔物**（三區均為 `6 小怪 + 2 大 Boss + 1 終極王`），且高倍速戰鬥子步進確保 1×/3× 勝率一致。V7.24：經濟與中後期戰鬥節奏調校、3D 鏡頭與多項 UX 升級）
 > **線上正式網址**：https://wind831147.github.io/rodd-game/
 > **GitHub 倉庫**：https://github.com/wind831147/rodd-game
 
@@ -15,7 +15,7 @@
   - 一般關卡採**漸進多怪群戰制**（`1–5 關` 5 波 × 1 隻 → `6–50 關` 3 波 × 2 隻 → `51+ 關` 2 波 × 3 隻三角陣型；單隻擊倒即時結算掉寶與死亡碎裂，整波清完 `0.55s` `respawning` 呼吸停頓，清關開啟 A → 傳送門 → B 奔跑轉場）。
   - **Boss 攜帶護衛與高壓 Debuff**：每 10 關大 Boss（`S10` 單挑教學、`S20–40` 攜帶 1 名護衛、`S50+` 攜帶 2 名左右翼護衛、`S60+` 岩甲 Boss 單獨出場；血條區提供 `🎯 先清護衛 / 🎯 集火 Boss` 切換，頂部金色血條固定鎖定 Boss，且《裂甲突刺》`sunder_thrust` 永遠優先命中存活 Boss）與每 50 關終極大 Boss；Boss 施放技能依生態區輪替施加高壓 Debuff：**虛弱（攻/速 `-30%`）**、**沉默（封鎖主動與自動技能 `4.5–5.5s`）**、**破甲（防禦 `-35%`）**，搭配約 4 秒反打窗口維持壓迫感與操作節奏。
   - **Boss 特性（V7.14）**：第 20 關起依 `岩甲 → 裂傷 → 重擊 → 再生` 循環，第 10 關沒有特性；血條下方顯示名稱與效果，前一段一般關卡會先預告。V7.16 起 Boss 名稱加上特性，模型也有對應外觀（`bossTraitLook.ts`）。每隻 Boss 各有攻擊與生命倍率（V7.15，見 `BALANCE.md` §1.3）。
-  - **森林的怪（V7.21）**：第 1–10 關維持三隻舊怪；第 11–50 關每 5 關換一組，陸續加入翠翼毒蜂、荊背野豬（一進場就衝撞）、炸孢菇（第一下就是技能）。大 Boss 第 10、30 關是魔像，第 20、40 關是荊角巨牛。第 151 關起的森林循環相同。
+  - **三區全 9 隻生態陣容與副大 Boss（V8.0 Phase 1）**：三區（翠綠森林／灼熱沙漠／永凍冰原）皆擴充至 **`6 一般怪 + 2 大 Boss + 1 終極大 Boss = 9 隻`**（全遊戲共 **27 隻**）。每區前 10 關維持基礎 3 隻舊怪，第 `11–50` 關依 `biomeRosters.ts` 每 5 關切換一組 3 隻陣容（相鄰不重複、6 隻皆出場），大 Boss 於 `+10/+30`（原大 Boss）與 `+20/+40`（`secondaryMajorBoss`：荊角巨牛／冥砂阿努比斯／霜牙巨狼芬里爾）輪替。全專案已解除 `150` 寫死，改由 `worldData.ts` 的 `STAGES_PER_BIOME`、`BIOME_ORDER`、`CAMPAIGN_MAX_STAGE` 動態衍生。
   - **精英怪（V7.14）**：第 15、25、35… 關最後一波的第一隻，帶有 5 關後 Boss 的特性，擊敗多得 3 素材。 V7.17 起第 3、5、7、9 關也有，依序教重擊、裂傷、岩甲、再生（`enemies/earlyStages.ts`）；精英放大 1.2 倍並有特性色光環。
   - **AOE 技能定位差異與溫和分攤**：普攻＝單體鎖定 100%；《重劈斬》＝主目標 100%＋周圍 45% 順劈濺射；《旋風斬》＝全場 AOE 溫和遞減分攤（1 隻 100% / 2 隻各 75% / 3 隻各 60%）。
   - **Boss 戰無時間倒數**：純血量與坦度生死對決；陣亡進入 `defeated` 倒地畫面，顯示戰敗報告（輸在哪、最多 3 條附按鈕的建議；開著面板時縮成一行），可在暫停狀態直接強化換裝後選擇再戰（**只有 Boss 關**戰敗後直接重打同一關會技能就緒，按鈕寫「滿血・技能就緒再戰」；一般關寫「滿血再戰」，保留原本冷卻、清除戰吼，否則一直死一直再戰比農怪還賺；**Boss 關**戰敗後改去別關會失去戰吼並重新冷卻，一般關倒下後離開冷卻照舊（V7.19），Boss 戰沒打完就離開則所有技能完整冷卻；農怪時按「挑戰」、選關、走路到 Boss 都不會）或「退回上一關農怪」。
@@ -45,7 +45,7 @@
 
 | 路徑 | 職責摘要 |
 | :--- | :--- |
-| `shared/types.ts` | 全專案共用 TypeScript 介面與 `GameState` / `GameSlice`（含非持久化戰鬥編排暫態欄位） |
+| `shared/types.ts` / `shared/combatTypes.ts` | 全專案共用 TypeScript 介面與 `GameState` / `GameSlice`（V8.0 將純戰鬥／VFX／日誌／戰敗／導覽型別拆至 `combatTypes.ts`，`EnemyModelId` 維持於 `types.ts` 涵蓋全 27 隻魔物） |
 | `shared/devInspectClock.ts` | DEV 專屬虛擬戰鬥時鐘（支援 `1× / 0.25×` 慢動作與凍結幀；正式打包零分配直通 `performance.now()`） |
 | `shared/vfxGeometry.ts` | 模組層級快取的純 Three.js 程序化幾何（9 組漸尖菱形月牙 `BufferGeometry`、8 角星芒與起跳環） |
 | `shared/format.ts` | 數字／時間／裝備屬性格式化與日誌輔助 |
@@ -60,7 +60,7 @@
 | `modules/equipment/` | 掉寶與分解公式、裝備 Slice、左右分欄裝備欄、詳情與品質分解彈窗 |
 | `modules/skills/` | 技能定義（含 `./icons/skills/*.jpg` 圖示路徑）、技能點與免費重置 Slice、配點面板（卡片與配置欄縮圖）、ARPG 正方純圖示冷卻列（`skillIcons.css`）、程式化月牙／星芒／旋風／戰吼 VFX |
 | `modules/crafting/` | 9 種配方與生態區上限、鍛造 Slice、製作面板 |
-| `modules/enemies/` | 19 種怪物資料、技能與 Debuff 輪替表（`enemySkills.ts`）、森林陣容表（`forestRoster.ts`）、Boss／精英特性規則與公式（`enemyTraits.ts`）、風格動作編排（`enemyChoreography.ts`）、六大體型可動骨架（`enemyRig.ts`）、分區 Low-Poly 模型（`Forest/Desert/IcefieldEnemyMeshes`、V7.21 新怪 `ForestNewcomerMeshes`）、R3F 隔離容器（`EnemyModel`）、Boss 受擊微閃（`bossFlash.ts`）與特性外觀（`bossTraitLook.ts` 位置表、`BossTraitParts.tsx`）、雙邊檢視列（`DevMonsterInspector`）與 6 種敵方技能特效 |
+| `modules/enemies/` | 27 種怪物模板（`enemyTemplates.ts`）、波次生成（`enemyData.ts`）、技能與 Debuff 輪替表（`enemySkills.ts`）、通用分區陣容表（`biomeRosters.ts`）、Boss／精英特性規則與公式（`enemyTraits.ts`）、風格動作編排（`enemyChoreography.ts`）、六大體型可動骨架（`enemyRig.ts`）、分區 Low-Poly 模型（`Forest/Desert/IcefieldEnemyMeshes` 與 `Forest/Desert/IcefieldNewcomerMeshes`）、模型路由（`EnemySilhouette.tsx`）、R3F 隔離容器（`EnemyModel.tsx`）、Boss 受擊微閃（`bossFlash.ts`）與特性外觀（`bossTraitLook.ts`、`BossTraitParts.tsx`）、雙邊檢視列（`DevMonsterInspector.tsx`）與 6 種敵方技能特效 |
 | `modules/world/` | 生態區與天氣規則、浮空島與傳送門、4 大 3D 天氣、無框頂部列與通關橫幅、`useForegroundFade.ts`（零配置前景樹／仙人掌視線防遮擋半透明淡化）、`cameraResetBus.ts`（`🎥 重設視角` 事件匯流排，搭配 `BattleScene.tsx` 偏離偵測浮動鈕與 `WorldTopHud.tsx` `⋯` 選單項） |
 | `modules/combat/` | 核心模擬迴圈 Slice、多怪波次與 AOE 分傷（`combatPack.ts`）、敵群獨立回合（`combatEnemyTurn.ts`）、Boss Debuff 狀態引擎（`combatDebuffs.ts`）、VFX 併發節流與對拍映射（`combatVfxQueue.ts`）、`BattleScene` 總成、交鋒火花／起跳環、戰鬥紀錄、戰敗畫面與戰敗報告（邏輯 `defeatReport.ts`、介面 `DefeatReportView.tsx`）、戰敗後自動退關（規則 `retreatRule.ts`、執行 `autoRetreat.ts`、畫面 `AutoRetreatViews.tsx`）、重新開打（`freshFight.ts`）、選關（`StagePicker.tsx`） |
 | `modules/save/` | 24 小時／單次約 2 級上限的離線與背景掛機計算（動態戰力＋自動分解掉寶）、`useOfflineLifecycle` 切背景監聽、Base64 存檔 Slice、單手 `SaveTransferModal` 備份／還原彈窗、封面頁與離線／破關彈窗 |
@@ -108,6 +108,7 @@ git push origin main
   - [.agents/skills/rod-playtest-telemetry/SKILL.md](../../.agents/skills/rod-playtest-telemetry/SKILL.md) — 雙軌真實引擎試玩與遙測 Skill（改動戰鬥、英雄、裝備、鍛造或敵人數值前後必讀；規範 Helium High 實機 Store 1–150 關多流派／多種子遙測與 Helium Medium 實機瀏覽器試玩驗證）。
   - [.agents/skills/combat-vfx-choreography/SKILL.md](../../.agents/skills/combat-vfx-choreography/SKILL.md) — 雙邊戰鬥動作編排與純 Three.js 程式化 VFX Skill（含快取幾何、對拍同步、Z 軸分層、線性 PBR 蓄力發光與手機直式防遮擋紅線）。
   - [.agents/skills/combat-visual-critic/SKILL.md](../../.agents/skills/combat-visual-critic/SKILL.md) — 獨立戰鬥視覺評論員與量化驗收 Skill（定義 `?inspect=1` 慢動作／凍結幀契約、雙視口截圖矩陣與 100 分制 `>= 85` 通過門檻）。
+  - [.agents/skills/chapter-expansion-pipeline/SKILL.md](../../.agents/skills/chapter-expansion-pipeline/SKILL.md) — 50 關章節與魔物擴充標準流程 Skill（Chapter Pack 契約、新增魔物 9 點必補清單、`CAMPAIGN_MAX_STAGE` 解耦與 `scripts/verifyChapterSop.mjs` 自動驗證）。
 - **跳關與預覽工具**：開發伺服器照舊顯示；正式版只有網址加 `?debug=1` 才出現在「⋯」選單，一般玩家看不到。
 - **裝備進背包一律走 `addToBag`（`equipment/bag.ts`）**：滿 40 件時分解最弱的一件並給錢，不可再用 `slice` 丟棄。離線結算不看背包空位，視窗與領取都用 `previewOfflineClaim`。
 - **會覆蓋進度的動作先備份**：`backupCurrentSave` 回傳 `false` 就必須停止，不可改動任何狀態。復原（`salvageUndo`）與備份（`rod-idle-3d-save-v2-backup`）都不寫進主存檔。

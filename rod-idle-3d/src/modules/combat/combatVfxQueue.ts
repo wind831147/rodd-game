@@ -33,9 +33,11 @@ const ENEMY_RANGED_DELAY_SEC: Partial<Record<EnemyModelId, number>> = {
   forest_slime: 0.22,
   forest_mushroom: 0.3,
   desert_scorpion: 0.2,
+  desert_priest: 0.2,
   boss_sand_pharaoh: 0.14,
   mega_sun_sphinx: 0.16,
   ice_wisp: 0.16,
+  ice_shaman: 0.18,
   mega_frost_dragon: 0.24,
 };
 
@@ -43,7 +45,9 @@ const ENEMY_CAST_ORIGIN_Y: Partial<Record<EnemyModelId, number>> = {
   forest_slime: 0.65,
   forest_mushroom: 0.95,
   desert_scorpion: 0.95,
+  desert_priest: 1.25,
   ice_wisp: 1.25,
+  ice_shaman: 1.3,
   boss_sand_pharaoh: 2.05,
   mega_sun_sphinx: 2.15,
   mega_frost_dragon: 2.25,

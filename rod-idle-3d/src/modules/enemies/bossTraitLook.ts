@@ -59,6 +59,11 @@ const BOSS_BODIES: Partial<Record<EnemyModelId, BossBody>> = {
     chest: [0.33, 1.56, 0.31], stripeLength: 0.62,
     limbs: 'arms', fist: [0.12, -0.62, 0.24], fistSize: [0.48, 0.42, 0.48], motes: [1.0, 0.8],
   },
+  boss_anubis_warden: {
+    coreRadius: 0.24, shoulder: [0.68, 2.1, 0.02], shoulderSize: [0.38, 0.15, 0.38], back: [0, 2.12, -0.42],
+    chest: [0.35, 1.6, 0.33], stripeLength: 0.66,
+    limbs: 'arms', fist: [0.12, -0.66, 0.22], fistSize: [0.46, 0.42, 0.46], motes: [1.05, 0.85],
+  },
   mega_sun_sphinx: {
     coreRadius: 0.34, shoulder: [0.66, 2.48, 0.42], shoulderSize: [0.42, 0.16, 0.44], back: [0, 1.82, -0.5],
     chest: [0.5, 1.84, 0.96], stripeLength: 0.82,
@@ -68,6 +73,11 @@ const BOSS_BODIES: Partial<Record<EnemyModelId, BossBody>> = {
     coreRadius: 0.26, shoulder: [0.8, 2.27, 0], shoulderSize: [0.42, 0.16, 0.4], back: [0, 2.24, -0.46],
     chest: [0.4, 1.56, 0.37], stripeLength: 0.72,
     limbs: 'arms', fist: [0.14, -0.82, 0.24], fistSize: [0.54, 0.46, 0.56], motes: [1.15, 0.9],
+  },
+  boss_fenrir_wolf: {
+    coreRadius: 0.25, shoulder: [0.72, 2.02, 0.36], shoulderSize: [0.42, 0.16, 0.44], back: [0, 2.06, -0.62],
+    chest: [0.44, 1.66, 0.96], stripeLength: 0.66,
+    limbs: 'paws', fist: [0, -0.82, 0.1], fistSize: [0.58, 0.36, 0.68], motes: [1.35, 0.9],
   },
   mega_frost_dragon: {
     coreRadius: 0.32, shoulder: [0.74, 2.1, 0.3], shoulderSize: [0.4, 0.15, 0.42], back: [0, 1.98, -0.3],

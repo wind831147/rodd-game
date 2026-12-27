@@ -11,15 +11,21 @@ export const MOB_ROLES: Partial<Record<EnemyModelId, MobRoleId>> = {
   forest_wolf: 'rush',
   forest_boar: 'rush',
   desert_beetle: 'rush',
+  desert_vulture: 'rush',
+  ice_owl: 'rush',
   forest_slime: 'poison',
   forest_wasp: 'poison',
   desert_scorpion: 'poison',
+  desert_priest: 'poison',
   ice_wisp: 'poison',
   forest_goblin: 'break',
   desert_mummy: 'break',
   ice_knight: 'break',
+  ice_shaman: 'break',
   forest_mushroom: 'heavy',
+  desert_worm: 'heavy',
   ice_yeti: 'heavy',
+  ice_mammoth: 'heavy',
 };
 
 export interface MobRoleMeta {

@@ -26,6 +26,7 @@
 10. **[.agents/skills/combat-vfx-choreography/SKILL.md](.agents/skills/combat-vfx-choreography/SKILL.md)** — 本專案專屬的雙邊戰鬥動作編排與純 Three.js 程式化 VFX Skill（修改主角／怪物攻擊演出、刀光幾何、對拍同步與雙邊交鋒視覺前必讀）。
 11. **[.agents/skills/combat-visual-critic/SKILL.md](.agents/skills/combat-visual-critic/SKILL.md)** — 本專案專屬的獨立戰鬥視覺評論員與量化驗收 Skill（戰鬥 VFX／動畫改版後必讀，定義 `?inspect=1` 慢動作／凍結幀工具契約、雙視口截圖矩陣與 100 分制 `>= 85` 通過門檻）。
 12. **[.agents/skills/arcane-rune-icon-forge/SKILL.md](.agents/skills/arcane-rune-icon-forge/SKILL.md)** — 本專案專屬的雙階段多風格 2D 技能／裝備作圖工坊 Skill（v2：階段 A 以 `runePrimitives.mjs` + `icon:render` 零配額產出 SVG 動作草圖與 46px 實景壓力測試表；階段 B 支援精細 SVG 直出或帶構圖參考交 Nano Banana 單次完稿，涵蓋風格 01～10 與 `./icons/...` 相對路徑規範）。
+13. **[.agents/skills/chapter-expansion-pipeline/SKILL.md](.agents/skills/chapter-expansion-pipeline/SKILL.md)** — 本專案專屬的 50 關章節與魔物擴充 SOP Skill（定義 50 關 Chapter Pack 契約、新增魔物 9 點必補清單、`CAMPAIGN_MAX_STAGE` 解耦與 `verifyChapterSop.mjs` 自動驗證）。
 
 ---
 

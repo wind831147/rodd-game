@@ -3,8 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { runV721ArrivalChecks } from './verifyV721Arrival.mjs';
 
-/** Every wave of these stages as approved (V7.24 updated S80-S140 Boss HP pacing). Change only together with a wanted change of those stages */
-const V720_WAVES = { '1-10': 'd6ebdb5140e0448fd006ee79ac9fac6da1f8e93b', '51-150': '791acdf22f080826f8c4bf38ebc252bc579c124f' };
+/** Every wave of these stages as approved (V8.0 Phase 1 added 8 desert/icefield monsters & secondary Major Bosses). Change only together with a wanted change of those stages */
+const V720_WAVES = { '1-10': 'd6ebdb5140e0448fd006ee79ac9fac6da1f8e93b', '51-150': '6155d757069f25b88c9a85ca2fda3afb5662afca' };
 const NEW_IDS = ['forest_wasp', 'forest_boar', 'forest_mushroom', 'boss_horn_bison'];
 const TRAITS = ['armor', 'flurry', 'crush', 'regen'];
 /** The approved table: which three normal monsters every five stages from S11 on */
@@ -95,25 +95,33 @@ export async function runV721Checks(tools) {
     return errors.length === 0 || errors.join('; ');
   });
 
-  await check('Forest Bosses alternate: golem, bison, golem, bison, then the treant; the bison fights exactly like the golem', () => {
+  await check('All three biomes alternate their two Major Bosses (+10/+30 vs +20/+40) with equal stats', () => {
     const ids = [10, 20, 30, 40, 50, 160, 170, 180, 190].map((s) => createEnemyWaveForStage(s, 0)[0].id.replace('boss_', '')).join();
-    const others = [60, 70, 80, 90, 110, 120, 130, 140].map(getMajorBossId).join();
-    const numbers = (id) => { const { id: _, name: __, ...rest } = ENEMY_TEMPLATES[id]; return JSON.stringify([rest, ENEMY_SKILLS[id].multiplier, ENEMY_SKILLS[id].vfxType, BOSS_DEBUFF_ROTATION[id]]); };
-    const isSame = numbers('boss_horn_bison') === numbers('boss_moss_golem');
-    return (ids === 'moss_golem,horn_bison,moss_golem,horn_bison,mega_world_treant,moss_golem,horn_bison,moss_golem,horn_bison' && isSame &&
-      others === [...Array(4).fill('boss_sand_pharaoh'), ...Array(4).fill('boss_frost_giant')].join()) || [ids, others, isSame].join(' ');
+    const desertBosses = [60, 70, 80, 90].map(getMajorBossId).join();
+    const iceBosses = [110, 120, 130, 140].map(getMajorBossId).join();
+    const statsOf = (id) => { const { id: _, name: __, ...rest } = ENEMY_TEMPLATES[id]; return JSON.stringify([rest, ENEMY_SKILLS[id].multiplier, BOSS_DEBUFF_ROTATION[id]]); };
+    const allEqual =
+      statsOf('boss_horn_bison') === statsOf('boss_moss_golem') &&
+      statsOf('boss_anubis_warden') === statsOf('boss_sand_pharaoh') &&
+      statsOf('boss_fenrir_wolf') === statsOf('boss_frost_giant');
+    return (
+      ids === 'moss_golem,horn_bison,moss_golem,horn_bison,mega_world_treant,moss_golem,horn_bison,moss_golem,horn_bison' &&
+      desertBosses === 'boss_sand_pharaoh,boss_anubis_warden,boss_sand_pharaoh,boss_anubis_warden' &&
+      iceBosses === 'boss_frost_giant,boss_fenrir_wolf,boss_frost_giant,boss_fenrir_wolf' &&
+      allEqual
+    ) || [ids, desertBosses, iceBosses, allEqual].join(' ');
   });
 
   await check('Every monster has numbers, a skill, an animation, a model and a place in the inspector', async () => {
     const { ENEMY_RIG_PROFILES } = await load('enemies/enemyRig.ts');
     const { ALL_ENEMY_IDS } = await load('enemies/DevMonsterInspector.tsx');
-    const { ForestNewcomerMeshes, isForestNewcomer } = await load('enemies/ForestNewcomerMeshes.tsx');
+    const { isForestNewcomer } = await load('enemies/ForestNewcomerMeshes.tsx');
+    const { EnemySilhouette } = await load('enemies/EnemySilhouette.tsx');
     const types = tools.source('shared/types.ts');
     const typeIds = [...types.slice(types.indexOf('type EnemyModelId'), types.indexOf(';', types.indexOf('type EnemyModelId'))).matchAll(/'(\w+)'/g)].map((m) => m[1]).sort();
     const same = [ENEMY_TEMPLATES, ENEMY_SKILLS, ENEMY_RIG_PROFILES].map((x) => Object.keys(x)).concat([ALL_ENEMY_IDS]).every((ids) => [...ids].sort().join() === typeIds.join());
-    const otherMeshes = ['ForestEnemyMeshes', 'DesertEnemyMeshes', 'IcefieldEnemyMeshes'].map((f) => source(`modules/enemies/${f}.tsx`)).join();
-    const noModel = typeIds.filter((id) => (isForestNewcomer(id) ? !renderToStaticMarkup(createElement(ForestNewcomerMeshes, { enemyId: id })).includes('mesh') : !otherMeshes.includes(`case '${id}'`)));
-    return (typeIds.length === 19 && same && noModel.length === 0 && NEW_IDS.every(isForestNewcomer)) || [typeIds.length, same, noModel].join();
+    const noModel = typeIds.filter((id) => !renderToStaticMarkup(createElement(EnemySilhouette, { enemyId: id })).includes('mesh'));
+    return (typeIds.length === 27 && same && noModel.length === 0 && NEW_IDS.every(isForestNewcomer)) || [typeIds.length, same, noModel].join();
   });
 
   await check('The new monsters keep their approved numbers, and lean so little that no foot sinks deep into the ground', async () => {

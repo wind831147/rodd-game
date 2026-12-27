@@ -1,11 +1,12 @@
 import type {
   ActiveEnemy,
   EnemyModelId,
-  EnemyTemplate,
 } from '../../shared/types';
 import { getStageWaveConfig } from './stageWaves';
-import { getBiomeForStage, getMajorBossId, getStageTier } from '../world/worldData';
-import { getNormalRoster } from './forestRoster';
+import { CAMPAIGN_MAX_STAGE, getBiomeForStage, getMajorBossId, getStageTier } from '../world/worldData';
+import { getNormalRoster } from './biomeRosters';
+import { ENEMY_TEMPLATES } from './enemyTemplates';
+export { ENEMY_TEMPLATES } from './enemyTemplates';
 import { RUSH_OPENING_ACC, getMobAtkFactor, getMobGoldFactor, getMobRole } from './mobRoles';
 import {
   EARLY_PAIR_ATK_MULT,
@@ -49,227 +50,6 @@ export function getPackSlotPosition(
   if (slotIndex === 0) return { x: 0, z: -1.95 };
   return slotIndex === 1 ? { x: -1.45, z: -2.45 } : { x: 1.45, z: -2.45 };
 }
-
-export const ENEMY_TEMPLATES: Record<EnemyModelId, EnemyTemplate> = {
-  // Forest (1 - 50)
-  forest_slime: {
-    id: 'forest_slime',
-    name: '森林史萊姆',
-    biome: 'forest',
-    tier: 'normal',
-    baseHp: 52,
-    baseAtk: 7,
-    attackInterval: 2.1,
-    goldWeight: 1.0,
-    expWeight: 1.0,
-  },
-  forest_goblin: {
-    id: 'forest_goblin',
-    name: '林間哥布林',
-    biome: 'forest',
-    tier: 'normal',
-    baseHp: 56,
-    baseAtk: 8,
-    attackInterval: 1.9,
-    goldWeight: 1.1,
-    expWeight: 1.05,
-  },
-  forest_wolf: {
-    id: 'forest_wolf',
-    name: '蒼狼',
-    biome: 'forest',
-    tier: 'normal',
-    baseHp: 58,
-    baseAtk: 9,
-    attackInterval: 1.75,
-    goldWeight: 1.15,
-    expWeight: 1.1,
-  },
-  forest_wasp: {
-    id: 'forest_wasp',
-    name: '翠翼毒蜂',
-    biome: 'forest',
-    tier: 'normal',
-    baseHp: 38,
-    baseAtk: 4.9,
-    attackInterval: 1.1,
-    goldWeight: 1.05,
-    expWeight: 1.0,
-  },
-  forest_boar: {
-    id: 'forest_boar',
-    name: '荊背野豬',
-    biome: 'forest',
-    tier: 'normal',
-    baseHp: 72,
-    baseAtk: 8.8,
-    attackInterval: 2.4,
-    goldWeight: 1.15,
-    expWeight: 1.05,
-    opensWithSkill: true,
-    openingAcc: 0.55,
-  },
-  forest_mushroom: {
-    id: 'forest_mushroom',
-    name: '炸孢菇',
-    biome: 'forest',
-    tier: 'normal',
-    baseHp: 60,
-    baseAtk: 12,
-    attackInterval: 3.8,
-    goldWeight: 1.1,
-    expWeight: 1.05,
-    opensWithSkill: true,
-  },
-  // Second Boss of the forest: same numbers as the golem, so the calibrated tables still hold
-  boss_horn_bison: {
-    id: 'boss_horn_bison',
-    name: '荊角巨牛',
-    biome: 'forest',
-    tier: 'major_boss',
-    baseHp: 62,
-    baseAtk: 10,
-    attackInterval: 2.3,
-    goldWeight: 1.2,
-    expWeight: 1.2,
-  },
-  boss_moss_golem: {
-    id: 'boss_moss_golem',
-    name: '古樹青苔魔像',
-    biome: 'forest',
-    tier: 'major_boss',
-    baseHp: 62,
-    baseAtk: 10,
-    attackInterval: 2.3,
-    goldWeight: 1.2,
-    expWeight: 1.2,
-  },
-  mega_world_treant: {
-    id: 'mega_world_treant',
-    name: '世界樹守衛・太古樹王',
-    biome: 'forest',
-    tier: 'mega_boss',
-    baseHp: 53,
-    baseAtk: 11,
-    attackInterval: 2.4,
-    goldWeight: 1.4,
-    expWeight: 1.4,
-  },
-
-  // Desert (51 - 100)
-  desert_scorpion: {
-    id: 'desert_scorpion',
-    name: '沙蠍',
-    biome: 'desert',
-    tier: 'normal',
-    baseHp: 54,
-    baseAtk: 8,
-    attackInterval: 1.85,
-    goldWeight: 1.05,
-    expWeight: 1.05,
-  },
-  desert_mummy: {
-    id: 'desert_mummy',
-    name: '砂靈木乃伊',
-    biome: 'desert',
-    tier: 'normal',
-    baseHp: 60,
-    baseAtk: 9,
-    attackInterval: 2.05,
-    goldWeight: 1.1,
-    expWeight: 1.1,
-  },
-  desert_beetle: {
-    id: 'desert_beetle',
-    name: '黃金甲蟲',
-    biome: 'desert',
-    tier: 'normal',
-    baseHp: 58,
-    baseAtk: 8.5,
-    attackInterval: 1.95,
-    goldWeight: 1.3,
-    expWeight: 1.1,
-  },
-  boss_sand_pharaoh: {
-    id: 'boss_sand_pharaoh',
-    name: '沙漠法老巨像',
-    biome: 'desert',
-    tier: 'major_boss',
-    baseHp: 62,
-    baseAtk: 10.5,
-    attackInterval: 2.25,
-    goldWeight: 1.25,
-    expWeight: 1.25,
-  },
-  mega_sun_sphinx: {
-    id: 'mega_sun_sphinx',
-    name: '烈陽斯芬克斯・沙海霸主',
-    biome: 'desert',
-    tier: 'mega_boss',
-    baseHp: 53,
-    baseAtk: 10.8,
-    attackInterval: 2.3,
-    goldWeight: 1.45,
-    expWeight: 1.45,
-  },
-
-  // Icefield (101 - 150)
-  ice_wisp: {
-    id: 'ice_wisp',
-    name: '寒霜精靈',
-    biome: 'icefield',
-    tier: 'normal',
-    baseHp: 54,
-    baseAtk: 8.5,
-    attackInterval: 1.8,
-    goldWeight: 1.1,
-    expWeight: 1.1,
-  },
-  ice_yeti: {
-    id: 'ice_yeti',
-    name: '雪地幼獸',
-    biome: 'icefield',
-    tier: 'normal',
-    baseHp: 62,
-    baseAtk: 9.5,
-    attackInterval: 2.0,
-    goldWeight: 1.15,
-    expWeight: 1.15,
-  },
-  ice_knight: {
-    id: 'ice_knight',
-    name: '凍骨騎士',
-    biome: 'icefield',
-    tier: 'normal',
-    baseHp: 60,
-    baseAtk: 10,
-    attackInterval: 1.9,
-    goldWeight: 1.2,
-    expWeight: 1.2,
-  },
-  boss_frost_giant: {
-    id: 'boss_frost_giant',
-    name: '冰霜巨人領主',
-    biome: 'icefield',
-    tier: 'major_boss',
-    baseHp: 63,
-    baseAtk: 11,
-    attackInterval: 2.35,
-    goldWeight: 1.3,
-    expWeight: 1.3,
-  },
-  mega_frost_dragon: {
-    id: 'mega_frost_dragon',
-    name: '永凍冰晶巨龍・極地之王',
-    biome: 'icefield',
-    tier: 'mega_boss',
-    baseHp: 46,
-    baseAtk: 11.2,
-    attackInterval: 2.3,
-    goldWeight: 1.5,
-    expWeight: 1.5,
-  },
-};
 
 const NORMAL_MOB_ATK_PEAK_BONUS = 0.4;
 
@@ -322,7 +102,7 @@ export function createEnemyForStage(
   const gearRamp = 1 + 42 * (1 - Math.exp(-s / 20)) * (1 - Math.exp(-s / 7.5));
   // Gentle hump matching War Cry (Lv.21) + ASPD/Crit maturity without S80-S130 sponginess
   const midMaturityHump = 1 + 1.24 * Math.exp(-Math.pow((s - 66) / 40, 2));
-  const endlessStage = Math.max(0, safeStage - 150);
+  const endlessStage = Math.max(0, safeStage - CAMPAIGN_MAX_STAGE);
   const endlessHpMult = Math.pow(1.016, endlessStage);
   const endlessAtkMult = Math.pow(1.016, endlessStage);
 

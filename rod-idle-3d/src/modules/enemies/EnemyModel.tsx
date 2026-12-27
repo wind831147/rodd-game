@@ -5,13 +5,9 @@ import type { CombatPhase, EnemyModelId, EnemyTier, EnemyTraitId } from '../../s
 import { getCombatDelta, getCombatNow } from '../../shared/devInspectClock';
 import { BossTraitParts } from './BossTraitParts';
 import { createBossFlash, stepBossFlash } from './bossFlash';
-import { ENEMY_TEMPLATES } from './enemyData';
 import { computeEnemyBodyMotion, createEnemyBodyMotion, type EnemyBodyMotion } from './enemyChoreography';
 import { ENEMY_RIG_PROFILES, animateEnemyRig, captureEnemyRig, type CapturedRig } from './enemyRig';
-import { ForestEnemyMeshes } from './ForestEnemyMeshes';
-import { ForestNewcomerMeshes, isForestNewcomer } from './ForestNewcomerMeshes';
-import { DesertEnemyMeshes } from './DesertEnemyMeshes';
-import { IcefieldEnemyMeshes } from './IcefieldEnemyMeshes';
+import { EnemySilhouette } from './EnemySilhouette';
 
 export interface EnemyModelProps {
   enemyId: EnemyModelId;
@@ -53,14 +49,6 @@ const ELITE_RING_COLOR: Record<EnemyTraitId, string> = {
   crush: '#fb923c',
   regen: '#4ade80',
 };
-
-function EnemySilhouette({ enemyId }: { enemyId: EnemyModelId }) {
-  if (isForestNewcomer(enemyId)) return <ForestNewcomerMeshes enemyId={enemyId} />;
-  const biome = ENEMY_TEMPLATES[enemyId].biome;
-  if (biome === 'forest') return <ForestEnemyMeshes enemyId={enemyId} />;
-  if (biome === 'desert') return <DesertEnemyMeshes enemyId={enemyId} />;
-  return <IcefieldEnemyMeshes enemyId={enemyId} />;
-}
 
 /** Eyes, core and gems. The body, wings and horns of the late Bosses glow faintly and must keep their colour */
 const BOSS_ACCENT_THRESHOLD = 1;

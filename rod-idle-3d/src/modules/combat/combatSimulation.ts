@@ -10,12 +10,21 @@ import { computeHeroRegen } from '../health/healthMath';
 import { computeHeroStats, getExpToNextLevel } from '../hero/heroData';
 import { syncHeroBuild } from '../hero/heroBuilds';
 import {
+  ENEMY_TEMPLATES,
   createEnemyWaveForStage,
 } from '../enemies/enemyData';
 import { getStageWaveConfig } from '../enemies/stageWaves';
 import { TRAIT_META } from '../enemies/enemyTraits';
 import { getWaveHealShare } from '../enemies/mobRoles';
-import { getBiomeForStage, getStageTier, getWeatherForStage, getZoneDisplayName } from '../world/worldData';
+import {
+  BIOMES,
+  BIOME_ORDER,
+  CAMPAIGN_MAX_STAGE,
+  getBiomeForStage,
+  getStageTier,
+  getWeatherForStage,
+  getZoneDisplayName,
+} from '../world/worldData';
 import { getFirstEliteHint } from '../enemies/earlyStages';
 import { playSfx } from '../audio';
 import { showPoisonLoss, showRemainingPoison, stepPoison, tickHeroDebuffs } from './combatDebuffs';
@@ -54,6 +63,14 @@ export function stepCombatSimulation(
   rawDelta: number,
 ): void {
   const s = get();
+  if (s.combatPhase === 'fighting' && s.hitStopRemaining <= 0 && s.speed > 1 && rawDelta * s.speed > 0.055) {
+    const sub = Math.min(rawDelta, 0.08) / s.speed;
+    for (let i = 0; i < s.speed; i += 1) {
+      if (get().combatPhase !== 'fighting' || get().hitStopRemaining > 0) break;
+      stepCombatSimulation(set, get, sub);
+    }
+    return;
+  }
   const now = getCombatNow();
   const clampedRaw = Math.min(rawDelta, 0.08);
 
@@ -300,10 +317,11 @@ export function stepCombatSimulation(
     if (s.isFarmingFallback) {
       nextKills = nextKills % waveCfg.wavesInStage;
     } else if (stageTier !== 'normal') {
-      if (s.stage === 150 && !clearedFinalBoss) {
+      if (s.stage === CAMPAIGN_MAX_STAGE && !clearedFinalBoss) {
         clearedFinalBoss = true;
         showVictoryModal = true;
-        logs = pushLog(logs, 'system', '🎉 恭喜擊敗第 150 關終極大 Boss【永凍冰晶巨龍・極地之王】！通關達成！');
+        const finalBossName = ENEMY_TEMPLATES[BIOMES[BIOME_ORDER[BIOME_ORDER.length - 1]].megaBoss].name;
+        logs = pushLog(logs, 'system', `🎉 恭喜擊敗第 ${CAMPAIGN_MAX_STAGE} 關終極大 Boss【${finalBossName}】！通關達成！`);
       }
       nextStage = s.stage + 1;
       nextKills = 0;

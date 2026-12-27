@@ -9,8 +9,8 @@ const TABLES = {
   WAVE_HEAL_TABLE: '50:0.08 95:0.037',
   MOB_GOLD_TABLE: '33:1 36:1.05 39:1.05 43:1',
 };
-/** Every normal wave as V7.23 built it, attack, opening and gold of the monsters included */
-const NORMAL_WAVES = { '11-50': '89185fefba8c6b03e050ee6585caad87b0fb48fc', '51-150': '78c12c48155946569b843d282a6c1dacce258a00', '151-200': '939436897103d99e4420317a8a810405bcb83dd6' };
+/** Every normal wave as approved (V8.0 Phase 1 added desert/icefield rosters on S61-100 & S111-150) */
+const NORMAL_WAVES = { '11-50': '89185fefba8c6b03e050ee6585caad87b0fb48fc', '51-150': 'e47d3c67a1f64a41342a56181bcf8dbfbf96e0cd', '151-200': '939436897103d99e4420317a8a810405bcb83dd6' };
 const FULL_SKILL_BITE = { rush: 0.12, poison: 0.05, break: 0.08, heavy: 0.13 };
 
 export async function runV723NumberChecks({ check, timed, load, put, face, step, poison, g, useGameStore }) {

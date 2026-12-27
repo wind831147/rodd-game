@@ -1,5 +1,11 @@
 import type { BiomeDef, BiomeId, EnemyModelId, EnemyTier, WeatherType } from '../../shared/types';
 
+export const STAGES_PER_BIOME = 50;
+
+export const BIOME_ORDER: BiomeId[] = ['forest', 'desert', 'icefield'];
+
+export const CAMPAIGN_MAX_STAGE = BIOME_ORDER.length * STAGES_PER_BIOME;
+
 export const BIOMES: Record<BiomeId, BiomeDef> = {
   forest: {
     id: 'forest',
@@ -8,6 +14,7 @@ export const BIOMES: Record<BiomeId, BiomeDef> = {
     endStage: 50,
     normalEnemies: ['forest_slime', 'forest_goblin', 'forest_wolf'],
     majorBoss: 'boss_moss_golem',
+    secondaryMajorBoss: 'boss_horn_bison',
     megaBoss: 'mega_world_treant',
   },
   desert: {
@@ -17,6 +24,7 @@ export const BIOMES: Record<BiomeId, BiomeDef> = {
     endStage: 100,
     normalEnemies: ['desert_scorpion', 'desert_mummy', 'desert_beetle'],
     majorBoss: 'boss_sand_pharaoh',
+    secondaryMajorBoss: 'boss_anubis_warden',
     megaBoss: 'mega_sun_sphinx',
   },
   icefield: {
@@ -26,25 +34,24 @@ export const BIOMES: Record<BiomeId, BiomeDef> = {
     endStage: 150,
     normalEnemies: ['ice_wisp', 'ice_yeti', 'ice_knight'],
     majorBoss: 'boss_frost_giant',
+    secondaryMajorBoss: 'boss_fenrir_wolf',
     megaBoss: 'mega_frost_dragon',
   },
 };
 
-const BIOME_ORDER: BiomeId[] = ['forest', 'desert', 'icefield'];
-
 export function getBiomeForStage(stage: number): BiomeDef {
   const safeStage = Math.max(1, Math.floor(stage));
-  const blockIndex = Math.floor((safeStage - 1) / 50) % BIOME_ORDER.length;
+  const blockIndex = Math.floor((safeStage - 1) / STAGES_PER_BIOME) % BIOME_ORDER.length;
   return BIOMES[BIOME_ORDER[blockIndex]];
 }
 
 const CYCLE_ROMAN = ['', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
 export function getEndlessCycle(stage: number): number {
-  return Math.floor((Math.max(1, Math.floor(stage)) - 1) / 150) + 1;
+  return Math.floor((Math.max(1, Math.floor(stage)) - 1) / CAMPAIGN_MAX_STAGE) + 1;
 }
 
-/** Main campaign shows biome name; 151+ appends 輪迴 cycle badge */
+/** Main campaign shows biome name; beyond CAMPAIGN_MAX_STAGE appends 輪迴 cycle badge */
 export function getZoneDisplayName(stage: number): string {
   const biome = getBiomeForStage(stage);
   const cycle = getEndlessCycle(stage);
@@ -53,16 +60,19 @@ export function getZoneDisplayName(stage: number): string {
   return `${biome.name}・輪迴${tag}`;
 }
 
-/** V7.21: the forest has a second major Boss on its 20th and 40th stage, so S10-S40 alternate */
+/** Every biome alternates its majorBoss (+10/+30) and secondaryMajorBoss (+20/+40) */
 export function getMajorBossId(stage: number): EnemyModelId {
   const biome = getBiomeForStage(stage);
-  const isSecondForestBoss = biome.id === 'forest' && (Math.floor(stage) % 50) % 20 === 0;
-  return isSecondForestBoss ? 'boss_horn_bison' : biome.majorBoss;
+  const offsetInBiome = ((Math.max(1, Math.floor(stage)) - 1) % STAGES_PER_BIOME) + 1;
+  if (biome.secondaryMajorBoss && (offsetInBiome === 20 || offsetInBiome === 40)) {
+    return biome.secondaryMajorBoss;
+  }
+  return biome.majorBoss;
 }
 
 export function getStageTier(stage: number): EnemyTier {
   const safeStage = Math.max(1, Math.floor(stage));
-  if (safeStage % 50 === 0) return 'mega_boss';
+  if (safeStage % STAGES_PER_BIOME === 0) return 'mega_boss';
   if (safeStage % 10 === 0) return 'major_boss';
   return 'normal';
 }
