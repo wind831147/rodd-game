@@ -1,0 +1,32 @@
+/* 「畫面風格」 row of the system menu */
+.render-style-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  padding: 2px 0 2px 10px;
+}
+
+.render-style-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.render-style-options {
+  display: flex;
+  gap: 6px;
+}
+
+.render-style-options .hud-btn {
+  min-width: 64px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.render-style-error {
+  flex-basis: 100%;
+  font-size: 11.5px;
+  color: #fca5a5;
+}

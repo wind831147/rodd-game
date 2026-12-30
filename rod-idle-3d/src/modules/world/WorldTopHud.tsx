@@ -4,6 +4,7 @@ import type { WeatherType } from '../../shared/types';
 import { useEscLayer } from '../../shared/ui/useEscLayer';
 import { useGameStore } from '../../store/gameStore';
 import { StagePicker } from '../combat/StagePicker';
+import { RenderStyleRow } from './RenderStyleRow';
 import { requestCameraReset } from './cameraResetBus';
 import { WEATHER_META } from './worldData';
 
@@ -211,6 +212,7 @@ export function TopBar() {
             <button type="button" className="hud-btn menu-action-row" onClick={toggleMute}>
               {muted ? '🔇 音效：關閉（點此開啟）' : '🔊 音效：開啟（點此靜音）'}
             </button>
+            <RenderStyleRow />
           </div>
 
           {HAS_DEBUG_TOOLS && <button

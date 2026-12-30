@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { CombatPhase, EnemyModelId, EnemyTier, EnemyTraitId } from '../../shared/types';
 import { getCombatDelta, getCombatNow } from '../../shared/devInspectClock';
+import { GroundMarks } from '../../shared/GroundMarks';
 import { BossTraitParts } from './BossTraitParts';
 import { createBossFlash, stepBossFlash } from './bossFlash';
 import { computeEnemyBodyMotion, createEnemyBodyMotion, type EnemyBodyMotion } from './enemyChoreography';
@@ -30,6 +31,8 @@ export interface EnemyModelProps {
   originZ?: number;
   isDead?: boolean;
   isPrimaryTarget?: boolean;
+  /** Where the floor rings go when the model itself is drawn as a sprite */
+  groundHost?: THREE.Object3D;
 }
 
 type EmissiveMode = 'none' | 'hit' | 'telegraph' | 'skill_telegraph' | 'skill_cast';
@@ -138,6 +141,7 @@ export function EnemyModel({
   originZ = -2.2,
   isDead = false,
   isPrimaryTarget = false,
+  groundHost,
 }: EnemyModelProps) {
   const rootRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
@@ -393,56 +397,58 @@ export function EnemyModel({
 
   return (
     <group ref={rootRef} position={[originX, 0, originZ]} scale={isElite ? ELITE_SCALE : 1}>
-      {isElite && trait && (
-        <mesh ref={outerRingRef} position={[0, 0.045, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.92, 1.16, 6]} />
-          <meshStandardMaterial color="#000000" emissive={ELITE_RING_COLOR[trait]} emissiveIntensity={1.1} transparent opacity={0.9} depthWrite={false} side={2} />
-        </mesh>
-      )}
-      {isPrimaryTarget && tier === 'normal' && (
-        <mesh position={[0, 0.035, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.72, 0.88, 20]} />
-          <meshStandardMaterial color="#38bdf8" emissive="#0ea5e9" emissiveIntensity={0.95} flatShading transparent opacity={0.62} depthWrite={false} side={2} />
-        </mesh>
-      )}
-      {isPrimaryTarget && tier === 'normal' && (
-        // The part behind the hero shines through, so the target stays readable on phones
-        <mesh position={[0, 0.035, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.72, 0.88, 20]} />
-          <meshBasicMaterial color="#38bdf8" transparent opacity={0.5} depthWrite={false} depthFunc={THREE.GreaterDepth} side={2} />
-        </mesh>
-      )}
-      {isMajor && (
-        <mesh ref={outerRingRef} position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[1.18, 1.46, 20]} />
-          <meshStandardMaterial color="#f97316" emissive="#ea580c" emissiveIntensity={1.1} flatShading transparent opacity={0.85} side={2} />
-        </mesh>
-      )}
-      {isMega && (
-        <>
+      <GroundMarks host={groundHost}>
+        {isElite && trait && (
+          <mesh ref={outerRingRef} position={[0, 0.045, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.92, 1.16, 6]} />
+            <meshStandardMaterial color="#000000" emissive={ELITE_RING_COLOR[trait]} emissiveIntensity={1.1} transparent opacity={0.9} depthWrite={false} side={2} />
+          </mesh>
+        )}
+        {isPrimaryTarget && tier === 'normal' && (
+          <mesh position={[0, 0.035, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.72, 0.88, 20]} />
+            <meshStandardMaterial color="#38bdf8" emissive="#0ea5e9" emissiveIntensity={0.95} flatShading transparent opacity={0.62} depthWrite={false} side={2} />
+          </mesh>
+        )}
+        {isPrimaryTarget && tier === 'normal' && (
+          // The part behind the hero shines through, so the target stays readable on phones
+          <mesh position={[0, 0.035, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.72, 0.88, 20]} />
+            <meshBasicMaterial color="#38bdf8" transparent opacity={0.5} depthWrite={false} depthFunc={THREE.GreaterDepth} side={2} />
+          </mesh>
+        )}
+        {isMajor && (
           <mesh ref={outerRingRef} position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[1.65, 1.98, 24]} />
-            <meshStandardMaterial color="#fde047" emissive="#f59e0b" emissiveIntensity={1.25} flatShading transparent opacity={0.9} side={2} />
+            <ringGeometry args={[1.18, 1.46, 20]} />
+            <meshStandardMaterial color="#f97316" emissive="#ea580c" emissiveIntensity={1.1} flatShading transparent opacity={0.85} side={2} />
           </mesh>
-          <mesh ref={innerRingRef} position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[1.15, 1.42, 16]} />
-            <meshStandardMaterial color="#f43f5e" emissive="#e11d48" emissiveIntensity={1.2} flatShading transparent opacity={0.85} side={2} />
-          </mesh>
-        </>
-      )}
+        )}
+        {isMega && (
+          <>
+            <mesh ref={outerRingRef} position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <ringGeometry args={[1.65, 1.98, 24]} />
+              <meshStandardMaterial color="#fde047" emissive="#f59e0b" emissiveIntensity={1.25} flatShading transparent opacity={0.9} side={2} />
+            </mesh>
+            <mesh ref={innerRingRef} position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <ringGeometry args={[1.15, 1.42, 16]} />
+              <meshStandardMaterial color="#f43f5e" emissive="#e11d48" emissiveIntensity={1.2} flatShading transparent opacity={0.85} side={2} />
+            </mesh>
+          </>
+        )}
 
-      {/* Skill-only contracting magenta-gold danger ring (y = 0.08, clears Boss aura rings) */}
-      <mesh ref={skillTelegraphRingRef} position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
-        <ringGeometry args={[0.84, 1.0, 20]} />
-        <meshStandardMaterial ref={skillTelegraphMatRef} color="#f472b6" emissive="#ec4899" emissiveIntensity={1.5} flatShading transparent opacity={0.6} depthWrite={false} side={2} />
-      </mesh>
-      <mesh ref={skillTelegraphInnerRef} position={[0, 0.085, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
-        <ringGeometry args={[0.88, 0.96, 12]} />
-        <meshStandardMaterial ref={skillTelegraphInnerMatRef} color="#fde047" emissive="#f59e0b" emissiveIntensity={1.35} flatShading transparent opacity={0.5} depthWrite={false} side={2} />
-      </mesh>
+        {/* Skill-only contracting magenta-gold danger ring (y = 0.08, clears Boss aura rings) */}
+        <mesh ref={skillTelegraphRingRef} position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+          <ringGeometry args={[0.84, 1.0, 20]} />
+          <meshStandardMaterial ref={skillTelegraphMatRef} color="#f472b6" emissive="#ec4899" emissiveIntensity={1.5} flatShading transparent opacity={0.6} depthWrite={false} side={2} />
+        </mesh>
+        <mesh ref={skillTelegraphInnerRef} position={[0, 0.085, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+          <ringGeometry args={[0.88, 0.96, 12]} />
+          <meshStandardMaterial ref={skillTelegraphInnerMatRef} color="#fde047" emissive="#f59e0b" emissiveIntensity={1.35} flatShading transparent opacity={0.5} depthWrite={false} side={2} />
+        </mesh>
+      </GroundMarks>
 
       {/* CRITICAL: key={enemyId} forces a clean Three.js remount so materials & transforms NEVER leak across swaps */}
-      <group ref={bodyRef}>
+      <group ref={bodyRef} name="actor-body">
         <EnemySilhouette key={enemyId} enemyId={enemyId} />
         {trait && tier !== 'normal' && <BossTraitParts enemyId={enemyId} trait={trait} />}
       </group>

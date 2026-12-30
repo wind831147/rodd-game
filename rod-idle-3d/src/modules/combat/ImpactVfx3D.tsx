@@ -23,6 +23,7 @@ import {
 } from '../enemies';
 import { PortalFlashVfx } from '../world';
 import { FloatingDamageNumbers } from '../health';
+import type { GetCameraView } from './cameraViews';
 
 interface ShardSpec {
   vx: number;
@@ -326,9 +327,11 @@ export function BossSpawnVfx() {
 interface CombatVfxProps {
   vfxEvents: CombatVfxEvent[];
   floatingDamages: FloatingDamage[];
+  /** Camera of the look on screen; left out in 3D */
+  getView?: GetCameraView;
 }
 
-export function CombatVfx({ vfxEvents, floatingDamages }: CombatVfxProps) {
+export function CombatVfx({ vfxEvents, floatingDamages, getView }: CombatVfxProps) {
   return (
     <group name="combat-vfx">
       {vfxEvents.map((event) => {
@@ -376,7 +379,7 @@ export function CombatVfx({ vfxEvents, floatingDamages }: CombatVfxProps) {
 
       <BulwarkShieldVfx />
 
-      <FloatingDamageNumbers floatingDamages={floatingDamages} />
+      <FloatingDamageNumbers floatingDamages={floatingDamages} getView={getView} />
     </group>
   );
 }
