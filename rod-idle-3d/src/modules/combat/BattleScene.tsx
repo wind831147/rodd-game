@@ -7,10 +7,12 @@ import { getCombatDelta, getCombatNow, isInspectPaused } from '../../shared/devI
 import { useGameStore } from '../../store/gameStore';
 import { FloatingIsland, WeatherSystem, getSkyConfig } from '../world';
 import { requestCameraReset, subscribeCameraReset } from '../world/cameraResetBus';
-import { HeroModel } from '../hero';
-import { EnemyModel } from '../enemies';
+import { HeroModel, type HeroModelProps } from '../hero';
+import { EnemyModel, type EnemyModelProps } from '../enemies';
+import { WIDE_VIEW, getCameraView, type CameraView, type GetCameraView } from './cameraViews';
 import { getPrimaryTarget } from './combatPack';
 import { CombatVfx } from './ImpactVfx3D';
+import { useHd2dModule } from './useHd2dModule';
 
 type Vec3 = [number, number, number];
 
@@ -19,25 +21,25 @@ interface ViewControls {
   update: () => void;
 }
 
-interface CameraView {
-  position: Vec3;
-  target: Vec3;
-  fov: number;
-}
-
-/** Boss heads stay below the enemy card; portrait phones look more head-on so side enemies fit the width */
-const WIDE_VIEW: CameraView = { position: [-3.8, 4.59, 8.63], target: [0, 1.5, -0.4], fov: 44 };
-const NARROW_VIEW: CameraView = { ...WIDE_VIEW, fov: 51 };
-const PORTRAIT_VIEW: CameraView = { position: [-3.7, 4.3, 8.5], target: [-0.2, 1.0, -0.4], fov: 58 };
-
-function getCameraView(aspect: number): CameraView {
-  return aspect < 0.72 ? PORTRAIT_VIEW : aspect < 1.0 ? NARROW_VIEW : WIDE_VIEW;
-}
+/** The HD-2D look narrows these, so 3D has to spell out its unlimited turn to get it back */
+const FREE_ORBIT = {
+  minDistance: 5.2,
+  maxDistance: 12.5,
+  minPolarAngle: 0.45,
+  maxPolarAngle: Math.PI / 2.25,
+  minAzimuthAngle: -Infinity,
+  maxAzimuthAngle: Infinity,
+};
 
 /** Gives dark bodies an edge against dark lava rock */
 const VOLCANO_FILL_INTENSITY = 0.35;
 
-function SimulationDriver({ onOrbitStateChange }: { onOrbitStateChange: (moved: boolean) => void }) {
+interface SimulationDriverProps {
+  getView: GetCameraView;
+  onOrbitStateChange: (moved: boolean) => void;
+}
+
+function SimulationDriver({ getView, onOrbitStateChange }: SimulationDriverProps) {
   const stepSimulation = useGameStore((s) => s.stepSimulation);
   const lastShakeAt = useGameStore((s) => s.lastShakeAt);
   const lastSkillAt = useGameStore((s) => s.lastSkillAt);
@@ -60,8 +62,8 @@ function SimulationDriver({ onOrbitStateChange }: { onOrbitStateChange: (moved: 
       stepSimulation(combatDelta);
     }
 
-    // Only when the screen shape changes class or user requests camera reset
-    const view = getCameraView(size.width / Math.max(1, size.height));
+    // Only when the screen shape changes class, the look changes or user requests camera reset
+    const view = getView(size.width / Math.max(1, size.height));
     if (controls && 'fov' in camera && (lastView.current !== view || resetPending.current)) {
       lastView.current = view;
       resetPending.current = false;
@@ -157,6 +159,7 @@ function isLatestHitStrong(enemy: ActiveEnemy, floats: FloatingDamage[]): boolea
 }
 
 export function BattleScene() {
+  const hd2d = useHd2dModule();
   const [cameraMoved, setCameraMoved] = useState(false);
   const activeTab = useGameStore((s) => s.activeTab);
   const showTitleScreen = useGameStore((s) => s.showTitleScreen);
@@ -189,11 +192,48 @@ export function BattleScene() {
 
   const sky = getSkyConfig(biome, weather);
 
+  const heroProps: HeroModelProps = {
+    weaponRarity,
+    lastAttackAt,
+    lastSkillAt,
+    lastSkillId,
+    lastHeroHitAt,
+    warCryActive,
+    heroDebuffs,
+    combatPhase,
+    phaseProgress,
+    heroWindupRatio,
+    heroComboStep,
+  };
+  const pack: { id: string; props: EnemyModelProps }[] = enemies.map((e) => ({
+    id: e.instanceId,
+    props: {
+      enemyId: e.id,
+      tier: e.tier,
+      trait: e.trait,
+      isElite: e.isElite,
+      isStrongHit: isLatestHitStrong(e, floatingDamages),
+      originX: e.originX,
+      originZ: e.originZ,
+      isDead: e.hp <= 0,
+      isPrimaryTarget: isMultiPack && e.instanceId === primaryTargetId,
+      lastHitAt: e.lastHitAt,
+      lastAttackAt: e.lastAttackAt,
+      lastSkillAt: e.lastSkillAt,
+      combatPhase,
+      phaseProgress,
+      isTelegraphing: e.telegraphing,
+      enemyNextIsSkill: e.nextIsSkill,
+      telegraphRatio: e.telegraphRatio,
+      lastHitComboDir: e.lastHitComboDir,
+    },
+  }));
+
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
       <Canvas
         shadows
-        dpr={[1, 2]}
+        dpr={hd2d ? hd2d.HD2D_DPR : [1, 2]}
         camera={{ position: WIDE_VIEW.position, fov: WIDE_VIEW.fov, near: 0.1, far: 100 }}
         style={{ width: '100%', height: '100%', display: 'block' }}
       >
@@ -226,64 +266,43 @@ export function BattleScene() {
       {/* Cold rim from behind and the left: only the volcano needs it, elsewhere it is off */}
       <directionalLight position={[-7, 6, -5]} color="#93c5fd" intensity={weather === 'volcano' ? VOLCANO_FILL_INTENSITY : 0} />
 
-      <WeatherSystem weather={weather} biome={biome} />
-
-      <FloatingIsland
-        biome={biome}
-        weather={weather}
-        combatPhase={combatPhase}
-        phaseProgress={phaseProgress}
-      />
-
-      <HeroModel
-        weaponRarity={weaponRarity}
-        lastAttackAt={lastAttackAt}
-        lastSkillAt={lastSkillAt}
-        lastSkillId={lastSkillId}
-        lastHeroHitAt={lastHeroHitAt}
-        warCryActive={warCryActive}
-        heroDebuffs={heroDebuffs}
-        combatPhase={combatPhase}
-        phaseProgress={phaseProgress}
-        heroWindupRatio={heroWindupRatio}
-        heroComboStep={heroComboStep}
-      />
-
-      {enemies.map((e) => (
-        <EnemyModel
-          key={e.instanceId}
-          enemyId={e.id}
-          tier={e.tier}
-          trait={e.trait}
-          isElite={e.isElite}
-          isStrongHit={isLatestHitStrong(e, floatingDamages)}
-          originX={e.originX}
-          originZ={e.originZ}
-          isDead={e.hp <= 0}
-          isPrimaryTarget={isMultiPack && e.instanceId === primaryTargetId}
-          lastHitAt={e.lastHitAt}
-          lastAttackAt={e.lastAttackAt}
-          lastSkillAt={e.lastSkillAt}
+      {hd2d ? (
+        <hd2d.Hd2dStage
+          hero={heroProps}
+          enemies={pack}
+          biome={biome}
+          weather={weather}
+          sky={sky}
           combatPhase={combatPhase}
           phaseProgress={phaseProgress}
-          isTelegraphing={e.telegraphing}
-          enemyNextIsSkill={e.nextIsSkill}
-          telegraphRatio={e.telegraphRatio}
-          lastHitComboDir={e.lastHitComboDir}
         />
-      ))}
+      ) : (
+        <>
+          <WeatherSystem weather={weather} biome={biome} />
 
-      <CombatVfx vfxEvents={vfxEvents} floatingDamages={floatingDamages} />
+          <FloatingIsland
+            biome={biome}
+            weather={weather}
+            combatPhase={combatPhase}
+            phaseProgress={phaseProgress}
+          />
 
-      <SimulationDriver onOrbitStateChange={setCameraMoved} />
+          <HeroModel {...heroProps} />
+
+          {pack.map(({ id, props }) => (
+            <EnemyModel key={id} {...props} />
+          ))}
+        </>
+      )}
+
+      <CombatVfx vfxEvents={vfxEvents} floatingDamages={floatingDamages} getView={hd2d?.getHd2dView} />
+
+      <SimulationDriver getView={hd2d ? hd2d.getHd2dView : getCameraView} onOrbitStateChange={setCameraMoved} />
 
       <OrbitControls
         makeDefault
         enablePan={false}
-        minDistance={5.2}
-        maxDistance={12.5}
-        minPolarAngle={0.45}
-        maxPolarAngle={Math.PI / 2.25}
+        {...(hd2d ? hd2d.HD2D_ORBIT : FREE_ORBIT)}
       />
       </Canvas>
       {cameraMoved && !activeTab && !showTitleScreen && (

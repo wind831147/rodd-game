@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type * as THREE from 'three';
+import { GroundMarks } from '../../shared/GroundMarks';
 import type { CombatPhase, HeroDebuffRuntime, Rarity, SkillId } from '../../shared/types';
 import { getCombatDelta, getCombatNow } from '../../shared/devInspectClock';
 import {
@@ -21,6 +22,8 @@ export interface HeroModelProps {
   phaseProgress?: number;
   heroWindupRatio?: number;
   heroComboStep?: 0 | 1;
+  /** Where the floor rings go when the model itself is drawn as a sprite */
+  groundHost?: THREE.Object3D;
 }
 
 interface BladeStyle {
@@ -51,6 +54,7 @@ export function HeroModel({
   phaseProgress = 0,
   heroWindupRatio = 0,
   heroComboStep = 0,
+  groundHost,
 }: HeroModelProps) {
   const rootRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
@@ -172,18 +176,20 @@ export function HeroModel({
 
   return (
     <group ref={rootRef} position={[0, 0, 2.2]}>
-      {/* War Cry Golden Aura Ring at feet */}
-      <mesh ref={auraRef} position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={warCryActive}>
-        <ringGeometry args={[0.72, 1.02, 16]} />
-        <meshStandardMaterial color="#facc15" emissive="#f59e0b" emissiveIntensity={1.1} flatShading transparent opacity={0.85} side={2} />
-      </mesh>
-      {/* Active Boss Debuff Aura Ring at feet */}
-      <mesh ref={debuffRingRef} position={[0, 0.055, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
-        <ringGeometry args={[0.88, 1.12, 18]} />
-        <meshStandardMaterial ref={debuffRingMatRef} color="#a855f7" emissive="#a855f7" emissiveIntensity={1.2} flatShading transparent opacity={0.7} depthWrite={false} side={2} />
-      </mesh>
+      <GroundMarks host={groundHost}>
+        {/* War Cry Golden Aura Ring at feet */}
+        <mesh ref={auraRef} position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={warCryActive}>
+          <ringGeometry args={[0.72, 1.02, 16]} />
+          <meshStandardMaterial color="#facc15" emissive="#f59e0b" emissiveIntensity={1.1} flatShading transparent opacity={0.85} side={2} />
+        </mesh>
+        {/* Active Boss Debuff Aura Ring at feet */}
+        <mesh ref={debuffRingRef} position={[0, 0.055, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+          <ringGeometry args={[0.88, 1.12, 18]} />
+          <meshStandardMaterial ref={debuffRingMatRef} color="#a855f7" emissive="#a855f7" emissiveIntensity={1.2} flatShading transparent opacity={0.7} depthWrite={false} side={2} />
+        </mesh>
+      </GroundMarks>
 
-      <group ref={bodyRef}>
+      <group ref={bodyRef} name="actor-body">
         {/* Left Leg + Boot (pivoted at hip y = 0.52, boot bottom at y = 0) */}
         <group ref={leftLegRef} position={[-0.18, 0.52, 0]}>
           <mesh position={[0, -0.17, 0]} castShadow>

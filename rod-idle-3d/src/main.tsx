@@ -8,6 +8,7 @@ import './shared/styles/shell.css';
 
 // Domain module styles
 import './modules/world/world.css';
+import './modules/world/renderStyle.css';
 import './modules/health/health.css';
 import './modules/health/floatingText.css';
 import './modules/health/enemyTrait.css';

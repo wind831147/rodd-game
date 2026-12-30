@@ -63,6 +63,7 @@
 | `modules/enemies/` | 54 種怪物模板（`earlyEnemyTemplates.ts` + `lateEnemyTemplates.ts` → `enemyTemplates.ts`）、波次生成（`enemyData.ts`）、技能與 Debuff 輪替表（`enemySkills.ts`）、通用分區陣容表（`biomeRosters.ts`）、6 大 Boss／精英特性規則與公式（`enemyTraits.ts`）、風格動作編排（`enemyChoreography.ts`）、六大體型可動骨架（`enemyRig.ts`）、分區 Low-Poly 模型（`Forest/Desert/Icefield` + `Volcano/Ruins/SanctumEnemyMeshes` + `meshPrimitives.tsx`）、模型路由（`EnemySilhouette.tsx`）、R3F 隔離容器（`EnemyModel.tsx`）、Boss 受擊微閃（`bossFlash.ts`）與 6 特性外觀（`bossTraitLook.ts`、`BossTraitParts.tsx`）、雙邊檢視列（`DevMonsterInspector.tsx`）與 6 種敵方技能特效 |
 | `modules/world/` | 6 大生態區與天氣規則（`worldData.ts`）、6×4 天空光影矩陣（`skyMatrix.ts`）、浮空島與傳送門、前期／後期外圈物件（`BiomeProps3D.tsx`、`LateBiomeProps3D.tsx`）、4 大 3D 天氣、無框頂部列與通關橫幅、`useForegroundFade.ts`、`cameraResetBus.ts` |
 | `modules/combat/` | 核心模擬迴圈 Slice（單層高倍速子步進）、清波換關組裝（`combatStageAdvance.ts`）、多怪波次與 AOE 分傷（`combatPack.ts`）、敵群獨立回合含狂暴加速（`combatEnemyTurn.ts`）、延遲命中含荊棘反震（`combatPendingHits.ts`）、Boss Debuff 狀態引擎（`combatDebuffs.ts`）、VFX 併發節流與對拍映射（`combatVfxQueue.ts`）、`BattleScene` 總成、交鋒火花／起跳環、戰鬥紀錄、戰敗畫面與戰敗報告、戰敗後自動退關、重新開打、選關 |
+| `modules/hd2d/`（**試作，未上線**） | HD-2D 畫面風格，選用時才以 `import()` 下載：把 3D 角色即時算成像素圖的平面（`ActorSprite.ts`、`spriteShaders.ts`）、像素地表（`pixelSurface.ts`）、天空與草叢（`PixelScenery.tsx`）、景深＋光暈＋暗角（`Hd2dPostFx.tsx`、`postShaders.ts`）、鏡頭視角與旋轉範圍（`hd2dView.ts`）、總成（`Hd2dStage.tsx`） |
 | `modules/save/` | 24 小時／單次約 2 級上限的離線與背景掛機計算（動態戰力＋自動分解掉寶）、`useOfflineLifecycle` 切背景監聽、Base64 存檔 Slice、單手 `SaveTransferModal` 備份／還原彈窗、封面頁與離線／破關彈窗 |
 | `modules/audio/` | 手機觸控解鎖壓縮器引擎與 17 種戰鬥／世界／UI 音效配方 |
 | `store/gameStore.ts` | 43 行純 Slice 組合器＋`localStorage` 持久化（鍵名 `rod-idle-3d-save-v2`） |
@@ -109,6 +110,14 @@ git push origin main
   - [.agents/skills/combat-vfx-choreography/SKILL.md](../../.agents/skills/combat-vfx-choreography/SKILL.md) — 雙邊戰鬥動作編排與純 Three.js 程式化 VFX Skill（含快取幾何、對拍同步、Z 軸分層、線性 PBR 蓄力發光與手機直式防遮擋紅線）。
   - [.agents/skills/combat-visual-critic/SKILL.md](../../.agents/skills/combat-visual-critic/SKILL.md) — 獨立戰鬥視覺評論員與量化驗收 Skill（定義 `?inspect=1` 慢動作／凍結幀契約、雙視口截圖矩陣與 100 分制 `>= 85` 通過門檻）。
   - [.agents/skills/chapter-expansion-pipeline/SKILL.md](../../.agents/skills/chapter-expansion-pipeline/SKILL.md) — 50 關章節與魔物擴充標準流程 Skill（Chapter Pack 契約、新增魔物 9 點必補清單、`CAMPAIGN_MAX_STAGE` 解耦與 `scripts/verifyChapterSop.mjs` 自動驗證）。
+- **畫面風格切換（試作，`feat/hd2d-style-trial`，等使用者比較後決定去留）**：
+  - 「⋯」選單的「畫面風格」切換 `3D`／`HD-2D`；狀態在 `shared/renderStyle.ts`，存在獨立鍵 `rod-idle-3d-render-style`，不進主存檔與存檔碼。網址 `?style=hd2d`／`?style=3d` 優先於上次的選擇。預設 3D。
+  - `modules/hd2d/` 只能由 `combat/useHd2dModule.ts` 動態載入，**不可靜態引用**，否則 3D 玩家也要下載。下載失敗會留在 3D。
+  - 角色仍是同一份 `HeroModel`／`EnemyModel`，放在各自的獨立場景，每秒畫 12 次。新的腳下圈必須放進模型裡的 `<GroundMarks>`，否則在 HD-2D 會被畫進直立的平面；身體群組的名稱 `actor-body` 也不可拿掉（跳躍高度靠它）。
+  - 怪物或招式變大時，要同步檢查 `SPRITE_FRAMES`，超出畫框的部分會被切掉。
+  - 3D 場景裡的文字（`FloatingDamageNumbers` 的 `<Html>`）大小會隨鏡頭距離縮小。HD-2D 站得遠很多，所以 `distanceFactor` 一律經 `getFactor` 換算（`combat/cameraViews.ts` 的 `getTextScale`），兩種風格的字一樣大；新增場景文字也要這樣做，3D 視角表也在同一檔。
+  - 半透明特效不寫深度，景深改看場景圖的 alpha 判斷並保持清晰。因此 HD-2D 的場景物件與天空不可寫入 alpha（`pixelSurface.ts` 的 `keepFocusAlpha`）。
+  - 繪製順序靠 `useFrame` 優先序：模型與模擬 0 → 角色圖 1 → 後製 2。正數優先序會關掉 R3F 自動繪製，卸載後自動恢復，所以 3D 模式不可留下任何正數優先序。
 - **跳關與預覽工具**：開發伺服器照舊顯示；正式版只有網址加 `?debug=1` 才出現在「⋯」選單，一般玩家看不到。
 - **裝備進背包一律走 `addToBag`（`equipment/bag.ts`）**：滿 40 件時分解最弱的一件並給錢，不可再用 `slice` 丟棄。離線結算不看背包空位，視窗與領取都用 `previewOfflineClaim`。
 - **會覆蓋進度的動作先備份**：`backupCurrentSave` 回傳 `false` 就必須停止，不可改動任何狀態。復原（`salvageUndo`）與備份（`rod-idle-3d-save-v2-backup`）都不寫進主存檔。

@@ -12,6 +12,19 @@
 
 ---
 
+## 試作・未上線（2026-12-29）— 「3D／HD-2D」畫面風格切換
+- **狀態**：只在分支 `feat/hd2d-style-trial`，供使用者比較兩種風格後決定去留。沒有改動數值、戰鬥邏輯與存檔格式。
+- **改動重點**：
+  - 「⋯」選單新增「🎨 畫面風格」，即時切換、不中斷戰鬥；選擇存在 `rod-idle-3d-render-style`，網址 `?style=` 可指定。預設 3D。
+  - HD-2D：角色由現有 3D 模型即時算成像素圖（每秒 12 格、深色外框、減色），以平面立在 3D 場景；逐像素寫入原本的深度，所以腳、地面圈與刀光的前後關係正確。地表有像素紋理，另有草叢、雲海、景深、光暈、暗角與較低較側面的長鏡頭。
+  - 腳下光環、預警圈、目標圈移進共用的 `shared/GroundMarks.tsx`；3D 模式的結構不變。
+  - 審查後修正：HD-2D 的傷害數字與提示字改為與 3D 相同大小（原本手機直式縮到約一半）；直式鏡頭較近、較正面，中右兩隻怪的重疊由約三分之一降到約兩成；刀光等半透明特效不再被景深糊掉；下載失敗的提示改為請玩家重新整理。
+- **影響模組**：新增 `modules/hd2d/`、`shared/{renderStyle.ts,GroundMarks.tsx}`、`combat/{useHd2dModule.ts,cameraViews.ts}`、`world/{RenderStyleRow.tsx,renderStyle.css}`；修改 `BattleScene.tsx`、`ImpactVfx3D.tsx`、`FloatingDamageNumbers.tsx`、`HeroModel.tsx`、`EnemyModel.tsx`、`WorldTopHud.tsx`、`main.tsx`。
+- **驗證結果**：`build`、`verify` PASS。隔離測試頁（不在 repo）：3D 畫面與改版前逐像素相同（切去 HD-2D 再切回也相同）；反覆切換 16 次貼圖與著色器數量不增加；54 隻怪物與主角全部招式都沒有超出畫框；無 WebGL／shader 錯誤。**畫面美觀與手機實機效能尚未驗證**，由使用者測試。
+- **交接備註**：注意事項寫在 `HANDOFF.md` §4「畫面風格切換」。若決定不採用 HD-2D，放棄分支 `feat/hd2d-style-trial` 即可，不必逐檔還原。
+
+---
+
 ## V8.0 Phase 3（2026-12-27）— 中後期重劍主動技擴充（「7 選 3」）＋ Lv.50 技能專精二選一
 - **改動重點**：
   - **新增 2 招中後期重劍主動技（維持 3 格主動技能欄「7 選 3」）**：
