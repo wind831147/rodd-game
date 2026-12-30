@@ -3,8 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { runV721ArrivalChecks } from './verifyV721Arrival.mjs';
 
-/** Every wave of these stages as approved (V8.0 Phase 1 added 8 desert/icefield monsters & secondary Major Bosses). Change only together with a wanted change of those stages */
-const V720_WAVES = { '1-10': 'd6ebdb5140e0448fd006ee79ac9fac6da1f8e93b', '51-150': '6155d757069f25b88c9a85ca2fda3afb5662afca' };
+/** Every wave of these stages as approved (Phase 1 equip-share calibration updated S60-S150 Boss multipliers; normal mobs S1-S150 unchanged). Change only together with a wanted change of those stages */
+const V720_WAVES = { '1-10': 'd6ebdb5140e0448fd006ee79ac9fac6da1f8e93b', '51-150': '4ac0a11951eed91cfe9fdf4cd79385a8f4096d8c' };
 const NEW_IDS = ['forest_wasp', 'forest_boar', 'forest_mushroom', 'boss_horn_bison'];
 const TRAITS = ['armor', 'flurry', 'crush', 'regen'];
 /** The approved table: which three normal monsters every five stages from S11 on */

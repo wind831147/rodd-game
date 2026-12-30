@@ -106,12 +106,16 @@ export function createEnemyForStage(
   const endlessHpMult = Math.pow(1.016, endlessStage);
   const endlessAtkMult = Math.pow(1.016, endlessStage);
   const lateCampaignStages = Math.max(0, Math.min(150, safeStage - 150));
+  const lateCampaignHp = Math.pow(
+    tier !== 'normal' ? 0.9962 : isElite ? 0.9922 : 0.9925,
+    lateCampaignStages,
+  );
   const lateCampaignAtk = Math.pow(
-    tier !== 'normal' ? 1.0046 : isElite ? 0.9968 : 1.002,
+    tier !== 'normal' ? 1.0006 : isElite ? 0.99 : 0.9925,
     lateCampaignStages,
   );
 
-  const hpScale = Math.pow(1.0365, s) * endlessHpMult;
+  const hpScale = Math.pow(1.0365, s) * lateCampaignHp * endlessHpMult;
   const atkScale = Math.pow(1.0298, s) * lateCampaignAtk * endlessAtkMult;
   const goldScale = Math.pow(1.052, s);
   // Flatter expScale than hpScale to reinforce classic RO-style steep leveling progression

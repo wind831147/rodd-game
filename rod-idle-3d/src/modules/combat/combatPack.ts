@@ -314,7 +314,7 @@ export function settleNewlyKilledEnemies(params: {
     }
 
     if (!e.isEscort) {
-      const dropped = rollEquipmentDrop(params.stage, e.tier);
+      const dropped = rollEquipmentDrop(params.stage, e.tier, e.isElite);
       if (dropped) {
         const bag = resolveIncomingLoot({
           equipped,

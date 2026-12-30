@@ -147,7 +147,16 @@ try {
   const { computeMitigatedDamage } = healthMath;
   const { getSkillMaxLevel, getUnlockedSkills } = skillsData;
   const { createFreshSkillSet, createTraitSkillSet } = await server.ssrLoadModule('/src/modules/skills/skillSets.ts');
-  const { createEquipmentItem, computeEquipmentStats, normalizeItem } = await server.ssrLoadModule(
+  const {
+    createEquipmentItem,
+    computeEquipmentStats,
+    normalizeItem,
+    getStageDropRates,
+    rollDropRarityForStage,
+    rollNormalDropRarityForStage,
+    rollEquipmentDrop,
+    ELITE_DROP_RATE_MULT,
+  } = await server.ssrLoadModule(
     '/src/modules/equipment/equipmentData.ts',
   );
   const { CRAFT_RECIPES, getRecipeDynamicCost, getRecipeEffectiveStage } = await server.ssrLoadModule(
@@ -466,10 +475,123 @@ try {
       `Stage ${st} Mega Boss TTK fits RO rhythm (${cp?.ttkSec.toFixed(1)}s)`,
     );
   }
+  const cp150 = evenRes.checkpoints[150];
   const cp300 = evenRes.checkpoints[300];
   assert(
-    cp300 && cp300.atkBodyShare >= 0.38 && cp300.hpBodyShare >= 0.4,
-    `Stage 300 hero+upgrade share stays balanced (ATK ${Math.round((cp300?.atkBodyShare ?? 0) * 100)}%, HP ${Math.round((cp300?.hpBodyShare ?? 0) * 100)}%)`,
+    cp150 &&
+      cp150.atkBodyShare >= 0.72 &&
+      cp150.hpBodyShare >= 0.72 &&
+      cp150.defBodyShare >= 0.72 &&
+      cp300 &&
+      cp300.atkBodyShare >= 0.72 &&
+      cp300.hpBodyShare >= 0.72 &&
+      cp300.defBodyShare >= 0.72,
+    `Stage 150 & 300 hero body share >= 72% (S150 A/D/H ${Math.round((cp150?.atkBodyShare ?? 0) * 100)}/${Math.round((cp150?.defBodyShare ?? 0) * 100)}/${Math.round((cp150?.hpBodyShare ?? 0) * 100)}%, S300 A/D/H ${Math.round((cp300?.atkBodyShare ?? 0) * 100)}/${Math.round((cp300?.defBodyShare ?? 0) * 100)}/${Math.round((cp300?.hpBodyShare ?? 0) * 100)}%)`,
+  );
+  // Direct same-stage legendary 3-piece check at S150 and S300 (equipment share ~15%-25%)
+  const equipShareErrors = [];
+  for (const [st, lv, upg, biome] of [
+    [150, 77, 65, 'icefield'],
+    [300, 140, 115, 'sanctum'],
+  ]) {
+    const h = {
+      ...INITIAL_HERO,
+      level: lv,
+      upgrades: { atkLevel: upg, hpLevel: upg, defLevel: upg, critLevel: 49, aspdLevel: 48 },
+    };
+    const gear = {
+      weapon: createEquipmentItem(st, biome, 'weapon', 'legendary'),
+      armor: createEquipmentItem(st, biome, 'armor', 'legendary'),
+      accessory: createEquipmentItem(st, biome, 'accessory', 'legendary'),
+    };
+    const bodySt = computeHeroStats(h, EMPTY_EQUIPPED, false);
+    const fullSt = computeHeroStats(h, gear, false);
+    const atkBody = bodySt.atk / fullSt.atk;
+    const hpBody = bodySt.maxHp / fullSt.maxHp;
+    const defBody = bodySt.def / fullSt.def;
+    if (atkBody < 0.72 || hpBody < 0.72 || defBody < 0.72 || atkBody > 0.88 || hpBody > 0.88) {
+      equipShareErrors.push(
+        `S${st} A/D/H=${Math.round(atkBody * 100)}/${Math.round(defBody * 100)}/${Math.round(hpBody * 100)}%`,
+      );
+    }
+  }
+  assert(
+    equipShareErrors.length === 0,
+    `Same-stage legendary 3-piece keeps hero body dominant >=72% (errors: ${equipShareErrors.join('; ') || 'none'})`,
+  );
+
+  // Phase 1: Stage-tiered drop rates (online normal/elite/boss & offline sync)
+  const sampleDrops = (fn, n = 20000) => {
+    const counts = { none: 0, common: 0, rare: 0, epic: 0, legendary: 0 };
+    for (let i = 0; i < n; i += 1) {
+      const r = fn();
+      counts[r ?? 'none'] += 1;
+    }
+    return Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, v / n]));
+  };
+  const s15Norm = sampleDrops(() => rollDropRarityForStage(15, 'normal', false));
+  const s15Off = sampleDrops(() => rollNormalDropRarityForStage(15));
+  const s15Elite = sampleDrops(() => rollEquipmentDrop(15, 'normal', true)?.rarity ?? null);
+  const s20Boss = sampleDrops(() => rollDropRarityForStage(20, 'major_boss'));
+  const s45Norm = sampleDrops(() => rollDropRarityForStage(45, 'normal', false));
+  const s45Elite = sampleDrops(() => rollDropRarityForStage(45, 'normal', true));
+  const s40Boss = sampleDrops(() => rollDropRarityForStage(40, 'major_boss'));
+  const s50Mega = sampleDrops(() => rollDropRarityForStage(50, 'mega_boss'));
+  const s100Mega = sampleDrops(() => rollDropRarityForStage(100, 'mega_boss'));
+  const s150Mega = sampleDrops(() => rollDropRarityForStage(150, 'mega_boss'));
+  const totalRate = (d) => 1 - d.none;
+  const nearRate = (got, want, tol = 0.015) => Math.abs(got - want) <= tol;
+  assert(
+    s15Norm.epic === 0 &&
+      s15Norm.legendary === 0 &&
+      s15Off.epic === 0 &&
+      s15Off.legendary === 0 &&
+      s15Elite.epic === 0 &&
+      s15Elite.legendary === 0 &&
+      s20Boss.epic === 0 &&
+      s20Boss.legendary === 0 &&
+      nearRate(s15Norm.common, 0.1) &&
+      nearRate(s15Norm.rare, 0.02, 0.008) &&
+      nearRate(s15Off.common, 0.1) &&
+      nearRate(s20Boss.common, 0.25, 0.02) &&
+      nearRate(s20Boss.rare, 0.6, 0.02),
+    `S1-30 normal/offline/elite/major_boss strictly drop 0% epic/legendary (S15 norm=${(totalRate(s15Norm) * 100).toFixed(1)}%, off=${(totalRate(s15Off) * 100).toFixed(1)}%, S20 boss=${(totalRate(s20Boss) * 100).toFixed(1)}%)`,
+  );
+  assert(
+    s45Norm.legendary === 0 &&
+      s45Elite.legendary === 0 &&
+      s40Boss.legendary === 0 &&
+      nearRate(totalRate(s15Elite), 0.12 * ELITE_DROP_RATE_MULT, 0.015) &&
+      nearRate(totalRate(s45Elite), 0.125 * ELITE_DROP_RATE_MULT, 0.015) &&
+      nearRate(s40Boss.epic, 0.25, 0.02),
+    `S31-60 drops 0% legendary & elites scale strictly 1.5x without tier-skipping (S15 elite=${(totalRate(s15Elite) * 100).toFixed(1)}%, S45 elite=${(totalRate(s45Elite) * 100).toFixed(1)}%)`,
+  );
+  assert(
+    s50Mega.none === 0 &&
+      s50Mega.common === 0 &&
+      s50Mega.rare === 0 &&
+      nearRate(s50Mega.epic, 0.9, 0.015) &&
+      nearRate(s50Mega.legendary, 0.1, 0.015) &&
+      s100Mega.none === 0 &&
+      nearRate(s100Mega.epic, 0.75, 0.015) &&
+      nearRate(s100Mega.legendary, 0.25, 0.015) &&
+      s150Mega.none === 0 &&
+      nearRate(s150Mega.epic, 0.55, 0.015) &&
+      nearRate(s150Mega.legendary, 0.45, 0.015),
+    `Mega Boss drop tiers match 100% drop S50(90/10), S100(75/25), S150+(55/45) (got ${(s50Mega.epic * 100).toFixed(1)}/${(s50Mega.legendary * 100).toFixed(1)}, ${(s100Mega.epic * 100).toFixed(1)}/${(s100Mega.legendary * 100).toFixed(1)}, ${(s150Mega.epic * 100).toFixed(1)}/${(s150Mega.legendary * 100).toFixed(1)})`,
+  );
+  // Offline 24h at S20 must also yield 0% epic/legendary items
+  const off24S20 = computeOfflineSummary(86400, {
+    stage: 20,
+    hero: { ...INITIAL_HERO, level: 25, exp: 0 },
+    equipped: EMPTY_EQUIPPED,
+    equippedSkillSlots: ['heavy_cleave', 'whirlwind', 'war_cry'],
+    dismantleRarities: { common: false, rare: false, epic: false, legendary: false },
+  });
+  assert(
+    getStageDropRates(19, 'normal').epic === 0 &&
+      off24S20.keptItems.every((i) => i.rarity === 'common' || i.rarity === 'rare'),
+    `Offline 24h at S20 (farms S19) never drops epic/legendary (kept=${off24S20.keptItems.length})`,
   );
   assert(
     cp300 && cp300.maxMitDmg > 10,
@@ -909,7 +1031,7 @@ try {
   );
   assert(
     Object.keys(BOSS_ATK_MULT_BY_STAGE).length === 30 &&
-      getBossAtkMultiplier(10) === 1.6 && getBossAtkMultiplier(70) === 2 &&
+      getBossAtkMultiplier(10) === 1.6 && getBossAtkMultiplier(70) === BOSS_ATK_MULT_BY_STAGE[70] &&
       getBossAtkMultiplier(310) === enemyTraits.UNCALIBRATED_ENDLESS_BOSS_ATK_MULT.flurry,
     'Boss ATK multipliers cover S10-S300 and reuse calibrated endless values beyond',
   );
@@ -973,7 +1095,7 @@ try {
 
   // V7.15 Boss HP multipliers, trait placement, defeat report
   const hpTable = enemyTraits.BOSS_HP_MULT_BY_STAGE;
-  const wantHpTable = [0.72, 0.9, 0.982, 0.645, 0.704, 1.057, 0.98, 0.8, 0.7, 1.38, 1.3, 0.95, 0.74, 0.842];
+  const wantHpTable = [0.66, 0.82, 0.88, 0.56, 0.6, 0.9, 0.82, 0.64, 0.56, 1.1, 1.0, 0.7, 0.54, 0.64];
   const { getBossHpMultiplier } = enemyTraits;
   const hpWithout = (st, i) => {
     const wave = createEnemyWaveForStage(st, 0);
@@ -991,7 +1113,7 @@ try {
       Object.keys(hpTable).length === 29 &&
       getBossHpMultiplier(10) === 1 && getBossHpMultiplier(55) === 1 &&
       getBossHpMultiplier(310) === enemyTraits.UNCALIBRATED_ENDLESS_BOSS_HP_MULT.flurry &&
-      Math.abs(boss100 / plain100 - 0.7) < 0.001 && escort90 === plainEscort90,
+      Math.abs(boss100 / plain100 - hpTable[100]) < 0.001 && escort90 === plainEscort90,
     `Boss HP multipliers cover S20-S300, reuse calibrated endless values beyond, and touch only the Boss (S100 x${(boss100 / plain100).toFixed(2)})`,
   );
 

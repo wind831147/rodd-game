@@ -4,6 +4,7 @@ import {
   RARITY_META,
   createEquipmentItem,
   getItemDismantleReward,
+  rollNormalDropRarityForStage,
 } from '../equipment/equipmentData';
 import { computeHeroStats, getExpToNextLevel } from '../hero/heroData';
 import { syncHeroBuild } from '../hero/heroBuilds';
@@ -30,7 +31,6 @@ export const OFFLINE_EFFICIENCY = 0.45;
 export const MAX_OFFLINE_LEVEL_GAIN = 2;
 export const MAX_OFFLINE_KEPT_ITEMS = 12;
 
-const NORMAL_DROP_CHANCE = 0.18;
 const EQUIP_SLOTS: EquipSlot[] = ['weapon', 'armor', 'accessory'];
 
 export interface SavePayload {
@@ -124,14 +124,6 @@ export function computeOfflineRatePreview(context: OfflineCalcContext): OfflineR
   };
 }
 
-function rollNormalDropRarity(): Rarity {
-  const r = Math.random();
-  if (r < 0.02) return 'legendary';
-  if (r < 0.12) return 'epic';
-  if (r < 0.42) return 'rare';
-  return 'common';
-}
-
 function getDismantleRewardForRarity(rarity: Rarity, stageFound: number): { gold: number; mat: number } {
   const meta = RARITY_META[rarity];
   const stageScale = Math.pow(1.046, Math.max(0, stageFound - 1));
@@ -184,8 +176,8 @@ export function computeOfflineSummary(
   let dismantleMaterials = 0;
 
   for (let i = 0; i < killsEstimated; i += 1) {
-    if (Math.random() > NORMAL_DROP_CHANCE) continue;
-    const rarity = rollNormalDropRarity();
+    const rarity = rollNormalDropRarityForStage(farmStage);
+    if (!rarity) continue;
     const slot = EQUIP_SLOTS[Math.floor(Math.random() * EQUIP_SLOTS.length)];
     const curEquipped = context.equipped[slot];
     if (dismantleFilter[rarity] && curEquipped) {

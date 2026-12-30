@@ -81,7 +81,7 @@
 - **V8.0 Phase 2 後期體質與強化曲線（`lv <= 76` 100% 不動）**：
   - 金幣強化花費 `getUpgradeCost`：`Lv.76–145` 斜率 `1.132`、`Lv.146+` 斜率 `1.155`。
   - 體質平滑乘數（避免 `boss` 單項配點在後期指數膨脹）：`lv > 76` 時 `lateBodyMult = 1.0265^(lv - 76)`、`lateHpUpMult = 1.019^(hpLevel - 76) × (1 + 2.85 × min(1, (hpLevel - 76) / 36))`、`lateDefUpMult = 1.029^(defLevel - 76) × (1 + 3.0 × min(1, (defLevel - 76) / 6))`，維持 S300 體質佔比 `ATK 41% / HP 41%`、防止真實引擎 `2/2/1` 配點血量爆炸，並確保只點攻擊流派無法免費取得後期血防紅利。
-  - 敵人後期攻勢：`enemyData.ts` 對 `stage > 150` 分層套用 `lateCampaignAtk`（Boss `1.0046^n`、一般怪 `1.0020^n`、精英 `0.9968^n`，`n = min(150, stage - 150)`），避免 Ch.5 精英怪反超 Boss 難度；`endlessHpMult / endlessAtkMult` 僅於 `stage > CAMPAIGN_MAX_STAGE (300)` 生效。
+  - 敵人後期攻勢：`enemyData.ts` 對 `stage > 150` 分層套用 `lateCampaignHp`（Boss `0.9962^n`、一般怪 `0.9925^n`、精英 `0.9922^n`）與 `lateCampaignAtk`（Boss `1.0006^n`、一般怪 `0.9925^n`、精英 `0.9900^n`，`n = min(150, stage - 150)`），在不動 `heroData.ts` 且保持 S1–S150 一般怪 100% 不變的前提下對齊壓低後的裝備佔比；`endlessHpMult / endlessAtkMult` 僅於 `stage > CAMPAIGN_MAX_STAGE (300)` 生效。
 
 ### 1.3 Boss 六大特性、精英與一般怪攻擊（V7.15 → V8.0 Phase 2，`modules/enemies/`）
 | 特性 | Boss 規則 | 精英差異 |
@@ -97,10 +97,11 @@
 - **V8.0 Phase 3 主動技能擴充與 Lv.50 專精（`skillsData.ts`、`skillMasteries.ts`）**：
   - 新增 2 招中後期技能（維持 3 格欄位「7 選 3」）：`pommel_tremor`（Lv.45、10s CD、基準 `1.8 + 0.14/lv` 全場傷害、擊退攻速條普通 `35%`/Boss `25%`、緩速 `5s` `25%`）與 `execution_cleave`（Lv.60、8s CD、基準 `3.2 + 0.24/lv` Boss 優先單體、目標 `<=50%` HP 觸發 `1.65×` 處決）。
   - Lv.50 專精二選一：所有 `'a'` 分支 100% 維持既有預設數值，確保 S1–S300 回歸基準零漂移；`'b'` 分支採等價權衡設計（單體收束換無濺射、延長戰吼換 `0.85×` 增攻、回血換 `-10%` 壁壘減傷、高傷換短裂甲、長緩速換短退條、低斬殺倍率換回血）。
-- **V8.0 Phase 2 300 關五流派回歸結果（`npm run verify` 實測）**：
-  - 無強化：`S7` 陣亡（`Lv.9`）；只點攻擊：`S20` 首敗，重試通關 300 關需 **79 敗／70.8 分鐘**（`Lv.143`）。
-  - 平均配點：**43 Boss 敗／0 非 Boss 敗／41.5 分鐘農怪** 全破 S300（`Lv.143`，一般關 S31–290 平均 MinHP `78.7%`，S200/S250/S300 TTK `24.2s / 28.8s / 24.5s`、MinHP `6.3% / 8.5% / 11.9%`、S300 體質佔比 `ATK 41% / HP 41%`）。
-  - 兩套配點：**18 Boss 敗／10.5 分鐘農怪** 全破 S300（較平均配點少 `58%` Boss 敗，12 次重配）。
+- **裝備分段掉率與佔比壓低（2026-12-30 Phase 1）300 關五流派回歸結果（`npm run verify` 實測）**：
+  - 無強化：`S7` 陣亡（`Lv.9`）；只點攻擊：`S20` 首敗（`Lv.19`），重試通關 300 關需 **100 Boss 敗／120.2 分鐘農怪**（`Lv.147`）。
+  - 平均配點：**49 Boss 敗／0 非 Boss 敗／66.8 分鐘農怪** 全破 S300（`Lv.141`，單關最多 4 敗，一般關 S31–290 平均 MinHP `68.6%`，S150/S200/S250/S300 TTK `36.5s / 25.5s / 31.6s / 26.9s`、MinHP `5.2% / 16.4% / 17.2% / 7.9%`；模擬實穿本體佔比 S150 `A/D/H 79/84/79%`、S300 `77/88/80%`）。
+  - 兩套配點：**13 Boss 敗／22.4 分鐘農怪** 全破 S300（較平均配點少 `73.5%` Boss 敗，9 次重配，`Lv.140`）。
+  - **V8.0 Phase 2 歷史基準（改版前）**：平均配點 43 Boss 敗／41.5 分鐘，S300 體質佔比 `ATK 41% / HP 41%`（裝備佔 `59%`）。
 - **V8.0 Phase 2 Track 1 真實引擎 5 種子遙測（`balanced_active`，1–300 關）**：
   - 通關率 **`100%`（5/5）**、平均終局 **`Lv.140`**、平均總戰敗 **`10.4`**、期末 `💎` 結餘 **`40.4`**（`< 300`）、Ch.5 `S225 / S245` 精英死亡 **`0 / 0`**。
   - 里程碑 Boss 實測：`S150` TTK `39.09s` / MinHP `28.1%`、`S160` 荊棘 `29.23s` / `38.9%`、`S180` 狂暴 `40.51s` / `61.5%`、`S200` 重擊 `46.25s` / `57.3%`、`S250` 裂傷 `43.47s` / `51.7%`、`S300` 狂暴 `40.01s` / `56.0%`。
@@ -262,14 +263,19 @@
 
   - 自動退關大約就是停在原地的水準，沒有明顯好處：這批種子最高 97%（第 59 關那組沒有用到，都是 100%）；審查用種子 24–41 重測，最遠關 149／150 原地穿爛裝倒下、等自動退去刷舊 Boss，最高 101.5%，而且每場都要手動換裝再選回來。農怪旗標存檔後，「每場先重新整理」不再划算。
 
-### 1.4 裝備雙詞條、掉寶與動態製作（`modules/equipment/`、`modules/crafting/`）
-- **裝備固定值關卡縮放**：`EQUIP_STAGE_SCALE_BASE = 1.0372`（`scale = 1.0372 ^ (stage - 1)`，同步套用於 `computeEquipmentStats` 與 `computeEquipmentPowerScore`，與角色體質同步、杜絕後期裝備單核化）。
-- **品質倍率（`RARITY_META`）**：普通 `1.0` ／ 精良 `1.45` ／ 史詩 `2.15` ／ 傳說 `3.20`。
-- **裝備固定值與差異化百分比詞條（`computeEquipmentStats`、`computeEquipmentPercentBonuses`）**：
-  - 百分比基數 `basePct = RARITY_PCT_BASE[rarity] × (0.25 + ln(1 + stage/18) × 0.55)`（品質基數 `6% / 12% / 20% / 32%`），並依部位差異化收斂防血詞條：
-    - 大劍：`atkBonus`（`11 × scale × mult`，最低 `5`）+ `atkPct`（**`basePct × 0.78`**）+ `critBonus`
-    - 護甲：`hpBonus`（`80 × scale × mult`，最低 `28`）、`defBonus`（`3.8 × scale × mult`，最低 `3`）+ `hpPct`、`defPct`（皆為 **`basePct × 0.48`**，S150 傳說約 `+23% HP / +23% DEF`）
-    - 飾品：`atkBonus`（`5.5 × scale × mult`，最低 `3`）、`hpBonus`（`44 × scale × mult`，最低 `16`）+ `atkPct`（**`basePct × 0.40`**）／`hpPct`（**`basePct × 0.26`**，S150 傳說約 `+12% HP`）+ `critBonus`
+### 1.4 裝備雙詞條、關卡分段掉率與動態製作（`modules/equipment/`、`modules/crafting/`，2026-12-30 Phase 1）
+- **裝備固定值關卡縮放**：`EQUIP_STAGE_SCALE_BASE = 1.033`（`scale = 1.033 ^ (stage - 1)`，由原 `1.0372` 下修），同步套用於 `computeEquipmentStats` 與 `computeEquipmentPowerScore`，將全 1–300 關三件頂配裝備壓低至總戰力 **`15%–25%`**（角色本體佔 **`75%–85%`** 絕對主導）。
+- **品質倍率（`RARITY_META.mult`）**：普通 `1.0` ／ 精良 `1.20` ／ 史詩 `1.50` ／ 傳說 `1.90`（原 `1.0 / 1.45 / 2.15 / 3.20`）。
+- **裝備固定值與收斂百分比詞條（`computeEquipmentStats`、`computeEquipmentPercentBonuses`）**：
+  - 百分比基數 `basePct = RARITY_PCT_BASE[rarity] × min(1.15, 0.25 + ln(1 + stage/24) × 0.42)`（品質基數 `3% / 6% / 10% / 15%`，原 `6% / 12% / 20% / 32%`），並依部位差異化：
+    - 大劍：`atkBonus`（`8.4 × scale × mult`，最低 `5`）+ `atkPct`（**`basePct × 0.78`**）+ `critBonus`
+    - 護甲：`hpBonus`（`58 × scale × mult`，最低 `28`）、`defBonus`（`3.8 × scale × mult`，最低 `3`）+ `hpPct`、`defPct`（皆為 **`basePct × 0.48`**，S150 傳說約 `+8% HP / +8% DEF`）
+    - 飾品：`atkBonus`（`4.2 × scale × mult`，最低 `3`）、`hpBonus`（`29 × scale × mult`，最低 `16`）+ `atkPct`（**`basePct × 0.40`**）／`hpPct`（**`basePct × 0.26`**）+ `critBonus`
+  - **關卡分段掉率單一來源（`getStageDropRates` / `rollDropRarityForStage` / `rollNormalDropRarityForStage` / `rollEquipmentDrop`）**：線上戰鬥（`combatPack.ts`）與離線掛機（`saveData.ts`）100% 共用同一份表，精英怪（`isElite = true`）同區間各品質掉率 `×1.5` 且不越級：
+    - 一般小怪：`S1–30` 白 `10%`／藍 `2%`（合計 `12%`，0% 紫金）；`S31–60` `8% / 4% / 0.5% / 0%`；`S61–100` `5% / 5% / 1.5% / 0.15%`；`S101–150` `3% / 5% / 2.5% / 0.4%`；`S151+` `1% / 4% / 3.5% / 0.8%`。
+    - 大 Boss（合計 `85%`）：`S10–30` `25/60/0/0%`；`S40–60` `5/55/25/0%`；`S70–100` `0/35/45/5%`；`S110–150` `0/18/55/12%`；`S160+` `0/5/55/25%`。
+    - 終極 Boss（合計 `100%`）：`S50` 紫 `90%`/金 `10%`；`S100` 紫 `75%`/金 `25%`；`S150+` 紫 `55%`/金 `45%`。
+  - **Phase 2 預留設計**：下一版將於 `EquipmentItem` 新增可選欄位 `specialAffix?: { id: EquipAffixId; value: number }`（缺省 `undefined` 完全向下相容），在本次 `15%–25%` 基礎上導入紫／金裝專屬對策詞條（破岩甲、抑再生、韌性、抗荊棘／狂暴等）。
   - **舊存檔裝備確定性自動遷移（`normalizeItem`）**：載入存檔或匯入 Base64 存檔碼時，一律呼叫 `computeEquipmentStats(stageFound, slot, rarity)` 無條件重算全數固定值、`%` 詞條與 `powerScore`（保留 `uid/name/biome/stageFound` 並修正 `/icons/` → `./icons/`），並由 `saveSlice.ts` 的 `syncLoadedParty` 同步配點並將存活角色血量鉗制於 `[1, maxHp]`，確保舊存檔平滑套用新平衡且不殘留超標數值。
 - **動態製作費用、`minStage` 門檻與 `💎` 素材經濟（V7.24，`equipmentData.ts`、`craftingData.ts`、`combatSimulation.ts`、`saveData.ts`）**：
   - 森林（50）／沙漠（100）維持生態區關卡上限；永凍冰原（`icefield`）於 `151+` 無盡輪迴自動隨 `maxStageReached` 延伸，金幣與素材費用隨有效關卡動態計算。

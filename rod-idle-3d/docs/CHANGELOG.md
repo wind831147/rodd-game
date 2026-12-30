@@ -12,6 +12,32 @@
 
 ---
 
+## V8.1 Phase 1（2026-12-30）— 裝備分段掉率、數值佔比壓低（15%–25%）與 1–300 關平衡校準
+- **改動重點**：
+  - **關卡分段掉率單一來源（線上戰鬥＋離線掛機＋精英 `1.5×` 全同步）**：
+    - `equipmentData.ts` 新增 `ELITE_DROP_RATE_MULT = 1.5`、`getStageDropRates`、`rollDropRarityForStage`、`rollNormalDropRarityForStage`，並擴充 `rollEquipmentDrop(stage, tier, isElite = false)`：
+      - 一般小怪：`S1–30` 白 `10%`／藍 `2%`（0% 紫金，合計 `12%`）；`S31–60` `8% / 4% / 0.5% / 0%`；`S61–100` `5% / 5% / 1.5% / 0.15%`；`S101–150` `3% / 5% / 2.5% / 0.4%`；`S151+` `1% / 4% / 3.5% / 0.8%`。
+      - 精英怪：同區間各品質掉率 `×1.5`、絕不越級。
+      - 大 Boss（合計 `85%`）：`S10–30` `25/60/0/0%`、`S40–60` `5/55/25/0%`、`S70–100` `0/35/45/5%`、`S110–150` `0/18/55/12%`、`S160+` `0/5/55/25%`。
+      - 終極 Boss（合計 `100%`）：`S50` `90/10%`、`S100` `75/25%`、`S150+` `55/45%`。
+    - `combatPack.ts` 傳入 `e.isElite`；`saveData.ts` 移除本地硬編碼 `NORMAL_DROP_CHANCE = 0.18` 與 `rollNormalDropRarity()`，改共用 `rollNormalDropRarityForStage(farmStage)`。
+  - **裝備基礎數值壓低至總戰力 `15%–25%`（本體佔 `75%–85%` 絕對主導）**：
+    - `RARITY_META.mult` 調整為 `1.0 / 1.20 / 1.50 / 1.90`；`RARITY_PCT_BASE` 調整為 `0.03 / 0.06 / 0.10 / 0.15`；`stageFactor` 軟封頂 `min(1.15, 0.25 + ln(1 + stage/24) × 0.42)`；`EQUIP_STAGE_SCALE_BASE` 由 `1.0372` 調整為 `1.033`，固定值基礎係數對齊調整（`weapon 8.4`、`armor 58 / 3.8`、`accessory 4.2 / 29`）。
+    - `normalizeItem` 維持載入／匯入自動重算，確保既有存檔無損平滑遷移。
+  - **中後期敵人與 Boss 血攻平滑校準（`heroData.ts` 100% 不動、S1–S150 一般怪 100% 不動）**：
+    - `enemyData.ts` 對 `stage > 150` 新增 `lateCampaignHp` 與下修 `lateCampaignAtk`；`enemyTraits.ts` 校準 `BOSS_ATK_MULT_BY_STAGE`、`BOSS_HP_MULT_BY_STAGE` 與無盡端預設倍率。
+    - 1–300 關五流派回歸全數通過：無強化 `S7` 陣亡、只點攻擊 `S20` 首敗（重試 100 Boss 敗／120.2 分）、平均配點 `49` Boss 敗／`0` 非 Boss 敗／`66.8` 分／`Lv.141`（S31–290 平均 MinHP `68.6%`；S150/S300 本體佔比 `79/84/79%` 與 `77/88/80%`）、兩套配點 `13` Boss 敗／`22.4` 分（少 `73.5%` Boss 敗）。
+  - **自動化驗證擴充**：
+    - `scripts/verify.mjs` 新增分段掉率大樣本統計測試（S1–30 0% 紫金、S31–60 0% 金、精英 1.5×、終極王 90/10・75/25・55/45、離線 24h S20 合規）與 S150／S300 本體佔比 `>= 72%` 斷言；同步更新 `verifyV721.mjs` 之 S51–150 波次雜湊（反映 S60–S150 Boss 倍率校準；S1–10 與 `verifyV723Numbers.mjs` S11–150 一般怪零變動）。
+- **影響模組**：`modules/equipment/equipmentData.ts`、`modules/combat/combatPack.ts`、`modules/save/saveData.ts`、`modules/enemies/{enemyData.ts,enemyTraits.ts}`、`scripts/{verify.mjs,verifyV721.mjs}`、`docs/{HANDOFF.md,BALANCE.md,CHANGELOG.md}`。
+- **驗證結果**：
+  - `npm --prefix rod-idle-3d run build`：PASS（`tsc -b && vite build` 零錯誤）。
+  - `npm --prefix rod-idle-3d run verify`：ALL PASSED（0 循環依賴、0 缺漏 CSS、0 檔超 500 行、全 300 關五流派回歸＋分段掉率與本體佔比＋V7.17～V8.0-P3 全數通過）。
+- **交接備註**：
+  - **Phase 2 裝備特殊詞條預留**：下一版將在本版 `15%–25%` 裝備基底上，於 `EquipmentItem` 新增可選欄位 `specialAffix?: { id: EquipAffixId; value: number }`，讓紫／金裝攜帶對策詞條破關。
+
+---
+
 ## 試作・未上線（2026-12-29）— 「3D／HD-2D」畫面風格切換
 - **狀態**：只在分支 `feat/hd2d-style-trial`，供使用者比較兩種風格後決定去留。沒有改動數值、戰鬥邏輯與存檔格式。
 - **改動重點**：

@@ -24,7 +24,7 @@ export const RARITY_META: Record<
     label: '精良',
     color: '#38bdf8',
     emissive: '#0284c7',
-    mult: 1.45,
+    mult: 1.2,
     dismantleGold: 70,
     dismantleMat: 0,
   },
@@ -32,7 +32,7 @@ export const RARITY_META: Record<
     label: '史詩',
     color: '#c084fc',
     emissive: '#9333ea',
-    mult: 2.15,
+    mult: 1.5,
     dismantleGold: 180,
     dismantleMat: 0,
   },
@@ -40,7 +40,7 @@ export const RARITY_META: Record<
     label: '傳說',
     color: '#fbbf24',
     emissive: '#d97706',
-    mult: 3.2,
+    mult: 1.9,
     dismantleGold: 450,
     dismantleMat: 0,
   },
@@ -94,13 +94,13 @@ export function getEquipmentIcon(biome: BiomeId, slot: EquipSlot): string {
   return `./icons/${biome}_${slot}.jpg`;
 }
 
-const EQUIP_STAGE_SCALE_BASE = 1.0372;
+const EQUIP_STAGE_SCALE_BASE = 1.033;
 
 const RARITY_PCT_BASE: Record<Rarity, number> = {
-  common: 0.06,
-  rare: 0.12,
-  epic: 0.2,
-  legendary: 0.32,
+  common: 0.03,
+  rare: 0.06,
+  epic: 0.1,
+  legendary: 0.15,
 };
 
 export function computeEquipmentPercentBonuses(
@@ -109,7 +109,7 @@ export function computeEquipmentPercentBonuses(
   rarity: Rarity,
 ): { atkPct: number; hpPct: number; defPct: number } {
   const safeStage = Math.max(1, Math.floor(stage));
-  const stageFactor = 0.25 + Math.log1p(safeStage / 18) * 0.55;
+  const stageFactor = Math.min(1.15, 0.25 + Math.log1p(safeStage / 24) * 0.42);
   const basePct = RARITY_PCT_BASE[rarity] * stageFactor;
   const roundPct = (v: number) => Math.max(0.01, Math.round(v * 100) / 100);
 
@@ -169,15 +169,15 @@ export function computeEquipmentStats(
   let critBonus = 0;
 
   if (slot === 'weapon') {
-    atkBonus = Math.max(5, Math.round(11 * scale * rarityMult));
+    atkBonus = Math.max(5, Math.round(8.4 * scale * rarityMult));
     critBonus =
       rarity === 'legendary' ? 0.09 : rarity === 'epic' ? 0.05 : rarity === 'rare' ? 0.02 : 0;
   } else if (slot === 'armor') {
-    hpBonus = Math.max(28, Math.round(80 * scale * rarityMult));
+    hpBonus = Math.max(28, Math.round(58 * scale * rarityMult));
     defBonus = Math.max(3, Math.round(3.8 * scale * rarityMult));
   } else {
-    atkBonus = Math.max(3, Math.round(5.5 * scale * rarityMult));
-    hpBonus = Math.max(16, Math.round(44 * scale * rarityMult));
+    atkBonus = Math.max(3, Math.round(4.2 * scale * rarityMult));
+    hpBonus = Math.max(16, Math.round(29 * scale * rarityMult));
     critBonus =
       rarity === 'legendary' ? 0.12 : rarity === 'epic' ? 0.08 : rarity === 'rare' ? 0.05 : 0.02;
   }
@@ -236,30 +236,88 @@ export function createEquipmentItem(
   };
 }
 
-export function rollEquipmentDrop(stage: number, tier: EnemyTier): EquipmentItem | null {
-  const roll = Math.random();
-  let rarity: Rarity;
+export const ELITE_DROP_RATE_MULT = 1.5;
+
+/**
+ * Single source of truth for stage-tiered equipment drop probabilities (online combat & offline idle).
+ * Each value is the absolute drop probability per kill for that rarity; sum <= 1.0.
+ */
+export function getStageDropRates(
+  stage: number,
+  tier: EnemyTier,
+  isElite = false,
+): Record<Rarity, number> {
+  const safeStage = Math.max(1, Math.floor(stage));
 
   if (tier === 'mega_boss') {
-    // 100% drop, epic or legendary
-    rarity = roll < 0.45 ? 'legendary' : 'epic';
-  } else if (tier === 'major_boss') {
-    // 85% drop with higher rare/epic chance
-    if (roll > 0.85) return null;
-    const r = Math.random();
-    if (r < 0.08) rarity = 'legendary';
-    else if (r < 0.4) rarity = 'epic';
-    else if (r < 0.85) rarity = 'rare';
-    else rarity = 'common';
-  } else {
-    // Normal enemy: 18% drop
-    if (roll > 0.18) return null;
-    const r = Math.random();
-    if (r < 0.02) rarity = 'legendary';
-    else if (r < 0.12) rarity = 'epic';
-    else if (r < 0.42) rarity = 'rare';
-    else rarity = 'common';
+    if (safeStage <= 50) return { common: 0, rare: 0, epic: 0.9, legendary: 0.1 };
+    if (safeStage <= 100) return { common: 0, rare: 0, epic: 0.75, legendary: 0.25 };
+    return { common: 0, rare: 0, epic: 0.55, legendary: 0.45 };
   }
+
+  if (tier === 'major_boss') {
+    if (safeStage <= 30) return { common: 0.25, rare: 0.6, epic: 0, legendary: 0 };
+    if (safeStage <= 60) return { common: 0.05, rare: 0.55, epic: 0.25, legendary: 0 };
+    if (safeStage <= 100) return { common: 0, rare: 0.35, epic: 0.45, legendary: 0.05 };
+    if (safeStage <= 150) return { common: 0, rare: 0.18, epic: 0.55, legendary: 0.12 };
+    return { common: 0, rare: 0.05, epic: 0.55, legendary: 0.25 };
+  }
+
+  let base: Record<Rarity, number>;
+  if (safeStage <= 30) {
+    base = { common: 0.1, rare: 0.02, epic: 0, legendary: 0 };
+  } else if (safeStage <= 60) {
+    base = { common: 0.08, rare: 0.04, epic: 0.005, legendary: 0 };
+  } else if (safeStage <= 100) {
+    base = { common: 0.05, rare: 0.05, epic: 0.015, legendary: 0.0015 };
+  } else if (safeStage <= 150) {
+    base = { common: 0.03, rare: 0.05, epic: 0.025, legendary: 0.004 };
+  } else {
+    base = { common: 0.01, rare: 0.04, epic: 0.035, legendary: 0.008 };
+  }
+
+  if (!isElite) return base;
+  return {
+    common: base.common * ELITE_DROP_RATE_MULT,
+    rare: base.rare * ELITE_DROP_RATE_MULT,
+    epic: base.epic * ELITE_DROP_RATE_MULT,
+    legendary: base.legendary * ELITE_DROP_RATE_MULT,
+  };
+}
+
+export function rollDropRarityForStage(
+  stage: number,
+  tier: EnemyTier,
+  isElite = false,
+): Rarity | null {
+  const rates = getStageDropRates(stage, tier, isElite);
+  const r = Math.random();
+  let acc = 0;
+  let lastNonZero: Rarity | null = null;
+  for (const rarity of RARITY_ORDER) {
+    const p = rates[rarity];
+    if (p <= 0) continue;
+    lastNonZero = rarity;
+    acc += p;
+    if (r < acc) return rarity;
+  }
+  // Guard floating-point edge for guaranteed 100% drops (mega_boss)
+  if (acc >= 0.999999 && lastNonZero) return lastNonZero;
+  return null;
+}
+
+/** Shared by offline idle farming so it follows the exact same normal-mob stage drop table */
+export function rollNormalDropRarityForStage(stage: number): Rarity | null {
+  return rollDropRarityForStage(stage, 'normal', false);
+}
+
+export function rollEquipmentDrop(
+  stage: number,
+  tier: EnemyTier,
+  isElite = false,
+): EquipmentItem | null {
+  const rarity = rollDropRarityForStage(stage, tier, isElite);
+  if (!rarity) return null;
 
   const slots: EquipSlot[] = ['weapon', 'armor', 'accessory'];
   const slot = slots[Math.floor(Math.random() * slots.length)];
