@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CraftRecipe, EquipmentItem } from '../../shared/types';
-import { RARITY_META, SLOT_LABELS, getEquipmentIcon } from '../equipment';
+import {
+  AFFIX_META,
+  RARITY_META,
+  SLOT_LABELS,
+  getAffixForItem,
+  getEquipmentIcon,
+  getItemAffix,
+} from '../equipment';
 import { BIOMES } from '../world';
 import { formatCompactNum, formatNum } from '../../shared/format';
 import { blockHeldKey, useTimedConfirm } from '../../shared/ui/useTimedConfirm';
@@ -89,6 +96,12 @@ export function CraftingPanel() {
             <strong style={{ color: RARITY_META[craftedToast.rarity].color }}>
               [{RARITY_META[craftedToast.rarity].label}] {craftedToast.name}
             </strong>
+            {(() => {
+              const affixId = getItemAffix(craftedToast);
+              if (!affixId) return null;
+              const am = AFFIX_META[affixId];
+              return <span style={{ color: am.color, fontWeight: 700 }}>{am.shortLabel}</span>;
+            })()}
             <span className="craft-toast-power">（戰力 {formatCompactNum(craftedToast.powerScore)}）</span>
           </div>
           {toastIsUpgrade ? (
@@ -114,6 +127,8 @@ export function CraftingPanel() {
               maxStageReached,
             );
             const canAfford = unlocked && gold >= goldCost && materials >= materialCost;
+            const affixId = getAffixForItem(recipe.biome, recipe.rarity);
+            const affixMeta = affixId ? AFFIX_META[affixId] : null;
 
             return (
               <div
@@ -176,6 +191,14 @@ export function CraftingPanel() {
                     <div style={{ fontSize: 11.5, color: '#e2e8f0' }}>
                       💰 {formatNum(goldCost)} ／ 💎 {materialCost}
                     </div>
+                    {affixMeta && (
+                      <div className="recipe-affix-tag" style={{ borderColor: `${affixMeta.color}77` }}>
+                        <strong style={{ color: affixMeta.color }}>{affixMeta.shortLabel}</strong>
+                        <span>
+                          ：破 #{affixMeta.bossStage} {affixMeta.sealName}・{affixMeta.passiveEffect}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
                 <button

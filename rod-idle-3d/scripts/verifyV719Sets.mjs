@@ -282,7 +282,7 @@ export async function runV719SkillSetChecks({
     const got = {
       unlearned: advise('armor', { learnedSkills: OLD }).startsWith('skills:open_skills'),
       armor: advise('armor', suited('armor')).startsWith('skill_set:open_boss_card'),
-      regen: advise('regen', suited('regen'), 50).startsWith('skill_set:open_boss_card'),
+      regen: advise('regen', suited('regen'), 90).startsWith('skill_set:open_boss_card'),
       crush: advise('crush', suited('crush'), 40).startsWith('skill_set:open_boss_card'),
       flurry: !advise('flurry', suited('flurry'), 30).includes('skill_set'),
       fit: !advise('armor', { ...suited('armor'), ...carry('armor') }).includes('skill'),

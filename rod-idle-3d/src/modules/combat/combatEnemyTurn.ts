@@ -9,6 +9,11 @@ import type {
   PendingEnemyHit,
 } from '../../shared/types';
 import { nextId, pushLog } from '../../shared/format';
+import {
+  ICE_HEARTH_DEBUFF_DURATION_MULT,
+  getActiveAffixes,
+  isMegaBossSealActive,
+} from '../equipment/equipmentAffixes';
 import { computeHeroStats } from '../hero/heroData';
 import { ENEMY_SKILLS, getBossSkillDebuffs, getMobSkillDebuffs } from '../enemies/enemySkills';
 import { HEAVY_WARNING_SECONDS, computeBiteDamage, getBiteShare } from '../enemies/mobRoles';
@@ -99,6 +104,9 @@ export function resolveEnemyPackTurn(params: {
       : [...floatingDamages, item];
   };
 
+  const activeAffixes = getActiveAffixes(s.equipped);
+  const debuffDurationMult = activeAffixes.has('ice_hearth') ? ICE_HEARTH_DEBUFF_DURATION_MULT : 1;
+
   for (const e of enemies) {
     if (e.hp <= 0) {
       e.telegraphing = false;
@@ -106,13 +114,13 @@ export function resolveEnemyPackTurn(params: {
       continue;
     }
 
-    e.hp = computeEnemyRegenHp(e, dt);
+    e.hp = computeEnemyRegenHp(e, dt, activeAffixes);
     if (e.sunderRemaining) e.sunderRemaining = Math.max(0, e.sunderRemaining - dt);
     if (e.slowRemaining) {
       e.slowRemaining = Math.max(0, e.slowRemaining - dt);
       if (e.slowRemaining <= 0) e.slowRatio = 0;
     }
-    const berserk = getBerserkFactor(e);
+    const berserk = getBerserkFactor(e, activeAffixes);
     const slowMult = e.slowRemaining && e.slowRemaining > 0 ? Math.max(0.1, 1 - (e.slowRatio ?? 0.25)) : 1;
     e.attackAcc += dt * berserk.speedMult * slowMult;
     const skillCadence = getEnemySkillCadence(e);
@@ -158,6 +166,7 @@ export function resolveEnemyPackTurn(params: {
             biteShare,
             debuffs: skillDebuffs,
             trait: e.trait,
+            tier: e.tier,
           },
         ];
       } else {
@@ -174,6 +183,7 @@ export function resolveEnemyPackTurn(params: {
             ? getBulwarkReduction(s.skills.iron_bulwark.level, getAppliedSkillVariant(s, 'iron_bulwark'))
             : 0;
         const bite = computeBiteDamage(heroHp, biteShare, useEnemySkill, bulwarkReduction);
+        const sealActive = isMegaBossSealActive(s.stage, e.tier, activeAffixes);
         const damage = bite + computeEnemyHitDamage({
           raw: rawEnemyAtk,
           isSkill: useEnemySkill,
@@ -181,6 +191,8 @@ export function resolveEnemyPackTurn(params: {
           heroDef: effStats.def,
           heroMaxHp: effStats.maxHp,
           bulwarkReduction,
+          activeAffixes,
+          sealActive,
         });
         heroHp = Math.max(0, heroHp - damage);
         lastHeroHitAt = now;
@@ -211,7 +223,13 @@ export function resolveEnemyPackTurn(params: {
 
           if (heroHp > 0 && skillDebuffs.length > 0) {
             const source = { name: e.name, isMob: e.tier === 'normal' };
-            ({ heroDebuffs, floatingDamages, logs } = inflictHeroDebuffs({ heroDebuffs, floatingDamages, logs }, skillDebuffs, source, now));
+            ({ heroDebuffs, floatingDamages, logs } = inflictHeroDebuffs(
+              { heroDebuffs, floatingDamages, logs },
+              skillDebuffs,
+              source,
+              now,
+              debuffDurationMult,
+            ));
           }
         } else {
           playSfx('slash', s.muted, s.biome);

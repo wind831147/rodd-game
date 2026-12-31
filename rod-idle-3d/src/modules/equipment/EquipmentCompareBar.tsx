@@ -1,11 +1,13 @@
 import { formatCompactNum, formatNum } from '../../shared/format';
 import { blockHeldKey, useTimedConfirm } from '../../shared/ui/useTimedConfirm';
 import type { EquipmentItem } from '../../shared/types';
+import { AFFIX_META, getItemAffix } from './equipmentAffixes';
 import { RARITY_META, SLOT_EMPTY_ICONS, SLOT_LABELS, getEquipmentIcon } from './equipmentData';
 
 interface EquipmentCompareBarProps {
   equippedItem: EquipmentItem | null;
   selectedItem: EquipmentItem | null;
+  isProtectedAffix?: boolean;
   onEquipSelected: () => void;
   onDismantleSelected: () => void;
 }
@@ -33,6 +35,7 @@ function formatDiffText(diff: number, isPercent?: boolean): string {
 export function EquipmentCompareBar({
   equippedItem,
   selectedItem,
+  isProtectedAffix = false,
   onEquipSelected,
   onDismantleSelected,
 }: EquipmentCompareBarProps) {
@@ -48,10 +51,14 @@ export function EquipmentCompareBar({
   }
 
   const powerGain = selectedItem.powerScore - (equippedItem?.powerScore ?? 0);
-  // One press salvages plain items, the undo covers a slip. These two are worth a question
-  const isPrecious = powerGain > 0 || selectedItem.rarity === 'legendary';
+  // One press salvages plain items, the undo covers a slip. These are worth a two-step confirm
+  const isPrecious = powerGain > 0 || selectedItem.rarity === 'legendary' || isProtectedAffix;
   const selMeta = RARITY_META[selectedItem.rarity];
   const eqMeta = equippedItem ? RARITY_META[equippedItem.rarity] : null;
+  const eqAffixId = equippedItem ? getItemAffix(equippedItem) : undefined;
+  const selAffixId = getItemAffix(selectedItem);
+  const eqAffix = eqAffixId ? AFFIX_META[eqAffixId] : null;
+  const selAffix = selAffixId ? AFFIX_META[selAffixId] : null;
 
   const statRows: StatRowDef[] = [
     {
@@ -138,6 +145,16 @@ export function EquipmentCompareBar({
                 </div>
               ))}
             </div>
+            {eqAffix && (
+              <div className="equip-affix-pill" style={{ borderColor: `${eqAffix.color}88` }}>
+                <div className="equip-affix-pill-title" style={{ color: eqAffix.color }}>
+                  {eqAffix.shortLabel}
+                </div>
+                <div className="equip-affix-pill-desc">
+                  破除 #{eqAffix.bossStage} {eqAffix.sealName}・{eqAffix.passiveEffect}
+                </div>
+              </div>
+            )}
           </>
         ) : (
           <div className="equip-compare-empty-slot">
@@ -195,6 +212,18 @@ export function EquipmentCompareBar({
           })}
         </div>
 
+        {selAffix && (
+          <div className="equip-affix-pill" style={{ borderColor: `${selAffix.color}88` }}>
+            <div className="equip-affix-pill-title" style={{ color: selAffix.color }}>
+              {selAffix.shortLabel}
+              {isProtectedAffix && <span>🛡️</span>}
+            </div>
+            <div className="equip-affix-pill-desc">
+              破除 #{selAffix.bossStage} {selAffix.sealName}・{selAffix.passiveEffect}
+            </div>
+          </div>
+        )}
+
         <div className="equip-compare-right-actions">
           <button type="button" className="hud-btn hud-btn-gold" onClick={onEquipSelected}>
             裝備
@@ -208,9 +237,11 @@ export function EquipmentCompareBar({
             }
           >
             {isPrecious && armedKey === selectedItem.uid
-              ? powerGain > 0
-                ? `確認？強 ${formatCompactNum(powerGain)}`
-                : '確認？傳說'
+              ? isProtectedAffix
+                ? '確認？含詞條'
+                : powerGain > 0
+                  ? `確認？強 ${formatCompactNum(powerGain)}`
+                  : '確認？傳說'
               : '分解'}
           </button>
         </div>

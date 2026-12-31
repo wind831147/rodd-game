@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react';
-import type { EquipSlot, NavTab } from '../types';
+import type { NavTab } from '../types';
 import { formatNum } from '../format';
 import { useEscLayer } from './useEscLayer';
 import { useGameStore } from '../../store/gameStore';
 import { HeroPanel, getCheapestUpgradeCost, getUnplacedPoints } from '../../modules/hero';
-import { EquipmentPanel } from '../../modules/equipment';
+import { BIOME_AFFIX_MAP, EquipmentPanel, planAutoEquipBest } from '../../modules/equipment';
 import { SkillActionBar, SkillsPanel, getSkillTodo } from '../../modules/skills';
 import {
   CRAFT_RECIPES,
@@ -34,6 +34,7 @@ export function useUpgradeHints() {
   const materials = useGameStore((s) => s.materials);
   const equipped = useGameStore((s) => s.equipped);
   const inventory = useGameStore((s) => s.inventory);
+  const biome = useGameStore((s) => s.biome);
 
   const canUpgradeStat =
     gold >= getCheapestUpgradeCost(hero, equipped) || getUnplacedPoints(hero.builds) > 0;
@@ -46,14 +47,7 @@ export function useUpgradeHints() {
         : null;
   const canUpgradeSkill = skillTodo.points > 0;
 
-  const slots: EquipSlot[] = ['weapon', 'armor', 'accessory'];
-  let betterEquipCount = 0;
-  for (const slot of slots) {
-    const curPower = equipped[slot]?.powerScore ?? 0;
-    if (inventory.some((item) => item.slot === slot && item.powerScore > curPower)) {
-      betterEquipCount += 1;
-    }
-  }
+  const betterEquipCount = planAutoEquipBest(inventory, equipped, BIOME_AFFIX_MAP[biome]).equippedCount;
 
   const canCraft = CRAFT_RECIPES.some((r) => {
     if (!isRecipeUnlocked(r, maxStageReached)) return false;

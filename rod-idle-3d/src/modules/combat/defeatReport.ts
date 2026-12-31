@@ -13,7 +13,7 @@ import type {
   SkillSets,
 } from '../../shared/types';
 import { formatNum } from '../../shared/format';
-import { getStageTier } from '../world/worldData';
+import { getBiomeForStage, getStageTier } from '../world/worldData';
 import { TRAIT_META } from '../enemies/enemyTraits';
 import {
   computeBulkUpgrade,
@@ -39,6 +39,14 @@ import {
   getRecipeDynamicCost,
   getRecipePreviewPower,
 } from '../crafting/craftingData';
+import {
+  AFFIX_META,
+  BIOME_AFFIX_MAP,
+  findBestBagItemWithAffix,
+  getActiveAffixes,
+  getMegaBossRequiredAffix,
+  planAutoEquipBest,
+} from '../equipment/equipmentAffixes';
 import { RARITY_ORDER, getDismantleBatch } from '../equipment/equipmentData';
 import { describeSkills, getFreeSkillPoints, isKeySkillMissing } from '../skills/skillSets';
 import { getSkillCapForId, getUnlockedSkills } from '../skills/skillsData';
@@ -149,6 +157,7 @@ export function getDefeatSummary(report: DefeatReport): string {
 }
 
 export type DefeatAction =
+  | 'equip_affix'
   | 'place_by_trait'
   | 'open_hero'
   | 'auto_equip'
@@ -160,6 +169,7 @@ export type DefeatAction =
 
 export interface DefeatSuggestion {
   id:
+    | 'seal_affix'
     | 'free_points'
     | 'gear'
     | 'craft'
@@ -264,6 +274,27 @@ export function getDefeatSuggestions(
   const skillSet = s.skillSets[buildId];
   const position = { stage, pendingStage: null, combatPhase: 'defeated' as const };
   const list: DefeatSuggestion[] = [];
+  // Top priority: unbroken Mega Boss chapter seal
+  const requiredAffix = report.bossHpPct !== null ? getMegaBossRequiredAffix(stage) : null;
+  if (requiredAffix && !getActiveAffixes(s.equipped).has(requiredAffix)) {
+    const meta = AFFIX_META[requiredAffix];
+    const bagItem = findBestBagItemWithAffix(s.inventory, requiredAffix);
+    if (bagItem) {
+      list.push({
+        id: 'seal_affix',
+        text: `🔒 ${meta.sealName}未破除（受創 -75%、攻 +50%）！背包已有【${meta.shortLabel}】${bagItem.name}`,
+        button: '⚡ 一鍵穿戴破盾裝',
+        action: 'equip_affix',
+      });
+    } else {
+      list.push({
+        id: 'seal_affix',
+        text: `🔒 ${meta.sealName}未破除（受創 -75%、攻 +50%）！需穿戴 1 件【${meta.shortLabel}】（${meta.biomeName}紫／金裝）`,
+        button: '⚒️ 前往製作',
+        action: 'open_craft',
+      });
+    }
+  }
   // Same plan as the next Boss card, which the suggestions about points and skills open
   const bossPlan = trait ? getBossPlan(hero, s.skillSets, stage, trait, gold, position) : null;
   const rebuild = bossPlan?.kind === 'rebuild' ? bossPlan.plan : null;
@@ -306,15 +337,15 @@ export function getDefeatSuggestions(
     });
   }
 
-  const betterSlots = new Set(
-    s.inventory
-      .filter((item) => item.powerScore > (s.equipped[item.slot]?.powerScore ?? 0))
-      .map((item) => item.slot),
-  );
-  if (betterSlots.size > 0) {
+  const betterCount = planAutoEquipBest(
+    s.inventory,
+    s.equipped,
+    BIOME_AFFIX_MAP[getBiomeForStage(stage).id],
+  ).equippedCount;
+  if (betterCount > 0) {
     list.push({
       id: 'gear',
-      text: `背包有 ${betterSlots.size} 件更強裝備`,
+      text: `背包有 ${betterCount} 件更強裝備`,
       button: '一鍵裝備',
       action: 'auto_equip',
     });

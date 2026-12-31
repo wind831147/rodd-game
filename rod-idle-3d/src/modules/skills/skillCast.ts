@@ -9,6 +9,7 @@ import type {
 import { getCombatNow } from '../../shared/devInspectClock';
 import { nextId, pushLog } from '../../shared/format';
 import { computeHeroStats } from '../hero/heroData';
+import { getActiveAffixes } from '../equipment/equipmentAffixes';
 import { computeThornsRecoil } from '../enemies/enemyTraits';
 import { pushCappedVfxEvent, pushDamageFloat, shouldTriggerClashSpark } from '../combat/combatVfxQueue';
 import { isHeroSilenced, showRemainingPoison } from '../combat/combatDebuffs';
@@ -117,10 +118,13 @@ function castWhirlwind({
   const comboDir: 1 | -1 = 1;
   const baseEnemies = s.enemies.length > 0 ? s.enemies : [s.enemy];
   const wwParams = getWhirlwindParams(variant);
+  const activeAffixes = getActiveAffixes(s.equipped);
   const packRes = applyPackDamage({
     enemies: baseEnemies,
     mode: wwParams.mode,
     focusBoss: s.focusBoss,
+    stage: s.stage,
+    activeAffixes,
     baseDamage: stats.atk * mult * wwParams.dmgScale,
     critRate: Math.min(0.95, stats.critRate + 0.15),
     critDmg: stats.critDmg,
@@ -170,6 +174,7 @@ function castWhirlwind({
       heroDef: stats.def,
       heroMaxHp: stats.maxHp,
       bulwarkReduction,
+      activeAffixes,
     });
   }
   let nextFloats = packRes.floatingDamages;

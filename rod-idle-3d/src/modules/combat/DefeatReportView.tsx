@@ -4,6 +4,7 @@ import { formatNum } from '../../shared/format';
 import { blockHeldKey } from '../../shared/ui/useTimedConfirm';
 import { useGameStore } from '../../store/gameStore';
 import { SalvageUndoBar } from '../equipment/SalvageUndoBar';
+import { AFFIX_META, getMegaBossRequiredAffix } from '../equipment/equipmentAffixes';
 import { RARITY_ORDER } from '../equipment/equipmentData';
 import { TRAIT_META } from '../enemies/enemyTraits';
 import { MOB_ROLE_META } from '../enemies/mobRoles';
@@ -32,6 +33,7 @@ function DefeatSuggestionList({ report }: { report: DefeatReport }) {
   const learnedSkills = useGameStore((s) => s.learnedSkills);
   const setTab = useGameStore((s) => s.setTab);
   const autoEquipBest = useGameStore((s) => s.autoEquipBest);
+  const equipAffixItem = useGameStore((s) => s.equipAffixItem);
   const placeBuildPointsByTrait = useGameStore((s) => s.placeBuildPointsByTrait);
   const openBossCard = useGameStore((s) => s.openBossCard);
   const dismantleByRarities = useGameStore((s) => s.dismantleByRarities);
@@ -43,7 +45,13 @@ function DefeatSuggestionList({ report }: { report: DefeatReport }) {
   }).filter((item) => !(doneText && item.id === 'farm'));
 
   const run = ({ action }: DefeatSuggestion) => {
-    if (action === 'place_by_trait' && report.trait) {
+    if (action === 'equip_affix') {
+      const req = getMegaBossRequiredAffix(report.stage);
+      if (req && equipAffixItem(req)) {
+        const meta = AFFIX_META[req];
+        setDoneText(`✅ 已穿戴【${meta.shortLabel}】，${meta.sealName}已破除`);
+      }
+    } else if (action === 'place_by_trait' && report.trait) {
       const buildId = getAppliedBuildId(hero.builds, report.stage);
       const { points, capNote } = describeTraitPlacement(
         hero.builds[buildId],

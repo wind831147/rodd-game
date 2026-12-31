@@ -12,6 +12,34 @@
 
 ---
 
+## V8.1 Phase 2（2026-12-31）— 裝備 6 大章節特殊詞條、每 50 關終極王結界硬門檻與防誤拆／破盾引導
+- **改動重點**：
+  - **型別與純詞條邏輯模組（0 循環依賴）**：
+    - `shared/types.ts` 新增 `EquipAffixId`（6 大章節詞條聯集）、`EquipmentItem.specialAffix?: EquipAffixId`、`PendingEnemyHit.tier?: EnemyTier` 與 `EquipmentSlice.equipAffixItem`。
+    - 新增 `modules/equipment/equipmentAffixes.ts`（純資料與純函式，僅依賴 `shared/types` 與 `world/worldData`），定義 6 大章節詞條（`forest_blight` 🌿 枯萎印記 / S50 古木結界 / 敵再生 `-15%`；`desert_pierce` ☀️ 破砂貫穿 / S100 砂金結界 / 無視岩甲 `15%`；`ice_hearth` ❄️ 暖焰護心 / S150 極寒結界 / 負面持續 `-20%`；`volcano_ward` 🔥 鎮火鐵壁 / S200 獄火結界 / 敵技傷 `-8%`；`ruins_null` ✨ 破咒星印 / S250 星界結界 / 荊棘反震 `-25%`；`sanctum_breaker` 👑 弒神銘文 / S300 創世結界 / 狂暴增攻 `-25%`）、結界常數（`MEGA_SEAL_DMG_TAKEN_MULT = 0.25`、`MEGA_SEAL_ENEMY_ATK_MULT = 1.5`）及無盡輪迴 S350+ 映射、唯一生效集合 `getActiveAffixes` 與防誤拆保護集合 `getProtectedAffixUids`。
+  - **裝備生成、舊存檔遷移、防誤拆與自動穿戴保護**：
+    - `equipmentData.ts`：`createEquipmentItem` 與 `normalizeItem` 為紫／金裝 100% 寫入所屬章節 `specialAffix`（白／藍裝無詞條，舊存檔紫／金裝載入／匯入自動補齊）；`getDismantleBatch` 跳過 `getProtectedAffixUids`；補上 Phase 1 審查建議（`getStageDropRates` 對 `NaN`/非有限值輸入加 `Number.isFinite` 防護）。
+    - `bag.ts`、`saveData.ts`、`equipmentSlice.ts`、`defeatReport.ts` 與 `AppShellHud.tsx`：`findWeakest` 與 `dismantleAllLower` 全面保護 `getProtectedAffixUids`；`computeOfflineSummary` 離線自動分解與 12 件截斷優先保留未穿戴當章詞條最強 1 件；`resolveIncomingLoot` 與 `autoEquipBest`／戰敗建議／Dock 紅點共用純函式 `canAutoEquipCandidate` 與 `planAutoEquipBest`，一律保護身上唯一當章破盾裝並能正確升級同部位更強同詞條裝，且被換下之更強詞條裝不誤拆；`equipAffixItem(affixId)` 存活維持血量比例、倒地絕不復活。
+  - **單一公式來源全鏈路戰鬥串接（含 `balanceSim.mjs`）**：
+    - `enemyTraits.ts` 擴充 `computeHitOnEnemy`（`desert_pierce`＋`sealActive`）、`computeEnemyRegenHp`（`forest_blight`）、`computeEnemyHitDamage`（`sealActive`＋`volcano_ward`）、`computeThornsRecoil`（`ruins_null`）、`getBerserkFactor`（`sanctum_breaker`）。
+    - `combatDebuffs.ts` 擴充 `applyHeroDebuffs` / `inflictHeroDebuffs` 支援 `debuffDurationMult`（`ice_hearth` 為 `0.8`）。
+    - `combatPack.ts`、`combatEnemyTurn.ts`、`combatPendingHits.ts`、`combatSimulation.ts`、`skillCast.ts`、`craftingSlice.ts` 與 `scripts/balanceSim.mjs` 全數串接。
+  - **UI 呈現與一鍵破盾引導**：
+    - `EnemyHpHud.tsx`（＋ `enemyTrait.css`）於終極王血條細節列顯示 `🔒 {結界名}（需 {詞條}）` / `🔓 {結界名}已破除`。
+    - `NextBossCard.tsx`（＋ `heroBuilds.css`）針對每 50 關終極王顯示已穿戴／背包已有＋`⚡ 一鍵穿戴破盾裝`／尚未取得＋`⚒️ 前往製作`。
+    - `defeatReport.ts` & `DefeatReportView.tsx` 敗於未破盾終極王時，第 1 順位插入破盾建議（`equip_affix` 一鍵穿戴或 `open_craft` 前往製作）。
+    - `EquipmentCompareBar.tsx`、`EquipmentModals.tsx`、`EquipmentPanel.tsx`、`CraftingPanel.tsx` 與新樣式檔 `equipmentAffixes.css`（已於 `main.tsx` 匯入）完整顯示特殊詞條圖示、破盾對象與平時效果；單件分解唯一保護詞條裝走兩段確認 `確認？含詞條`。
+  - **自動化驗證擴充**：
+    - 新增 `scripts/verifyPhase2Affixes.mjs` 並掛入 `scripts/verify.mjs`，實證 6 隻終極王（S50/100/150/200/250/300）未破盾皆戰敗、穿 1 件對應詞條即破盾通關；6 條平時效果各自精準且穿 2 件不疊加；防誤拆、滿包保護、`autoEquipStronger`、`equipAffixItem`、舊存檔遷移、戰敗報告第 1 順位與 `getStageDropRates` 確定性邊界／`NaN` 防護全數通過。
+- **影響模組**：`shared/{types.ts,ui/AppShellHud.tsx}`、`modules/equipment/{equipmentAffixes.ts,equipmentAffixes.css,equipmentData.ts,bag.ts,equipmentSlice.ts,index.ts,EquipmentCompareBar.tsx,EquipmentModals.tsx,EquipmentPanel.tsx}`、`modules/save/saveData.ts`、`modules/enemies/enemyTraits.ts`、`modules/combat/{combatDebuffs.ts,combatPack.ts,combatEnemyTurn.ts,combatPendingHits.ts,combatSimulation.ts,defeatReport.ts,DefeatReportView.tsx}`、`modules/skills/skillCast.ts`、`modules/health/{EnemyHpHud.tsx,enemyTrait.css}`、`modules/hero/{NextBossCard.tsx,heroBuilds.css}`、`modules/crafting/{CraftingPanel.tsx,craftingSlice.ts}`、`main.tsx`、`scripts/{balanceSim.mjs,verify.mjs,verifyPhase2Affixes.mjs,verifyV719Sets.mjs}`、`docs/{HANDOFF.md,BALANCE.md,GLOSSARY.md,CHANGELOG.md}`。
+- **驗證結果**：
+  - `npm --prefix rod-idle-3d run build`：PASS（`tsc -b && vite build` 零錯誤）。
+  - `npm --prefix rod-idle-3d run verify`：ALL PASSED（0 循環依賴、0 缺漏 CSS、0 檔超 500 行；1–300 關五流派回歸：無強化 S7 陣亡、只點攻擊 S20 首敗且 96 Boss 敗／115.2 分、平均配點 44 Boss 敗／0 非 Boss 敗／61.2 分／Lv.140、兩套配點 13 Boss 敗／22.4 分／Lv.140；6 隻終極王未破盾 vs 破盾對照與所有 Phase 2 驗證全過）。
+- **交接備註**：
+  - 全部實作與自動化驗證已完成，尚未執行 `git commit` / `git push`，待審查者複核與使用者實機測試同意後再推送。
+
+---
+
 ## V8.1 Phase 1（2026-12-30）— 裝備分段掉率、數值佔比壓低（15%–25%）與 1–300 關平衡校準
 - **改動重點**：
   - **關卡分段掉率單一來源（線上戰鬥＋離線掛機＋精英 `1.5×` 全同步）**：

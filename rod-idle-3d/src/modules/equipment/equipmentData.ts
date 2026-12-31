@@ -1,5 +1,6 @@
 import { getBiomeForStage } from '../world/worldData';
 import type { BiomeId, EnemyTier, EquipSlot, EquipmentItem, Rarity } from '../../shared/types';
+import { getAffixForItem, getProtectedAffixUids } from './equipmentAffixes';
 
 export const RARITY_META: Record<
   Rarity,
@@ -223,6 +224,7 @@ export function createEquipmentItem(
   const name = customName ?? `${prefix}${baseName}`;
 
   const uid = `eq_${Date.now().toString(36)}_${equipmentUidCounter++}`;
+  const specialAffix = getAffixForItem(biome, rarity);
 
   return {
     uid,
@@ -233,6 +235,7 @@ export function createEquipmentItem(
     icon: getEquipmentIcon(biome, slot),
     stageFound: safeStage,
     ...stats,
+    ...(specialAffix ? { specialAffix } : {}),
   };
 }
 
@@ -247,7 +250,7 @@ export function getStageDropRates(
   tier: EnemyTier,
   isElite = false,
 ): Record<Rarity, number> {
-  const safeStage = Math.max(1, Math.floor(stage));
+  const safeStage = Number.isFinite(stage) ? Math.max(1, Math.floor(stage)) : 1;
 
   if (tier === 'mega_boss') {
     if (safeStage <= 50) return { common: 0, rare: 0, epic: 0.9, legendary: 0.1 };
@@ -344,18 +347,24 @@ export function getSalvageReward(item: EquipmentItem): { gold: number; mat: numb
   };
 }
 
-/** What one-tap salvage takes: the ticked rarities, never an item stronger than the worn one */
+/** What one-tap salvage takes: the ticked rarities, never stronger items or protected unique affix pieces */
 export function getDismantleBatch(
   inventory: EquipmentItem[],
   equipped: Record<EquipSlot, EquipmentItem | null>,
   rarities: Rarity[],
 ): { kept: EquipmentItem[]; count: number; goldGain: number; matGain: number } {
+  const protectedAffixUids = getProtectedAffixUids(inventory, equipped);
   const kept: EquipmentItem[] = [];
   let goldGain = 0;
   let matGain = 0;
   for (const item of inventory) {
     const cur = equipped[item.slot];
-    if (!rarities.includes(item.rarity) || !cur || item.powerScore > cur.powerScore) {
+    if (
+      !rarities.includes(item.rarity) ||
+      !cur ||
+      item.powerScore > cur.powerScore ||
+      protectedAffixUids.has(item.uid)
+    ) {
       kept.push(item);
       continue;
     }
@@ -376,10 +385,13 @@ export function normalizeItem(item: EquipmentItem | null): EquipmentItem | null 
     icon = `.${icon}`;
   }
   const recomputed = computeEquipmentStats(safeStage, item.slot, item.rarity);
+  const specialAffix = getAffixForItem(item.biome, item.rarity);
+  const { specialAffix: _prevAffix, ...rest } = item;
   return {
-    ...item,
+    ...rest,
     stageFound: safeStage,
     icon,
     ...recomputed,
+    ...(specialAffix ? { specialAffix } : {}),
   };
 }

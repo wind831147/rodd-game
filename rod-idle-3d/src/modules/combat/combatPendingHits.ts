@@ -10,6 +10,11 @@ import type {
   PendingSkillHit,
 } from '../../shared/types';
 import { nextId, pushLog } from '../../shared/format';
+import {
+  ICE_HEARTH_DEBUFF_DURATION_MULT,
+  getActiveAffixes,
+  isMegaBossSealActive,
+} from '../equipment/equipmentAffixes';
 import { computeEnemyHitDamage, computeThornsRecoil } from '../enemies/enemyTraits';
 import { computeBiteDamage } from '../enemies/mobRoles';
 import {
@@ -79,6 +84,7 @@ export function resolvePendingSkillHits(
     bulwarkRemaining > 0
       ? getBulwarkReduction(s.skills.iron_bulwark.level, getAppliedSkillVariant(s, 'iron_bulwark'))
       : 0;
+  const activeAffixes = getActiveAffixes(s.equipped);
 
   for (const hit of s.pendingSkillHits) {
     const nextDelay = hit.delayRemaining - dt;
@@ -132,6 +138,8 @@ export function resolvePendingSkillHits(
       bossPriority: isSunder || isExec,
       damageLabel: isExecute ? '⚡ 處決！' : undefined,
       focusBoss: s.focusBoss,
+      stage: s.stage,
+      activeAffixes,
       baseDamage: stats.atk * getSkillMultiplier(hit.skillId, rt.level) * dmgScale,
       critRate: Math.min(0.95, stats.critRate + 0.15),
       critDmg: stats.critDmg,
@@ -163,6 +171,7 @@ export function resolvePendingSkillHits(
         heroDef: stats.def,
         heroMaxHp: stats.maxHp,
         bulwarkReduction,
+        activeAffixes,
       });
     }
     if (totalRecoil > 0 && curHeroHp > 1) {
@@ -344,6 +353,8 @@ export function resolvePendingEnemyHits(
   let fatalEnemyName: string | null = null;
   const remainingHits: PendingEnemyHit[] = [];
   const bulwarkVariant = getAppliedSkillVariant(s, 'iron_bulwark');
+  const activeAffixes = getActiveAffixes(s.equipped);
+  const debuffDurationMult = activeAffixes.has('ice_hearth') ? ICE_HEARTH_DEBUFF_DURATION_MULT : 1;
 
   for (const hit of s.pendingEnemyHits) {
     const nextDelay = hit.delayRemaining - dt;
@@ -356,6 +367,7 @@ export function resolvePendingEnemyHits(
     const bulwarkReduction =
       bulwarkRemaining > 0 ? getBulwarkReduction(s.skills.iron_bulwark.level, bulwarkVariant) : 0;
     const bite = computeBiteDamage(nextHp, hit.biteShare ?? 0, true, bulwarkReduction);
+    const sealActive = isMegaBossSealActive(s.stage, hit.tier ?? 'normal', activeAffixes);
     const damage = bite + computeEnemyHitDamage({
       raw: hit.rawDamage,
       isSkill: true,
@@ -363,6 +375,8 @@ export function resolvePendingEnemyHits(
       heroDef: stats.def,
       heroMaxHp: stats.maxHp,
       bulwarkReduction,
+      activeAffixes,
+      sealActive,
     });
     nextHp = Math.max(0, nextHp - damage);
     nextHeroHitAt = now;
@@ -385,6 +399,7 @@ export function resolvePendingEnemyHits(
         hit.debuffs,
         { name: hit.enemyName, isMob: (hit.biteShare ?? 0) > 0 },
         now,
+        debuffDurationMult,
       ));
     }
 

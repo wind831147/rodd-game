@@ -3,6 +3,7 @@ import { BIOMES } from '../world';
 import { formatNum } from '../../shared/format';
 import { useEscLayer } from '../../shared/ui/useEscLayer';
 import type { EquipSlot, EquipmentItem, Rarity } from '../../shared/types';
+import { AFFIX_META, getItemAffix } from './equipmentAffixes';
 import { RARITY_META, RARITY_ORDER, SLOT_LABELS, getEquipmentIcon } from './equipmentData';
 import './equipmentModals.css';
 
@@ -17,6 +18,8 @@ export function EquippedDetailModal({ item, onClose, onFilterSlot }: EquippedDet
   if (!item || typeof document === 'undefined') return null;
 
   const meta = RARITY_META[item.rarity];
+  const affixId = getItemAffix(item);
+  const affixMeta = affixId ? AFFIX_META[affixId] : null;
 
   return createPortal(
     <div className="modal-backdrop equip-detail-backdrop" onClick={onClose}>
@@ -114,6 +117,20 @@ export function EquippedDetailModal({ item, onClose, onFilterSlot }: EquippedDet
             </div>
           )}
         </div>
+
+        {affixMeta && (
+          <div className="equip-detail-affix-box" style={{ borderColor: `${affixMeta.color}99` }}>
+            <div className="equip-detail-affix-head" style={{ color: affixMeta.color }}>
+              {affixMeta.icon} 特殊詞條：{affixMeta.name}
+            </div>
+            <div className="equip-detail-affix-line">
+              🔓 破除第 #{affixMeta.bossStage} 關【{affixMeta.sealName}】（{affixMeta.bossName}）
+            </div>
+            <div className="equip-detail-affix-line">
+              ✦ 平時效果：{affixMeta.passiveEffect}（同詞條唯一生效，不疊加）
+            </div>
+          </div>
+        )}
 
         <div className="equip-detail-actions">
           <button
@@ -252,7 +269,9 @@ export function BatchDismantleModal({
               {' '}/ 💎 <strong>{formatNum(preview.matGain)}</strong> 素材
             </>
           )}
-          {preview.keptStronger > 0 && <div>另有 {preview.keptStronger} 件比身上強或部位未穿戴，會保留</div>}
+          {preview.keptStronger > 0 && (
+            <div>另有 {preview.keptStronger} 件比身上強、未穿戴部位或唯一詞條裝，會自動保留</div>
+          )}
         </div>
 
         <div className="dismantle-modal-actions">

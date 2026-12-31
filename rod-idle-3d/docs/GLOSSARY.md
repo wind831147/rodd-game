@@ -12,14 +12,15 @@
 | **紅優綠劣** | `.equip-stat-diff.diff-better` / `.diff-worse` | 裝備雙欄比較時，**較優數值一律顯示紅色（`#f87171`、`+X ▲`）**、**較劣數值一律顯示綠色（`#4ade80`、`-X ▼`）**。嚴禁改成西方慣例的綠優紅劣。 | `modules/equipment/EquipmentCompareBar.tsx` |
 | **即時一鍵分解** | `dismantleRarities` + `handleInstantDismantle` | 點擊「♻️ 一鍵分解」必須**立刻直接分解，不跳二次確認視窗**；品質勾選僅透過旁邊的 `⚙` 小按鈕開啟設定彈窗調整（預設僅勾選「普通」），且設定彈窗內須明示「點一鍵分解將直接分解」。 | `modules/equipment/EquipmentPanel.tsx` |
 | **分解復原** | `undoSalvage` / `SalvageUndoBar` | 任何分解後 8 秒內可整批還原，只能一次。金幣或素材花掉、背包放不下時停用並寫原因；不做部分還原。它是事後補救，不是確認視窗。 | `modules/equipment/bag.ts` |
-| **滿包自動分解** | `addToBag` | 背包 40 件已滿又得到裝備時，分解最弱的一件：先挑不比身上強的，再比顯示的戰力；身上穿的與剛鍛造的不算。 | `modules/equipment/bag.ts` |
+| **滿包自動分解** | `addToBag` | 背包 40 件已滿又得到裝備時，分解最弱的一件：先挑「不比身上強、且非唯一未穿戴特殊詞條保護裝」的裝備，再比顯示戰力；身上穿的與剛鍛造的不算。 | `modules/equipment/bag.ts` |
+| **唯一詞條防誤拆與破盾保護** | `getProtectedAffixUids` / `protectAffix` | 尚未穿戴於身上的每種特殊詞條，自動保護背包中該詞條戰力最高的那 1 件：一鍵分解與滿包自動分解絕不誤拆，手動單件分解走兩段確認（`確認？含詞條`）；開啟 `autoEquipStronger` 時，絕不拿無詞條裝備覆蓋當前章節破盾裝。 | `modules/equipment/equipmentAffixes.ts`、`bag.ts` |
 | **進度備份** | `backupCurrentSave` / `restoreBackup` | 匯入、重新開始、還原之前自動存在本機，最多 3 份。存不進去或讀回來不一致就停止，不動目前進度。 | `modules/save/saveBackup.ts` |
 | **普通暴擊免晃動** | `combatSimulation.ts` / `lastShakeAt` | **普通普攻暴擊嚴禁觸發鏡頭晃動（防視覺疲勞）**；鏡頭震動僅保留給**主動技能命中**與**敵方／Boss 技能**，並強制加 `600ms` 節流冷卻。 | `modules/combat/combatSimulation.ts` |
 | **技能等級靠名稱右側** | `.skill-card-name-group` | 技能頁卡片中，`Lv.X` 徽章必須緊貼在**技能名稱正右側**，禁止拆到卡片最右端造成視線跳躍。 | `modules/skills/SkillsPanel.tsx` |
 | **冷卻灰階留清晰字** | `.skill-btn.on-cd` / `.skill-btn-bg` | 底部技能列冷卻中按鈕需對背景與進度掃描層套用**灰階濾鏡**強化冷卻感，但技能名稱與倒數秒數文字層（`z-index: 2`）必須保持高對比 100% 清晰可讀。 | `modules/skills/skills.css` |
 | **標題列返回鈕** | `.drawer-header-home-btn` | 所有非主戰鬥畫面的功能分頁（角色、裝備、紀錄、技能、製作），標題列右上角皆須保留固定「🏠 返回主畫面」按鈕。 | `shared/ui/AppShellHud.tsx` |
 | **分頁命名「裝備」** | `TABS` (`id: 'items'`) | 底部導覽列與分頁標題一律稱作 **`裝備`**（不再稱作「裝備欄」或「物品」）。 | `shared/ui/AppShellHud.tsx` |
-| **兩段確認** | `useTimedConfirm` | 只用於**技能重置、鍛造較弱裝備、Boss 戰中選關離開、單件分解比身上強或傳說的裝備、匯入存檔、還原備份**：第一次按改變按鈕文字，4 秒內再按才執行。一鍵分解**不得**套用。 | `shared/ui/useTimedConfirm.ts` |
+| **兩段確認** | `useTimedConfirm` | 只用於**技能重置、鍛造較弱裝備、Boss 戰中選關離開、單件分解比身上強／傳說／唯一詞條保護的裝備、匯入存檔、還原備份**：第一次按改變按鈕文字，4 秒內再按才執行。一鍵分解**不得**套用。 | `shared/ui/useTimedConfirm.ts` |
 
 ---
 
@@ -79,3 +80,5 @@
 | **咬傷** | `getBiteShare` / `computeBiteDamage` | 小怪每次命中另外扣掉的「目前生命」比例，併入同一個傷害數字；血越少扣越少，不會單獨致命（V7.23）。畫面上不用這個詞，紀錄寫「其中 N 點依目前生命」。 | `modules/enemies/mobRoles.ts` |
 | **中毒** | `HeroDebuffId: 'poison'` | 6 秒內持續失去目前生命的一部分，不疊加、不會致命；清完一波就解除（V7.23）。 | `modules/combat/combatDebuffs.ts` |
 | **精英怪** | `ActiveEnemy.isElite` | 第 3、5、7、9 關與第 15、25、35… 關最後一波第一隻強化小怪；體型 1.2 倍、腳下有特性色光環；階級仍為 `normal`，不施加 Boss Debuff。 | `modules/enemies/enemyData.ts` |
+| **裝備特殊詞條** | `EquipAffixId` / `specialAffix` | 6 大章節紫／金裝 100% 附帶的專屬詞條（枯萎印記／破砂貫穿／暖焰護心／鎮火鐵壁／破咒星印／弒神銘文）；白／藍裝無詞條，同詞條唯一生效不疊加，兼具破除對應終極王結界與溫和平時效果。 | `modules/equipment/equipmentAffixes.ts` |
+| **終極王章節結界** | `isMegaBossSealActive` | 每 50 關終極大 Boss（含無盡輪迴 `S350/S400…`）自帶的章節結界；未穿戴對應詞條裝備時受創 `-75%`、原始攻擊 `+50%`，穿戴任意 1 件對應詞條裝即立即破除。 | `modules/equipment/equipmentAffixes.ts`、`enemies/enemyTraits.ts` |

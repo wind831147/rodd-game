@@ -4,12 +4,14 @@ import type {
   BiomeId,
   BossClearBanner,
   CombatVfxEvent,
+  EquipAffixId,
   EquipmentItem,
   FloatingDamage,
   GameState,
 } from '../../shared/types';
 import { nextId, pushLog } from '../../shared/format';
 import { describeAutoSalvage, resolveIncomingLoot } from '../equipment/bag';
+import { BIOME_AFFIX_MAP, isMegaBossSealActive } from '../equipment/equipmentAffixes';
 import { RARITY_META, rollEquipmentDrop } from '../equipment/equipmentData';
 import { ELITE_BONUS_MATERIALS, computeHitOnEnemy } from '../enemies/enemyTraits';
 import { SUNDER_DURATION } from '../skills/skillsData';
@@ -103,6 +105,10 @@ export function applyPackDamage(params: {
   damageLabel?: string;
   /** Focus Boss directly when escorts are alive */
   focusBoss?: boolean;
+  /** Current stage (for Mega Boss seal checks) */
+  stage?: number;
+  /** Active non-stacking equipment affixes currently worn */
+  activeAffixes?: ReadonlySet<EquipAffixId>;
   now: number;
   vfxEvents: CombatVfxEvent[];
   floatingDamages: FloatingDamage[];
@@ -158,7 +164,14 @@ export function applyPackDamage(params: {
           : 1.0;
 
     const isCrit = Math.random() < critRate;
-    const dmg = computeHitOnEnemy(baseDamage * dmgScale * (isCrit ? critDmg : 1), target, params.isSunder);
+    const sealActive =
+      params.stage !== undefined && params.activeAffixes !== undefined
+        ? isMegaBossSealActive(params.stage, target.tier, params.activeAffixes)
+        : false;
+    const dmg = computeHitOnEnemy(baseDamage * dmgScale * (isCrit ? critDmg : 1), target, params.isSunder, {
+      activeAffixes: params.activeAffixes,
+      sealActive,
+    });
 
     target.hp = Math.max(0, target.hp - dmg);
     if (params.isSunder) target.sunderRemaining = params.sunderDuration ?? SUNDER_DURATION;
@@ -322,6 +335,7 @@ export function settleNewlyKilledEnemies(params: {
           incoming: [dropped],
           autoEquip: params.autoEquipStronger === true,
           dismantleRarities: params.dismantleRarities,
+          protectAffix: BIOME_AFFIX_MAP[params.biome],
         });
         equipped = bag.equipped;
         inventory = bag.inventory;

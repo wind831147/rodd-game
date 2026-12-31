@@ -10,6 +10,7 @@ import { runV718Checks } from './verifyV718.mjs';
 import { runV719Checks } from './verifyV719.mjs';
 import { runChapterSopChecks } from './verifyChapterSop.mjs';
 import { runV80P3Checks } from './verifyV80P3.mjs';
+import { runPhase2AffixChecks } from './verifyPhase2Affixes.mjs';
 
 const root = path.resolve('src');
 const LEGACY_LINE_WHITELIST = new Set(['modules/audio/worldUiSfx.ts']);
@@ -159,6 +160,7 @@ try {
   } = await server.ssrLoadModule(
     '/src/modules/equipment/equipmentData.ts',
   );
+  const equipmentAffixes = await server.ssrLoadModule('/src/modules/equipment/equipmentAffixes.ts');
   const { CRAFT_RECIPES, getRecipeDynamicCost, getRecipeEffectiveStage } = await server.ssrLoadModule(
     '/src/modules/crafting/craftingData.ts',
   );
@@ -373,7 +375,7 @@ try {
   //   switcher   even mob build + own Boss build    -> must do better than `even`
   const EMPTY_EQUIPPED = { weapon: null, armor: null, accessory: null };
   const { CAMPAIGN_MAX_STAGE } = await server.ssrLoadModule('/src/modules/world/worldData.ts');
-  const { runSim } = createBalanceSim({
+  const { runSim, fightStage } = createBalanceSim({
     CAMPAIGN_MAX_STAGE,
     getStageWaveConfig,
     ...heroData,
@@ -384,6 +386,7 @@ try {
     ...combatPack,
     ...healthMath,
     ...skillsData,
+    ...equipmentAffixes,
     createEquipmentItem,
   });
   const ATTACK_ONLY_KEYS = ['atkLevel', 'critLevel', 'aspdLevel'];
@@ -1087,7 +1090,12 @@ try {
     const shown = g().floatingDamages.find((d) => d.isHeroDamage)?.amount;
     const want = computeEnemyHitDamage({
       raw: boss.atk * ENEMY_SKILLS[boss.id].multiplier,
-      isSkill: true, trait: boss.trait, heroDef: def, heroMaxHp: maxHp,
+      isSkill: true,
+      trait: boss.trait,
+      heroDef: def,
+      heroMaxHp: maxHp,
+      activeAffixes: equipmentAffixes.getActiveAffixes(g().equipped),
+      sealActive: equipmentAffixes.isMegaBossSealActive(st, boss.tier, g().equipped),
     });
     return !queued || shown !== want;
   });
@@ -1517,6 +1525,7 @@ try {
   await runV718Checks({ assert, server, source, storage, setupHero, makeHero, g, useGameStore });
   await runV719Checks({ assert, server, source, storage, setupHero, makeHero, g, useGameStore });
   await runV80P3Checks({ assert, server, source, setupHero, makeHero, g, useGameStore });
+  await runPhase2AffixChecks({ assert, server, source, useGameStore, fightStage, evenRes });
 
   // V7.24 Checks: recipe lock, 0 dismantle mat, decoupled 24h offline, Boss sunder targeting, endless zone name, crit overflow
   const { getZoneDisplayName } = await server.ssrLoadModule('/src/modules/world/worldData.ts');

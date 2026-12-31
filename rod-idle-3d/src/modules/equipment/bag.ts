@@ -1,4 +1,11 @@
-import type { EquipSlot, EquipmentItem, Rarity, SalvageUndo } from '../../shared/types';
+import type { EquipAffixId, EquipSlot, EquipmentItem, Rarity, SalvageUndo } from '../../shared/types';
+import {
+  canAutoEquipCandidate,
+  findBestBagItemWithAffix,
+  getActiveAffixes,
+  getItemAffix,
+  getProtectedAffixUids,
+} from './equipmentAffixes';
 import { RARITY_META, getSalvageReward, normalizeItem } from './equipmentData';
 
 export const BAG_CAPACITY = 40;
@@ -22,23 +29,25 @@ export function isStrongerThanWorn(item: EquipmentItem, equipped: Equipped): boo
 }
 
 /**
- * Index of the item a full bag gives up: the lowest shown power among items that are no upgrade.
- * Only a bag full of upgrades loses one, again the lowest. The oldest goes first on a tie.
+ * Index of the item a full bag gives up: the lowest shown power among unprotected items
+ * (items that are neither upgrades nor the sole unequipped copy of a special affix).
+ * Only a bag full of protected items loses one, again the lowest. The oldest goes first on a tie.
  */
 function findWeakest(bag: EquipmentItem[], equipped: Equipped, protectUid?: string): number {
+  const protectedAffixUids = getProtectedAffixUids(bag, equipped);
   let weakest = -1;
-  let weakestIsUpgrade = true;
+  let weakestIsProtected = true;
   for (let i = bag.length - 1; i >= 0; i -= 1) {
     const item = bag[i];
     if (item.uid === protectUid) continue;
-    const isUpgrade = isStrongerThanWorn(item, equipped);
+    const isProtected = isStrongerThanWorn(item, equipped) || protectedAffixUids.has(item.uid);
     if (
       weakest === -1 ||
-      (weakestIsUpgrade && !isUpgrade) ||
-      (weakestIsUpgrade === isUpgrade && item.powerScore < bag[weakest].powerScore)
+      (weakestIsProtected && !isProtected) ||
+      (weakestIsProtected === isProtected && item.powerScore < bag[weakest].powerScore)
     ) {
       weakest = i;
-      weakestIsUpgrade = isUpgrade;
+      weakestIsProtected = isProtected;
     }
   }
   return weakest;
@@ -77,6 +86,8 @@ export function resolveIncomingLoot(params: {
   autoEquip: boolean;
   dismantleRarities?: Record<Rarity, boolean>;
   protectUid?: string;
+  /** Current chapter's seal-breaker affix: auto-equip never overwrites a worn item carrying this with a non-matching item */
+  protectAffix?: EquipAffixId;
 }): {
   equipped: Equipped;
   inventory: EquipmentItem[];
@@ -94,12 +105,22 @@ export function resolveIncomingLoot(params: {
 
   for (const raw of params.incoming) {
     const item = normalizeItem(raw) ?? raw;
-    if (params.autoEquip && isStrongerThanWorn(item, equipped)) {
-      const displaced = equipped[item.slot];
+    const displaced = equipped[item.slot];
+
+    if (params.autoEquip && canAutoEquipCandidate(item, equipped, params.protectAffix)) {
       equipped[item.slot] = item;
       autoEquipped.push(item);
       if (displaced) {
-        if (params.dismantleRarities?.[displaced.rarity]) {
+        const displacedAffix = getItemAffix(displaced);
+        const bestExisting =
+          displacedAffix && !getActiveAffixes(equipped).has(displacedAffix)
+            ? findBestBagItemWithAffix([...params.inventory, ...toBag], displacedAffix)
+            : null;
+        const keepForAffix =
+          Boolean(displacedAffix) &&
+          !getActiveAffixes(equipped).has(displacedAffix!) &&
+          (!bestExisting || displaced.powerScore > bestExisting.powerScore);
+        if (!keepForAffix && params.dismantleRarities?.[displaced.rarity]) {
           const r = getSalvageReward(displaced);
           gold += r.gold;
           mat += r.mat;

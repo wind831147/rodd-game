@@ -1,5 +1,10 @@
 import { createEnemyForStage } from '../enemies/enemyData';
 import {
+  BIOME_AFFIX_MAP,
+  getActiveAffixes,
+  getItemAffix,
+} from '../equipment/equipmentAffixes';
+import {
   DEFAULT_DISMANTLE_RARITIES,
   RARITY_META,
   createEquipmentItem,
@@ -169,6 +174,8 @@ export function computeOfflineSummary(
     ? { ...DEFAULT_DISMANTLE_RARITIES, ...context.dismantleRarities }
     : DEFAULT_DISMANTLE_RARITIES;
   const biomeId = getBiomeForStage(farmStage).id;
+  const biomeAffix = BIOME_AFFIX_MAP[biomeId];
+  const needsBiomeAffix = !getActiveAffixes(context.equipped).has(biomeAffix);
 
   const candidates: EquipmentItem[] = [];
   let dismantledCount = 0;
@@ -180,26 +187,58 @@ export function computeOfflineSummary(
     if (!rarity) continue;
     const slot = EQUIP_SLOTS[Math.floor(Math.random() * EQUIP_SLOTS.length)];
     const curEquipped = context.equipped[slot];
-    if (dismantleFilter[rarity] && curEquipped) {
-      const candidate = createEquipmentItem(farmStage, biomeId, slot, rarity);
-      if (candidate.powerScore > curEquipped.powerScore) {
-        candidates.push(candidate);
-      } else {
-        const reward = getDismantleRewardForRarity(rarity, farmStage);
-        dismantledCount += 1;
-        dismantleGold += reward.gold;
-        dismantleMaterials += reward.mat;
-      }
+    const candidate = createEquipmentItem(farmStage, biomeId, slot, rarity);
+    const protectsForAffix = needsBiomeAffix && getItemAffix(candidate) === biomeAffix;
+    if (dismantleFilter[rarity] && curEquipped && !protectsForAffix && candidate.powerScore <= curEquipped.powerScore) {
+      const reward = getDismantleRewardForRarity(rarity, farmStage);
+      dismantledCount += 1;
+      dismantleGold += reward.gold;
+      dismantleMaterials += reward.mat;
     } else {
-      candidates.push(createEquipmentItem(farmStage, biomeId, slot, rarity));
+      candidates.push(candidate);
     }
   }
 
   candidates.sort((a, b) => b.powerScore - a.powerScore);
+  // Protect the single strongest unequipped chapter-affix piece; weaker duplicates still honor dismantleFilter
+  const protectedAffixItem = needsBiomeAffix
+    ? (candidates.find((c) => getItemAffix(c) === biomeAffix) ?? null)
+    : null;
+  const keptPool: EquipmentItem[] = [];
+  for (const item of candidates) {
+    const curEquipped = context.equipped[item.slot];
+    const isExtraFilteredAffix =
+      item !== protectedAffixItem &&
+      needsBiomeAffix &&
+      getItemAffix(item) === biomeAffix &&
+      dismantleFilter[item.rarity] &&
+      Boolean(curEquipped) &&
+      item.powerScore <= curEquipped!.powerScore;
+    if (isExtraFilteredAffix) {
+      const reward = getDismantleRewardForRarity(item.rarity, farmStage);
+      dismantledCount += 1;
+      dismantleGold += reward.gold;
+      dismantleMaterials += reward.mat;
+    } else {
+      keptPool.push(item);
+    }
+  }
+
   // Bag space does not matter here: a full bag gives up its own weakest items on claim
-  const keptItems = candidates.slice(0, MAX_OFFLINE_KEPT_ITEMS);
-  for (let i = MAX_OFFLINE_KEPT_ITEMS; i < candidates.length; i += 1) {
-    const reward = getItemDismantleReward(candidates[i]);
+  let keptItems: EquipmentItem[];
+  let overflow: EquipmentItem[];
+  if (protectedAffixItem) {
+    const others = keptPool.filter((item) => item !== protectedAffixItem);
+    keptItems = [protectedAffixItem, ...others.slice(0, MAX_OFFLINE_KEPT_ITEMS - 1)].sort(
+      (a, b) => b.powerScore - a.powerScore,
+    );
+    overflow = others.slice(MAX_OFFLINE_KEPT_ITEMS - 1);
+  } else {
+    keptItems = keptPool.slice(0, MAX_OFFLINE_KEPT_ITEMS);
+    overflow = keptPool.slice(MAX_OFFLINE_KEPT_ITEMS);
+  }
+  for (const item of overflow) {
+    const reward = getItemDismantleReward(item);
     dismantledCount += 1;
     dismantleGold += reward.gold;
     dismantleMaterials += reward.mat;

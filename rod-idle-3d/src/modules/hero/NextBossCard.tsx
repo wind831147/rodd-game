@@ -4,6 +4,12 @@ import type { EnemyTraitId, SkillId } from '../../shared/types';
 import { blockHeldKey, useTimedConfirm } from '../../shared/ui/useTimedConfirm';
 import { useGameStore } from '../../store/gameStore';
 import { TRAIT_META, getBossTrait } from '../enemies/enemyTraits';
+import {
+  AFFIX_META,
+  findBestBagItemWithAffix,
+  getActiveAffixes,
+  getMegaBossRequiredAffix,
+} from '../equipment/equipmentAffixes';
 import { describeSkills, recommendSkills } from '../skills/skillSets';
 import { SKILLS } from '../skills/skillsData';
 import { SWAP_COOLDOWN_NOTE } from '../skills/skillGuide';
@@ -52,6 +58,8 @@ function getRebuildLabel(
 export function NextBossCard() {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const hero = useGameStore((s) => s.party[0]);
+  const equipped = useGameStore((s) => s.equipped);
+  const inventory = useGameStore((s) => s.inventory);
   const skillSets = useGameStore((s) => s.skillSets);
   const gold = useGameStore((s) => s.gold);
   const stage = useGameStore((s) => s.stage);
@@ -63,6 +71,8 @@ export function NextBossCard() {
   const openBossCard = useGameStore((s) => s.openBossCard);
   const placeBuildPointsByTrait = useGameStore((s) => s.placeBuildPointsByTrait);
   const rebuildForTrait = useGameStore((s) => s.rebuildForTrait);
+  const equipAffixItem = useGameStore((s) => s.equipAffixItem);
+  const setTab = useGameStore((s) => s.setTab);
   const { armedKey, press } = useTimedConfirm();
 
   const trait = getBossTrait(bossStage);
@@ -95,6 +105,12 @@ export function NextBossCard() {
 
   const meta = TRAIT_META[trait];
   const isArmed = canRebuild && armedKey === armKey;
+  const requiredAffix = getMegaBossRequiredAffix(bossStage);
+  const affixMeta = requiredAffix ? AFFIX_META[requiredAffix] : null;
+  const hasWornAffix = requiredAffix ? getActiveAffixes(equipped).has(requiredAffix) : false;
+  const bagAffixItem =
+    requiredAffix && !hasWornAffix ? findBestBagItemWithAffix(inventory, requiredAffix) : null;
+
   return (
     <div ref={cardRef} className={`next-boss-card is-${plan.kind} ${isArmed ? 'is-armed' : ''}`}>
       <div className="next-boss-head">
@@ -103,6 +119,46 @@ export function NextBossCard() {
         </strong>
         <span>{meta.bossEffect}</span>
       </div>
+      {affixMeta && requiredAffix && (
+        <div className={`next-boss-seal-row ${hasWornAffix ? 'is-ready' : 'is-missing'}`}>
+          <span className="next-boss-seal-text">
+            {hasWornAffix ? (
+              <>
+                ✅ 已穿戴 <strong style={{ color: affixMeta.color }}>{affixMeta.shortLabel}</strong>（可破除{' '}
+                {affixMeta.sealName}）
+              </>
+            ) : bagAffixItem ? (
+              <>
+                🎒 背包已有 <strong style={{ color: affixMeta.color }}>{affixMeta.shortLabel}</strong>（
+                {bagAffixItem.name}，破除 {affixMeta.sealName}）
+              </>
+            ) : (
+              <>
+                🔒 缺少 <strong style={{ color: affixMeta.color }}>{affixMeta.shortLabel}</strong>（
+                {affixMeta.biomeName}紫／金裝，破除 {affixMeta.sealName}）
+              </>
+            )}
+          </span>
+          {!hasWornAffix && bagAffixItem && (
+            <button
+              type="button"
+              className="hud-btn hud-btn-gold next-boss-seal-btn"
+              onClick={() => equipAffixItem(requiredAffix)}
+            >
+              ⚡ 一鍵穿戴破盾裝
+            </button>
+          )}
+          {!hasWornAffix && !bagAffixItem && (
+            <button
+              type="button"
+              className="hud-btn next-boss-seal-btn"
+              onClick={() => setTab('craft')}
+            >
+              ⚒️ 前往製作
+            </button>
+          )}
+        </div>
+      )}
       <div className="next-boss-counter">
         <span>
           對策：多點<strong>{getTraitBuildLabel(trait)}</strong>

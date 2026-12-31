@@ -1,4 +1,13 @@
-import type { ActiveEnemy, EnemyTraitId } from '../../shared/types';
+import type { ActiveEnemy, EnemyTraitId, EquipAffixId } from '../../shared/types';
+import {
+  DESERT_PIERCE_ARMOR_MULT,
+  FOREST_BLIGHT_REGEN_MULT,
+  MEGA_SEAL_DMG_TAKEN_MULT,
+  MEGA_SEAL_ENEMY_ATK_MULT,
+  RUINS_NULL_THORNS_MULT,
+  SANCTUM_BREAKER_BERSERK_MULT,
+  VOLCANO_WARD_SKILL_DMG_MULT,
+} from '../equipment/equipmentAffixes';
 import { computeMitigatedDamage, getMitigationRatio } from '../health/healthMath';
 import { getEarlyEliteTrait } from './earlyStages';
 import { getStageTier } from '../world/worldData';
@@ -256,23 +265,37 @@ function getSunderedShare(enemy: Pick<ActiveEnemy, 'sunderRemaining'>): number {
   return (enemy.sunderRemaining ?? 0) > 0 ? 1 - SUNDER_REDUCTION : 1;
 }
 
-/** Hero -> enemy: final damage of one hit after crit and AoE split, reduced by Rock Armor */
+export interface HitOnEnemyContext {
+  activeAffixes?: ReadonlySet<EquipAffixId>;
+  sealActive?: boolean;
+}
+
+/** Hero -> enemy: final damage of one hit after crit and AoE split, reduced by Rock Armor and Mega Seal */
 export function computeHitOnEnemy(
   damage: number,
   target: Pick<ActiveEnemy, 'trait' | 'isElite' | 'maxHp' | 'sunderRemaining'>,
   ignoresArmor = false,
+  ctx?: HitOnEnemyContext,
 ): number {
-  if (target.trait !== 'armor' || ignoresArmor) return Math.max(1, Math.round(damage));
-  const armor =
-    target.maxHp *
-    (target.isElite ? ELITE_ARMOR_HP_RATIO : BOSS_ARMOR_HP_RATIO) *
-    getSunderedShare(target);
-  return Math.max(1, Math.round((damage * damage) / Math.max(1, damage + armor)));
+  let result = damage;
+  if (target.trait === 'armor' && !ignoresArmor) {
+    const pierceMult = ctx?.activeAffixes?.has('desert_pierce') ? DESERT_PIERCE_ARMOR_MULT : 1;
+    const armor =
+      target.maxHp *
+      (target.isElite ? ELITE_ARMOR_HP_RATIO : BOSS_ARMOR_HP_RATIO) *
+      getSunderedShare(target) *
+      pierceMult;
+    result = (damage * damage) / Math.max(1, damage + armor);
+  }
+  if (ctx?.sealActive) {
+    result *= MEGA_SEAL_DMG_TAKEN_MULT;
+  }
+  return Math.max(1, Math.round(result));
 }
 
 /**
  * Enemy -> hero: shared by direct hits and delayed ranged hits. `raw` already includes the skill
- * multiplier. 不動壁壘 comes last, after armor and trait, and only against skills
+ * multiplier. Mega Seal scales raw ATK; 不動壁壘 and 鎮火鐵壁 come last, only against skills
  */
 export function computeEnemyHitDamage(params: {
   raw: number;
@@ -281,8 +304,19 @@ export function computeEnemyHitDamage(params: {
   heroDef: number;
   heroMaxHp: number;
   bulwarkReduction?: number;
+  activeAffixes?: ReadonlySet<EquipAffixId>;
+  sealActive?: boolean;
 }): number {
-  const { raw, isSkill, trait, heroDef, heroMaxHp, bulwarkReduction = 0 } = params;
+  const {
+    isSkill,
+    trait,
+    heroDef,
+    heroMaxHp,
+    bulwarkReduction = 0,
+    activeAffixes,
+    sealActive = false,
+  } = params;
+  const raw = sealActive ? params.raw * MEGA_SEAL_ENEMY_ATK_MULT : params.raw;
   let damage: number;
   if (trait === 'flurry') {
     const hpShare = heroMaxHp * FLURRY_HERO_HP_SHARE * (isSkill ? FLURRY_SKILL_HP_MULT : 1);
@@ -294,42 +328,55 @@ export function computeEnemyHitDamage(params: {
   } else {
     damage = computeMitigatedDamage(raw, heroDef);
   }
-  return Math.max(1, isSkill ? Math.round(damage * (1 - bulwarkReduction)) : damage);
+  if (isSkill) {
+    const wardMult = activeAffixes?.has('volcano_ward') ? VOLCANO_WARD_SKILL_DMG_MULT : 1;
+    damage = Math.round(damage * (1 - bulwarkReduction) * wardMult);
+  }
+  return Math.max(1, damage);
 }
 
 /** HP after `dt` seconds of combat time; only living enemies with Regeneration heal, never above max */
 export function computeEnemyRegenHp(
   enemy: Pick<ActiveEnemy, 'hp' | 'maxHp' | 'trait' | 'isElite' | 'sunderRemaining'>,
   dt: number,
+  activeAffixes?: ReadonlySet<EquipAffixId>,
 ): number {
   if (enemy.trait !== 'regen' || enemy.hp <= 0) return enemy.hp;
-  const rate = (enemy.isElite ? ELITE_REGEN_PER_SEC : BOSS_REGEN_PER_SEC) * getSunderedShare(enemy);
+  const blightMult = activeAffixes?.has('forest_blight') ? FOREST_BLIGHT_REGEN_MULT : 1;
+  const rate =
+    (enemy.isElite ? ELITE_REGEN_PER_SEC : BOSS_REGEN_PER_SEC) *
+    getSunderedShare(enemy) *
+    blightMult;
   return Math.min(enemy.maxHp, enemy.hp + enemy.maxHp * rate * dt);
 }
 
-/** Non-lethal skill recoil against Thorns enemies; reduced by hero DEF, 裂甲 and 不動壁壘 */
+/** Non-lethal skill recoil against Thorns enemies; reduced by hero DEF, 裂甲, 不動壁壘 and 破咒星印 */
 export function computeThornsRecoil(params: {
   target: Pick<ActiveEnemy, 'trait' | 'isElite' | 'atk' | 'sunderRemaining'>;
   isSkill: boolean;
   heroDef: number;
   heroMaxHp: number;
   bulwarkReduction?: number;
+  activeAffixes?: ReadonlySet<EquipAffixId>;
 }): number {
-  const { target, isSkill, heroDef, heroMaxHp, bulwarkReduction = 0 } = params;
+  const { target, isSkill, heroDef, heroMaxHp, bulwarkReduction = 0, activeAffixes } = params;
   if (!isSkill || target.trait !== 'thorns') return 0;
   const share = target.isElite ? ELITE_THORNS_HP_SHARE : BOSS_THORNS_HP_SHARE;
+  const nullMult = activeAffixes?.has('ruins_null') ? RUINS_NULL_THORNS_MULT : 1;
   const raw =
     getMitigationRatio(target.atk, heroDef) *
     heroMaxHp *
     share *
     getSunderedShare(target) *
-    (1 - bulwarkReduction);
+    (1 - bulwarkReduction) *
+    nullMult;
   return Math.max(1, Math.round(raw));
 }
 
 /** Berserk ramps linearly from 50% HP down to 0% HP */
 export function getBerserkFactor(
   enemy: Pick<ActiveEnemy, 'hp' | 'maxHp' | 'trait' | 'isElite'>,
+  activeAffixes?: ReadonlySet<EquipAffixId>,
 ): { atkMult: number; speedMult: number } {
   if (enemy.trait !== 'berserk' || enemy.hp <= 0 || enemy.maxHp <= 0) {
     return { atkMult: 1, speedMult: 1 };
@@ -337,7 +384,8 @@ export function getBerserkFactor(
   const hpRatio = enemy.hp / enemy.maxHp;
   if (hpRatio >= 0.5) return { atkMult: 1, speedMult: 1 };
   const ramp = Math.min(1, Math.max(0, (0.5 - hpRatio) / 0.5));
-  const maxAtk = enemy.isElite ? ELITE_BERSERK_MAX_ATK : BOSS_BERSERK_MAX_ATK;
+  const breakerMult = activeAffixes?.has('sanctum_breaker') ? SANCTUM_BREAKER_BERSERK_MULT : 1;
+  const maxAtk = (enemy.isElite ? ELITE_BERSERK_MAX_ATK : BOSS_BERSERK_MAX_ATK) * breakerMult;
   const maxSpeed = enemy.isElite ? ELITE_BERSERK_MAX_SPEED : BOSS_BERSERK_MAX_SPEED;
   return {
     atkMult: 1 + maxAtk * ramp,

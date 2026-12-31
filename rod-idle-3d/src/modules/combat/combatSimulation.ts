@@ -5,6 +5,7 @@ import type {
 } from '../../shared/types';
 import { getCombatNow } from '../../shared/devInspectClock';
 import { nextId, pushLog } from '../../shared/format';
+import { getActiveAffixes } from '../equipment/equipmentAffixes';
 import { computeHeroRegen } from '../health/healthMath';
 import { computeHeroStats, getExpToNextLevel } from '../hero/heroData';
 import { playSfx } from '../audio';
@@ -203,6 +204,8 @@ function runOneStep(set: CombatStoreSet, get: CombatStoreGet, clampedRaw: number
       isSkill: false,
       comboDir,
       focusBoss: s.focusBoss,
+      stage: s.stage,
+      activeAffixes: getActiveAffixes(s.equipped),
       now,
       vfxEvents,
       floatingDamages,

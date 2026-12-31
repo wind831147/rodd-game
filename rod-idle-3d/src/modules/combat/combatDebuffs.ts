@@ -70,6 +70,7 @@ export function applyHeroDebuffs(
   current: HeroDebuffRuntime[],
   incoming: EnemyDebuffSpec[] | undefined,
   sourceName: string,
+  debuffDurationMult = 1,
 ): { next: HeroDebuffRuntime[]; applied: EnemyDebuffSpec[] } {
   if (!incoming || incoming.length === 0) {
     return { next: current, applied: [] };
@@ -80,16 +81,20 @@ export function applyHeroDebuffs(
   }
   const applied: EnemyDebuffSpec[] = [];
   for (const spec of incoming) {
+    const duration =
+      debuffDurationMult === 1
+        ? spec.duration
+        : Math.max(0.1, Number((spec.duration * debuffDurationMult).toFixed(2)));
     const prev = byId.get(spec.id);
-    const nextRemaining = prev ? Math.max(prev.remaining, spec.duration) : spec.duration;
+    const nextRemaining = prev ? Math.max(prev.remaining, duration) : duration;
     byId.set(spec.id, {
       ...prev,
       id: spec.id,
       remaining: nextRemaining,
-      duration: Math.max(prev?.duration ?? 0, spec.duration),
+      duration: Math.max(prev?.duration ?? 0, duration),
       sourceName,
     });
-    applied.push(spec);
+    applied.push({ ...spec, duration });
   }
   return { next: Array.from(byId.values()), applied };
 }
@@ -155,8 +160,9 @@ export function inflictHeroDebuffs(
   incoming: EnemyDebuffSpec[] | undefined,
   source: { name: string; isMob: boolean },
   now: number,
+  debuffDurationMult = 1,
 ): DebuffMessages {
-  const { next, applied } = applyHeroDebuffs(state.heroDebuffs, incoming, source.name);
+  const { next, applied } = applyHeroDebuffs(state.heroDebuffs, incoming, source.name, debuffDurationMult);
   const news = source.isMob ? applied.filter((spec) => !state.heroDebuffs.some((d) => d.id === spec.id)) : applied;
   if (news.length === 0) return { ...state, heroDebuffs: next };
   return {

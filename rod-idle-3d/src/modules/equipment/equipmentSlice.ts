@@ -1,12 +1,29 @@
 import { playSfx } from '../audio';
+import { computeHeroStats } from '../hero/heroData';
+import { getAppliedSkillVariant } from '../skills/skillSets';
 import { pushLog } from '../../shared/format';
-import type { EquipSlot, EquipmentItem, GameSlice, GameState, Rarity, SalvageUndo } from '../../shared/types';
+import type {
+  EquipAffixId,
+  EquipSlot,
+  EquipmentItem,
+  GameSlice,
+  GameState,
+  Rarity,
+  SalvageUndo,
+} from '../../shared/types';
 import {
   getUndoBlock,
   isStrongerThanWorn,
   putBack,
   sumSalvageRewards,
 } from './bag';
+import {
+  AFFIX_META,
+  BIOME_AFFIX_MAP,
+  findBestBagItemWithAffix,
+  getProtectedAffixUids,
+  planAutoEquipBest,
+} from './equipmentAffixes';
 import {
   DEFAULT_DISMANTLE_RARITIES,
   INITIAL_EQUIPPED,
@@ -54,6 +71,7 @@ export interface EquipmentSlice {
   dismantleRarities: Record<Rarity, boolean>;
   autoEquipStronger: boolean;
   equipItem: (uid: string) => void;
+  equipAffixItem: (affixId: EquipAffixId) => boolean;
   autoEquipBest: () => void;
   dismantleItem: (uid: string) => void;
   dismantleAllLower: () => void;
@@ -102,26 +120,67 @@ export const createEquipmentSlice: GameSlice<EquipmentSlice> = (set, get) => ({
     });
   },
 
+  equipAffixItem: (affixId) => {
+    const s = get();
+    const target = findBestBagItemWithAffix(s.inventory, affixId);
+    if (!target) return false;
+    playSfx('button', s.muted, s.biome);
+    const normalized = normalizeItem(target) ?? target;
+    const prev = s.equipped[normalized.slot];
+    const nextEquipped = { ...s.equipped, [normalized.slot]: normalized };
+    const nextInv = s.inventory.filter((i) => i.uid !== normalized.uid);
+    if (prev) nextInv.unshift(prev);
+
+    const hero = s.party[0];
+    const warCryVariant = getAppliedSkillVariant(s, 'war_cry');
+    let nextParty = s.party;
+    if (hero && hero.hp > 0) {
+      const oldStats = computeHeroStats(
+        hero,
+        s.equipped,
+        s.warCryRemaining > 0,
+        s.skills.war_cry.level,
+        s.heroDebuffs,
+        warCryVariant,
+      );
+      const newStats = computeHeroStats(
+        hero,
+        nextEquipped,
+        s.warCryRemaining > 0,
+        s.skills.war_cry.level,
+        s.heroDebuffs,
+        warCryVariant,
+      );
+      const hpRatio = Math.max(0, Math.min(1, hero.hp / Math.max(1, oldStats.maxHp)));
+      const nextHp = Math.max(1, Math.min(newStats.maxHp, Math.round(newStats.maxHp * hpRatio)));
+      nextParty = [{ ...hero, hp: nextHp }, ...s.party.slice(1)];
+    }
+
+    const meta = AFFIX_META[affixId];
+    set({
+      equipped: nextEquipped,
+      inventory: nextInv,
+      party: nextParty,
+      logs: pushLog(
+        s.logs,
+        'system',
+        `⚡ 已穿戴破盾裝備【${meta.shortLabel}】${normalized.name}（可破除 ${meta.sealName}）`,
+      ),
+      lastSavedAt: Date.now(),
+    });
+    return true;
+  },
+
   autoEquipBest: () => {
     const s = get();
     playSfx('button', s.muted, s.biome);
-    const equipped = { ...s.equipped };
-    let inventory = [...s.inventory];
-
-    const slots: EquipSlot[] = ['weapon', 'armor', 'accessory'];
-    for (const slot of slots) {
-      const candidates = inventory.filter((i) => i.slot === slot);
-      if (candidates.length === 0) continue;
-      candidates.sort((a, b) => b.powerScore - a.powerScore);
-      const best = candidates[0];
-      const cur = equipped[slot];
-      if (!cur || best.powerScore > cur.powerScore) {
-        inventory = inventory.filter((i) => i.uid !== best.uid);
-        if (cur) inventory.push(cur);
-        equipped[slot] = normalizeItem(best);
-      }
-    }
-    set({ equipped, inventory, lastSavedAt: Date.now() });
+    const planned = planAutoEquipBest(s.inventory, s.equipped, BIOME_AFFIX_MAP[s.biome]);
+    const equipped: Record<EquipSlot, EquipmentItem | null> = {
+      weapon: normalizeItem(planned.equipped.weapon),
+      armor: normalizeItem(planned.equipped.armor),
+      accessory: normalizeItem(planned.equipped.accessory),
+    };
+    set({ equipped, inventory: planned.inventory, lastSavedAt: Date.now() });
   },
 
   dismantleItem: (uid) => {
@@ -130,10 +189,14 @@ export const createEquipmentSlice: GameSlice<EquipmentSlice> = (set, get) => ({
 
   dismantleAllLower: () => {
     const s = get();
+    const protectedAffixUids = getProtectedAffixUids(s.inventory, s.equipped);
     commitSalvage(
       set,
       s,
-      (item) => s.equipped[item.slot] !== null && !isStrongerThanWorn(item, s.equipped),
+      (item) =>
+        s.equipped[item.slot] !== null &&
+        !isStrongerThanWorn(item, s.equipped) &&
+        !protectedAffixUids.has(item.uid),
       '批次分解',
     );
   },

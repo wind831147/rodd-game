@@ -25,6 +25,14 @@ export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
 export type EquipSlot = 'weapon' | 'armor' | 'accessory';
 
+export type EquipAffixId =
+  | 'forest_blight'
+  | 'desert_pierce'
+  | 'ice_hearth'
+  | 'volcano_ward'
+  | 'ruins_null'
+  | 'sanctum_breaker';
+
 export type * from './combatTypes';
 export type { EnemyDebuffSpec, HeroDebuffId, HeroDebuffRuntime, MobRoleId } from './statusTypes';
 export type {
@@ -227,6 +235,7 @@ export interface EquipmentItem {
   defPct: number;
   critBonus: number;
   powerScore: number;
+  specialAffix?: EquipAffixId;
 }
 
 export interface CraftRecipe {
@@ -270,6 +279,7 @@ export interface PendingEnemyHit {
   biteShare?: number;
   debuffs?: EnemyDebuffSpec[];
   trait?: EnemyTraitId | null;
+  tier?: EnemyTier;
 }
 
 export type { OfflineRatePreview, OfflineSummary, RetreatMemory, RetreatNote, SalvageUndo } from './saveTypes';
@@ -430,6 +440,7 @@ export interface GameState {
   setSkillVariant: (skillId: SkillId, variant: SkillVariantChoice, buildId?: HeroBuildId) => void;
   resetSkills: (buildId?: HeroBuildId) => void;
   equipItem: (uid: string) => void;
+  equipAffixItem: (affixId: EquipAffixId) => boolean;
   autoEquipBest: () => void;
   dismantleItem: (uid: string) => void;
   dismantleAllLower: () => void;

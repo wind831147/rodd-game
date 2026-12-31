@@ -2,6 +2,11 @@ import { formatNum } from '../../shared/format';
 import { useGameStore } from '../../store/gameStore';
 import { getHudMainEnemy } from '../combat/combatPack';
 import { MOB_ROLE_META } from '../enemies/mobRoles';
+import {
+  AFFIX_META,
+  getMegaBossRequiredAffix,
+  isMegaBossSealActive,
+} from '../equipment/equipmentAffixes';
 import { EnemyTraitRow, NextBossTraitChip } from './EnemyTraitRow';
 
 export function EnemyHpHud() {
@@ -20,6 +25,7 @@ export function EnemyHpHud() {
   const enemyTelegraphing = useGameStore((s) => s.enemyTelegraphing);
   const pendingStage = useGameStore((s) => s.pendingStage);
   const stage = useGameStore((s) => s.stage);
+  const equipped = useGameStore((s) => s.equipped);
 
   if (combatPhase === 'defeated') return null;
   if (combatPhase === 'walking') {
@@ -37,6 +43,10 @@ export function EnemyHpHud() {
   const aliveCount = pack.filter((e) => e.hp > 0).length;
   const hpPct = Math.max(0, Math.min(100, (mainEnemy.hp / Math.max(1, mainEnemy.maxHp)) * 100));
   const isBoss = mainEnemy.tier !== 'normal';
+  const requiredAffix = mainEnemy.tier === 'mega_boss' ? getMegaBossRequiredAffix(stage) : null;
+  const affixMeta = requiredAffix ? AFFIX_META[requiredAffix] : null;
+  const sealActive =
+    requiredAffix !== null && isMegaBossSealActive(stage, mainEnemy.tier, equipped);
   const isHeavyComing = pack.some((e) => e.hp > 0 && e.role === 'heavy' && e.nextIsSkill && e.telegraphing);
   const pipCount = Math.max(1, wavesInStage || 5);
 
@@ -104,6 +114,20 @@ export function EnemyHpHud() {
 
         <div className="enemy-detail-row">
           <EnemyTraitRow enemy={mainEnemy} />
+          {affixMeta && (
+            <div
+              className={`mega-seal-badge ${sealActive ? 'is-locked' : 'is-broken'}`}
+              title={
+                sealActive
+                  ? `${affixMeta.sealName}生效中：終極王受創 -75%、攻擊 +50%！穿戴任 1 件【${affixMeta.shortLabel}】裝備即可破除`
+                  : `已穿戴【${affixMeta.shortLabel}】，${affixMeta.sealName}已破除！`
+              }
+            >
+              {sealActive
+                ? `🔒 ${affixMeta.sealName}（需 ${affixMeta.icon} ${affixMeta.name}）`
+                : `🔓 ${affixMeta.sealName}已破除`}
+            </div>
+          )}
           {subEnemies.length > 0 && (
             <div className="enemy-pack-subbars">
               {subEnemies.map((sub) => {

@@ -3,6 +3,7 @@ import { formatCompactNum, formatNum } from '../../shared/format';
 import type { EquipSlot, Rarity } from '../../shared/types';
 import { blockHeldKey } from '../../shared/ui/useTimedConfirm';
 import { useGameStore } from '../../store/gameStore';
+import { AFFIX_META, getItemAffix, getProtectedAffixUids } from './equipmentAffixes';
 import {
   RARITY_META,
   RARITY_ORDER,
@@ -63,6 +64,11 @@ export function EquipmentPanel() {
   const selectedItem = useMemo(
     () => inventory.find((item) => item.uid === selectedUid) ?? null,
     [inventory, selectedUid],
+  );
+
+  const protectedAffixUids = useMemo(
+    () => getProtectedAffixUids(inventory, equipped),
+    [inventory, equipped],
   );
 
   const dismantlePreview = useMemo(() => {
@@ -245,6 +251,19 @@ export function EquipmentPanel() {
                           {item.name}
                         </div>
                         <div className="equip-item-power">戰力 {formatCompactNum(item.powerScore)}</div>
+                        {(() => {
+                          const affixId = getItemAffix(item);
+                          if (!affixId) return null;
+                          const am = AFFIX_META[affixId];
+                          return (
+                            <span
+                              className="equip-slot-affix-tag"
+                              style={{ color: am.color, borderColor: `${am.color}66` }}
+                            >
+                              {am.shortLabel}
+                            </span>
+                          );
+                        })()}
                       </div>
                     </div>
                   ) : (
@@ -290,6 +309,9 @@ export function EquipmentPanel() {
                     const curPower = equipped[item.slot]?.powerScore ?? 0;
                     const isUpgrade = item.powerScore > curPower;
                     const isSelected = selectedItem?.uid === item.uid;
+                    const affixId = getItemAffix(item);
+                    const affixMeta = affixId ? AFFIX_META[affixId] : null;
+                    const isProtectedAffix = protectedAffixUids.has(item.uid);
                     return (
                       <button
                         key={item.uid}
@@ -304,13 +326,22 @@ export function EquipmentPanel() {
                         onClick={() =>
                           setSelectedUid((prev) => (prev === item.uid ? null : item.uid))
                         }
-                        title={`${item.name}（戰力 ${formatNum(item.powerScore)}）`}
+                        title={`${item.name}（戰力 ${formatNum(item.powerScore)}）${affixMeta ? `｜${affixMeta.shortLabel}${isProtectedAffix ? '（唯一詞條防誤拆保護）' : ''}` : ''}`}
                       >
                         <img
                           className="equip-tile-img"
                           src={item.icon || getEquipmentIcon(item.biome, item.slot)}
                           alt={item.name}
                         />
+                        {affixMeta && (
+                          <span
+                            className={`equip-tile-affix ${isProtectedAffix ? 'is-protected' : ''}`}
+                            style={{ borderColor: `${affixMeta.color}bb` }}
+                            aria-label={affixMeta.name}
+                          >
+                            {affixMeta.icon}
+                          </span>
+                        )}
                         {isUpgrade && (
                           <span className="equip-tile-up" aria-label="戰力高於目前裝備">
                             ▲
@@ -334,6 +365,7 @@ export function EquipmentPanel() {
         <EquipmentCompareBar
           equippedItem={selectedEquipped}
           selectedItem={selectedItem}
+          isProtectedAffix={selectedItem ? protectedAffixUids.has(selectedItem.uid) : false}
           onEquipSelected={handleEquipSelected}
           onDismantleSelected={handleDismantleSelected}
         />

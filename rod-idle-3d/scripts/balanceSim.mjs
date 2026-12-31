@@ -57,6 +57,7 @@ export function createBalanceSim(game) {
     applyHeroDebuffs, isHeroSilenced, tickHeroDebuffs, HEAVY_CLEAVE_SPLASH_RATIO, getPrimaryTarget,
     getWhirlwindSplitFactor, computeHeroRegen, computeMitigatedDamage, SKILLS, BASIC_ATTACK_MULT, getSkillMaxLevel,
     createEquipmentItem, stepPoison, computeBiteDamage, getBiteShare, getWaveHealShare, getMobSkillDebuffs,
+    getActiveAffixes, isMegaBossSealActive, ICE_HEARTH_DEBUFF_DURATION_MULT = 0.8,
   } = game;
 
   /** One full clear attempt of a stage with the build that the game would apply there */
@@ -64,6 +65,8 @@ export function createBalanceSim(game) {
     const hero = syncHeroBuild(hero0, stage);
     const level = hero.level;
     const warLv = skills.war_cry.level;
+    const activeAffixes = getActiveAffixes ? getActiveAffixes(equipped) : new Set();
+    const debuffDurationMult = activeAffixes.has('ice_hearth') ? ICE_HEARTH_DEBUFF_DURATION_MULT : 1;
     const baseSt = computeHeroStats(hero, equipped, false, warLv);
     let heroHp = baseSt.maxHp;
     let stageMinHpPct = 100;
@@ -73,9 +76,11 @@ export function createBalanceSim(game) {
     let checkpoint = null;
 
     const hitExpected = (target, dmg, critRate, critDmg) => {
+      const sealActive = isMegaBossSealActive ? isMegaBossSealActive(stage, target.tier, activeAffixes) : false;
+      const ctx = { activeAffixes, sealActive };
       const expected =
-        (1 - critRate) * computeHitOnEnemy(dmg, target) +
-        critRate * computeHitOnEnemy(dmg * critDmg, target);
+        (1 - critRate) * computeHitOnEnemy(dmg, target, false, ctx) +
+        critRate * computeHitOnEnemy(dmg * critDmg, target, false, ctx);
       target.hp = Math.max(0, target.hp - expected);
     };
 
@@ -121,7 +126,13 @@ export function createBalanceSim(game) {
             for (const e of alive) {
               const scale = e.instanceId === primary.instanceId ? 1 : HEAVY_CLEAVE_SPLASH_RATIO;
               hitExpected(e, dmg * scale, skillCrit, st.critDmg);
-              const recoil = computeThornsRecoil({ target: e, isSkill: true, heroDef: st.def, heroMaxHp: st.maxHp });
+              const recoil = computeThornsRecoil({
+                target: e,
+                isSkill: true,
+                heroDef: st.def,
+                heroMaxHp: st.maxHp,
+                activeAffixes,
+              });
               if (recoil > 0) {
                 heroHp = Math.max(1, heroHp - recoil);
                 minHpPct = Math.min(minHpPct, (heroHp / st.maxHp) * 100);
@@ -133,7 +144,13 @@ export function createBalanceSim(game) {
             for (const e of alive) {
               for (let h = 0; h < 3; h++) {
                 hitExpected(e, dmg, skillCrit, st.critDmg);
-                const recoil = computeThornsRecoil({ target: e, isSkill: true, heroDef: st.def, heroMaxHp: st.maxHp });
+                const recoil = computeThornsRecoil({
+                  target: e,
+                  isSkill: true,
+                  heroDef: st.def,
+                  heroMaxHp: st.maxHp,
+                  activeAffixes,
+                });
                 if (recoil > 0) {
                   heroHp = Math.max(1, heroHp - recoil);
                   minHpPct = Math.min(minHpPct, (heroHp / st.maxHp) * 100);
@@ -152,8 +169,8 @@ export function createBalanceSim(game) {
 
         for (const e of wave) {
           if (e.hp <= 0) continue;
-          e.hp = computeEnemyRegenHp(e, DT);
-          const berserk = getBerserkFactor(e);
+          e.hp = computeEnemyRegenHp(e, DT, activeAffixes);
+          const berserk = getBerserkFactor(e, activeAffixes);
           e.attackAcc += DT * berserk.speedMult;
           if (e.attackAcc < e.attackInterval) continue;
           e.attackAcc -= e.attackInterval;
@@ -162,12 +179,15 @@ export function createBalanceSim(game) {
           const isSkill = e.attackCount % cadence === 0;
           const effSt = computeHeroStats(hero, equipped, warCryRem > 0, warLv, debuffs);
           const effAtk = e.atk * berserk.atkMult;
+          const sealActive = isMegaBossSealActive ? isMegaBossSealActive(stage, e.tier, activeAffixes) : false;
           const taken = computeEnemyHitDamage({
             raw: effAtk * (isSkill ? ENEMY_SKILLS[e.id].multiplier : 1),
             isSkill,
             trait: e.trait,
             heroDef: effSt.def,
             heroMaxHp: effSt.maxHp,
+            activeAffixes,
+            sealActive,
           }) + computeBiteDamage(heroHp, getBiteShare(e, stage, isSkill), isSkill, 0);
           maxMitDmg = Math.max(maxMitDmg, taken);
           heroHp -= taken;
@@ -176,7 +196,7 @@ export function createBalanceSim(game) {
           if (isSkill) {
             const castIdx = Math.max(0, Math.floor(e.attackCount / cadence) - 1);
             const inflicted = e.tier === 'normal' ? getMobSkillDebuffs(e.role) : getBossSkillDebuffs(e.id, castIdx);
-            debuffs = applyHeroDebuffs(debuffs, inflicted, e.name).next;
+            debuffs = applyHeroDebuffs(debuffs, inflicted, e.name, debuffDurationMult).next;
           }
         }
       }
@@ -424,5 +444,5 @@ export function createBalanceSim(game) {
     };
   }
 
-  return { runSim };
+  return { runSim, fightStage };
 }

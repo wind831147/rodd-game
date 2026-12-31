@@ -17,6 +17,7 @@ import './modules/hero/heroBuilds.css';
 import './modules/hero/weaponPreview.css';
 import './modules/equipment/equipment.css';
 import './modules/equipment/equipmentModals.css';
+import './modules/equipment/equipmentAffixes.css';
 import './modules/skills/skills.css';
 import './modules/skills/skillGuide.css';
 import './modules/skills/skillSets.css';

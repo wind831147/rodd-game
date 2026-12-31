@@ -1,5 +1,6 @@
 import { playSfx } from '../audio';
 import { describeAutoSalvage, resolveIncomingLoot } from '../equipment/bag';
+import { BIOME_AFFIX_MAP } from '../equipment/equipmentAffixes';
 import { RARITY_META } from '../equipment/equipmentData';
 import { pushLog } from '../../shared/format';
 import type { EquipmentItem, GameSlice } from '../../shared/types';
@@ -26,6 +27,7 @@ export const createCraftingSlice: GameSlice<CraftingSlice> = (set, get) => ({
       autoEquip: s.autoEquipStronger,
       dismantleRarities: s.dismantleRarities,
       protectUid: crafted.uid,
+      protectAffix: BIOME_AFFIX_MAP[s.biome],
     });
     let logs = pushLog(
       s.logs,
